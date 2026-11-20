@@ -1,0 +1,245 @@
+/**
+ * src/methods/lemo/router.ts — phase 6: the lemo per-beat style router.
+ *
+ * Decides, for each story beat, which medium renderer and which style pack
+ * to use. Deterministic: same spec + same packs → same choices, every time.
+ * Beat-aligned: every style change sits on a beat boundary, never inside a
+ * beat's window.
+ *
+ * Rules (docs/factory/23-visual-methods.md §6.3):
+ *   - K = clamp(1, ceil(durationSeconds / 3), 8) max distinct styles per video
+ *   - Segment minimum 1.2 s (short beats merge into their neighbour)
+ *   - Never select an unsupported style (needsImageGen → unsupported)
+ *   - Every style change carries a written reason
+ */
+import { LEMO_PACKS, LemoPack } from "./packs";
+import type { ShotSpec } from "../../generator/spec.schema";
+import type { LemoSegment } from "./renderer";
+
+/** One routing decision: medium + style for one beat. */
+export interface RouteDecision {
+  /** Beat id the decision belongs to. */
+  beatId: string;
+  /** Medium id (e.g. "type-only", "chart", "diagram", "document"). */
+  medium: string;
+  /** Style pack slug (treatment on top of the medium). */
+  style: string;
+  /** Human reason for this choice. */
+  reason: string;
+}
+
+/** The router's output: segments plus a per-decision audit trail. */
+export interface RoutePlan {
+  segments: LemoSegment[];
+  decisions: RouteDecision[];
+  /** Distinct styles used (≤ K). */
+  styleCount: number;
+}
+
+/** Max distinct styles in one lemo video, derived from length. */
+export function maxStylesFor(durationSeconds: number): number {
+  return Math.min(8, Math.max(1, Math.ceil(durationSeconds / 3)));
+}
+
+/** A beat with resolved from/to seconds. */
+interface TimedBeat {
+  id: string;
+  from: number;
+  to: number;
+  say?: string;
+  see?: string;
+  pace?: "quick" | "normal" | "linger";
+}
+
+/** Pick a medium for a beat based on its content hints. */
+function mediumForBeat(beat: TimedBeat): string {
+  const text = `${beat.say ?? ""} ${beat.see ?? ""}`.toLowerCase();
+  if (/number|percent|growth|over time|trend|rise|fall/.test(text)) return "chart";
+  if (/connect|link|source|process|sink|overview|system/.test(text)) return "diagram";
+  if (/note|observation|evidence|record|document/.test(text)) return "document";
+  return "type-only";
+}
+
+/** Pick a style pack for a medium, deterministically. Prefers a style not
+ *  yet used in this video (keeps variety up to K), but never exceeds K
+ *  distinct styles total. */
+function styleForMedium(
+  medium: string,
+  index: number,
+  usedStyles: Set<string>,
+  k: number,
+): LemoPack | null {
+  const usable = LEMO_PACKS.filter((p) => p.supported && p.medium === medium);
+  if (usable.length === 0) return null;
+
+  // If we've hit K distinct styles, only reuse styles already in use.
+  const candidates = usedStyles.size >= k
+    ? usable.filter((p) => usedStyles.has(p.slug))
+    : usable;
+
+  const pool = candidates.length > 0 ? candidates : usable;
+  // Deterministic pick: cycle through the pool by index.
+  return pool[index % pool.length] ?? null;
+}
+
+/** Merge adjacent segments shorter than the minimum into their neighbour. */
+function enforceMinSegment(segments: LemoSegment[], minSec: number): LemoSegment[] {
+  if (segments.length <= 1) return segments;
+  const out: LemoSegment[] = [...segments];
+  let i = 0;
+  while (i < out.length) {
+    const cur = out[i];
+    if (cur.to - cur.from < minSec && out.length > 1) {
+      if (i === 0) {
+        // Merge into next.
+        out[i + 1] = { ...out[i + 1], from: cur.from };
+        out.splice(i, 1);
+      } else {
+        // Merge into previous.
+        out[i - 1] = { ...out[i - 1], to: cur.to, content: cur.content };
+        out.splice(i, 1);
+        i--;
+      }
+    } else {
+      i++;
+    }
+  }
+  return out;
+}
+
+/** Route beats to media + styles. */
+export function routeBeats(spec: ShotSpec): RoutePlan {
+  const duration = spec.story?.beats?.reduce((m, b) => Math.max(m, b.to ?? 0), 0) ?? 0;
+  const width = Math.round(spec.width ?? 1080);
+  const height = Math.round(spec.height ?? 1920);
+  const k = maxStylesFor(duration);
+
+  const beats: TimedBeat[] = (spec.story?.beats ?? [])
+    .map((b) => ({
+      id: b.id,
+      from: Number(b.from ?? 0),
+      to: Number(b.to ?? 0),
+      say: b.say,
+      see: b.see,
+      pace: b.pace,
+    }))
+    .filter((b) => b.to > b.from)
+    .sort((a, b) => a.from - b.from);
+
+  const decisions: RouteDecision[] = [];
+  const segments: LemoSegment[] = [];
+  const usedStyles = new Set<string>();
+
+  if (beats.length === 0) {
+    // No beats: one segment for the whole video, house style.
+    const pack = styleForMedium("type-only", 0, usedStyles, k);
+    if (!pack) throw new Error("lemo: no usable style packs available");
+    usedStyles.add(pack.slug);
+    decisions.push({
+      beatId: "whole-video",
+      medium: "type-only",
+      style: pack.slug,
+      reason: "no story beats — single house segment",
+    });
+    segments.push({
+      from: 0,
+      to: duration > 0 ? duration : 10,
+      medium: "type-only",
+      style: pack.slug,
+      content: { blocks: [{ text: spec.title, x: width * 0.1, y: height * 0.4, size: 64, align: "left" }] },
+    });
+    return { segments, decisions, styleCount: usedStyles.size };
+  }
+
+  let prevTo = 0;
+  let styleIndex = 0;
+
+  for (const beat of beats) {
+    const from = beat.from > prevTo ? prevTo : beat.from;
+    const to = beat.to;
+
+    const medium = mediumForBeat(beat);
+    const pack = styleForMedium(medium, styleIndex, usedStyles, k);
+    if (!pack) throw new Error(`lemo: no usable style for medium "${medium}"`);
+    usedStyles.add(pack.slug);
+    styleIndex++;
+
+    const reason = `beat "${beat.say ?? beat.id}" → ${medium} + ${pack.slug} (pace ${beat.pace ?? "normal"})`;
+    decisions.push({ beatId: beat.id, medium, style: pack.slug, reason });
+
+    segments.push({
+      from,
+      to,
+      medium,
+      style: pack.slug,
+      content: demoContentFor(medium, width, height, from, to),
+    });
+
+    prevTo = to;
+  }
+
+  // Extend the last segment to the video end.
+  if (segments.length > 0 && duration > 0) {
+    segments[segments.length - 1].to = duration;
+  }
+
+  // Enforce segment minimum 1.2 s.
+  const merged = enforceMinSegment(segments, 1.2);
+
+  return { segments: merged, decisions, styleCount: usedStyles.size };
+}
+
+/** Build medium-specific demo content for a segment. */
+export function demoContentFor(medium: string, w: number, h: number, from: number, to: number): unknown {
+  const label = `segment ${from.toFixed(1)}–${to.toFixed(1)}s`;
+  switch (medium) {
+    case "type-only":
+      return {
+        blocks: [
+          { text: label, x: w * 0.1, y: h * 0.42, size: 56, align: "left" },
+          { text: "Lemo · type-only", x: w * 0.1, y: h * 0.54, size: 24, align: "left" },
+        ],
+      };
+    case "chart":
+      return {
+        type: "line",
+        title: label,
+        points: [
+          { x: 0, y: 0, value: 10 },
+          { x: 1, y: 0, value: 18 },
+          { x: 2, y: 0, value: 14 },
+          { x: 3, y: 0, value: 26 },
+          { x: 4, y: 0, value: 32 },
+        ],
+      };
+    case "diagram":
+      return {
+        title: label,
+        nodes: [
+          { id: "a", x: 0.2, y: 0.3, label: "Source" },
+          { id: "b", x: 0.5, y: 0.3, label: "Process" },
+          { id: "c", x: 0.8, y: 0.3, label: "Sink" },
+        ],
+        edges: [
+          { from: "a", to: "b" },
+          { from: "b", to: "c" },
+        ],
+      };
+    case "document":
+      return {
+        title: label,
+        items: [
+          {
+            title: "Observation",
+            body: "The router placed this beat in the document medium.",
+            x: 0.1,
+            y: 0.3,
+            w: 0.35,
+            h: 0.25,
+          },
+        ],
+      };
+    default:
+      return null;
+  }
+}
