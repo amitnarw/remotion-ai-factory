@@ -57,6 +57,10 @@ export interface RenderOptions {
   /** 1 = final, 0.5 = draft (half size, same composition). */
   scale: number;
   workers?: number;
+  /** Render [from, to) seconds instead of [0, duration). Default [0, duration). */
+  from?: number;
+  /** Seconds, exclusive end. Default data.duration. */
+  to?: number;
   log?: (line: string) => void;
   onProgress?: (done: number, total: number) => void;
 }
@@ -80,7 +84,7 @@ const FFMPEG_CANDIDATES = [
 
 let cachedFfmpeg: string | null = null;
 
-function ffmpegBin(): string {
+export function ffmpegBin(): string {
   if (cachedFfmpeg) return cachedFfmpeg;
   // On PATH wins when it is a real build; a present candidate file is next.
   cachedFfmpeg = "ffmpeg";
@@ -196,7 +200,9 @@ export async function renderAnimation(opts: RenderOptions): Promise<RenderResult
   const width = Math.round(data.width * opts.scale);
   const height = Math.round(data.height * opts.scale);
   const fps = data.fps;
-  const frames = Math.round(data.duration * fps);
+  const from = Math.max(0, opts.from ?? 0);
+  const to = Math.max(from, Math.min(opts.to ?? data.duration, data.duration));
+  const frames = Math.max(1, Math.round((to - from) * fps));
   const workers = Math.max(1, Math.min(opts.workers ?? 3, frames));
 
   const workDir = opts.workDir;
@@ -205,7 +211,7 @@ export async function renderAnimation(opts: RenderOptions): Promise<RenderResult
   await prepare(workDir, data);
   const site = await serve(workDir);
   const t0 = Date.now();
-  log(`[animation] ${frames} frames at ${width}x${height}, ${fps} fps, ${workers} workers`);
+  log(`[animation] ${frames} frames (${from.toFixed(2)}–${to.toFixed(2)} s) at ${width}x${height}, ${fps} fps, ${workers} workers`);
 
   const browser = await chromium.launch({ channel: "chrome", args: glArgs() });
   let done = 0;
@@ -239,7 +245,8 @@ export async function renderAnimation(opts: RenderOptions): Promise<RenderResult
         );
         const page = await openPage(browser, site.url, width, height);
         for (let f = first; f < last; f++) {
-          await page.evaluate((t) => (window as unknown as { renderAt: (t: number) => void }).renderAt(t), f / fps);
+          // Absolute time: from + f/fps
+          await page.evaluate((t) => (window as unknown as { renderAt: (t: number) => void }).renderAt(t), from + f / fps);
           const png = await page.screenshot({ type: "png" });
           if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once("drain", r));
           opts.onProgress?.(++done, frames);
