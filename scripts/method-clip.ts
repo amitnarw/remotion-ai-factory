@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { sceneDataFor } from "../src/methods/animation";
 import { renderAnimation } from "../src/methods/animation/renderer";
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
+import { masterAudio } from "../src/generator/audio-master";
 import type { ShotSpec } from "../src/generator/spec.schema";
 import { demoFromArgs } from "./method-demo";
 
@@ -58,12 +59,17 @@ async function main() {
     `[clip] ${result.frames} frames · ${result.width}x${result.height} · ${result.seconds.toFixed(1)} s render -> ${result.path}`,
   );
   // `--mux` proves the shared-audio path on this machine: the same soundtrack
-  // render the factory uses, muxed without re-encoding the picture. A demo
-  // spec has no voice/music, so the track is silence — the point is the pipe.
+  // render the factory uses, muxed without re-encoding the picture, then the
+  // same one mastering pass every film gets (audio-master.ts, -14 LUFS / -1
+  // dBTP). Without the master the mix is 13 dB quiet and reads as no audio.
   if (process.argv.includes("--mux")) {
     const id = arg("id", spec.id) ?? spec.id;
     const m = await muxSoundtrack(spec, id, out, { log: (line: string) => console.log(line) });
     console.log(`[clip] soundtrack muxed (${m.reused ? "reused" : "rendered"}) -> ${m.muxed}`);
+    const master = masterAudio(out);
+    console.log(
+      `[clip] master: ${master.applied ? `${master.before?.lufs?.toFixed(1)} → ${master.after?.lufs?.toFixed(1)} LUFS` : `skipped (${master.reason})`}`,
+    );
   }
 }
 

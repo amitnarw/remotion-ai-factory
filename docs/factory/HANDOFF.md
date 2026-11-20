@@ -3,6 +3,7 @@
 This page is for whoever picks the work up next, person or AI session, on either machine. It holds the standing rules, exactly where the work stopped, and what to do next.
 - **The map of the whole factory:** [00-overview.md](00-overview.md).
 - **The phase table and the history:** [PROGRESS.md](PROGRESS.md).
+- **The three visual methods (branch `feat/visual-methods`):** [23-visual-methods.md](23-visual-methods.md) is the plan and the measured log; [24-animation-cookbook.md](24-animation-cookbook.md) is the toolbox — every constant, the one-command gate, and the symptom → fix table for method B.
 - **Every file:** the code maps [16-code-map-pipeline.md](16-code-map-pipeline.md) and [17-code-map-world.md](17-code-map-world.md).
 
 If you're an AI session, read this page, then 00-overview.md, then continue from §2 (the live table), then the status files it names.

@@ -93,6 +93,7 @@
     "method:list": "tsx scripts/methods-list.ts",
     "method:stills": "tsx scripts/method-stills.ts",
     "method:clip": "tsx scripts/method-clip.ts",
+    "method:check": "tsx scripts/method-check.ts",
     "photographer": "tsx scripts/photographer.ts",
     "world:data": "tsx scripts/setup-world-data.ts",
     "world:assets": "tsx scripts/setup-world-assets.ts",

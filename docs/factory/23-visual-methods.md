@@ -516,5 +516,202 @@ constant from arrival to the end of each stop, and never goes backwards.
 - The stills gate in §9 still has not been signed off, so
   `METHOD_INFO.animation.available` stays `false`.
 
+### 15.9 Phase 3b, second pass — what the first viewing changed
+
+The first cut of the dive was rejected on sight, in three specific ways: the
+water was empty ("in the ocean there are bubbles, fishes, a lot of things"),
+the soundtrack was inaudible, and the reference objects "don't look like what
+they represent — zero out of ten". This pass is the response. It is recorded at
+this length because every item below cost a render cycle to find, and none of
+them is obvious from the code.
+
+**1. The objects are drawn plates, not models.**
+
+Every organic subject (diver, liner, tower, whale, bathyscaphe) is a
+`CanvasTexture` on a `PlaneGeometry`, drawn in profile at 2–4× the pixels it
+will occupy, then tinted by depth. A low-poly mesh of a person or a ship at
+540p reads as a toy: the silhouette is wrong, the lighting is wrong, and there
+is no way to add the one detail that sells the shape (a regulator, a funnel, a
+spire). A plate is a drawing, and a drawing can be right. `Mountain`, lifecycle
+and terrain stay geometry because they are surfaces, not silhouettes.
+
+**2. Every plate is multiplied by the depth it sits at.**
+
+`depthTint(m)` is white at the surface and `(0.14, 0.23, 0.30)` at 4 200 m,
+with a `^0.55` curve. Two things matter here:
+
+- Plate materials are `MeshBasicMaterial` with `toneMapped: false`, so the tint
+  is the whole colour — there is no light response to rescue a bad value.
+- The tint must be applied *at construction* (`plate(..., tint)` →
+  `mat.color.copy(tint)`), not faded afterwards, or the object's opacity
+  animation will overwrite it.
+
+The 3 800 m liner was still white after the first tint pass because the plate's
+own face was near-white and the tint only reaches ~0.19 at that depth: it read
+as "bright" even though it was dark. The fix was to darken the *drawing* as
+well as the tint (black hull, buff funnels) rather than push the multiplier.
+
+**3. Framing maths you must not guess.**
+
+The camera looks down at `LOOK_DOWN = 2.2` from `CAM_UP = 0.7`, so the view is
+pitched ~16°. A point at height `h` above the camera on the object plane
+`z = -9.5` lands at
+
+```
+y_cam = 0.96h + 2.641        z_cam = -0.278h + 9.12
+screen = y_cam / (z_cam · tan(23°))
+```
+
+Consequences that cost renders:
+
+- The eye-level point (`h = 0`) is already 68 % of the way to the top edge.
+- The frame is not symmetric: it reaches `h = +1.14` above the camera and
+  `h = −7.7` below it. A prop is clipped the moment its top passes +1.14.
+- The 4.1-unit tower fits only because its base sits 3.5 units *below* the
+  camera (`CENTRE_DY −2.055` plus `lift 1.32`); a 4.1-unit prop standing at eye
+  level would lose 3 units to the top edge.
+- An object "placed at its true depth" can still be visible 400 m below the
+  camera when it is far away (`z = −46`), because perspective hides the drop.
+  Jellyfish were sitting on the captions for exactly this reason.
+
+The practical rule: place props by their *screen band*, then back-solve the
+world y. The captions own 62–72 %; the stop label owns 84 %; props live above
+55 %.
+
+**4. Life must be placed where it can live, and only shown when the camera is
+there.**
+
+- Fish schools: 150 fish at 44 m, 70 at 62 m, 110 at 360 m, 65 at 900 m, 38 at
+  3 000 m — each only during its own stop, oscillating around a fixed anchor
+  (`cx`), never traversing a `span` that takes the school off-frame (that bug
+  is why "there are no fish").
+- A school that traverses looks like a school for 2 s and an empty frame for
+  the other 8. Oscillate around the anchor instead.
+- Jellyfish: only when `|cameraDepth − jellyDepth| < 140 m`, lifted 1.9 units so
+  they enter above the captions. Three of them (360, 640, 900 m).
+- Whale at 800 m (beaked whales are recorded at 2 992 m), swimming left to
+  right below the zone label, clear of the spire.
+- Trench floor: amphipod specks only, no fish — nothing with a swim bladder
+  lives at 10 935 m. Bubbles only in the sunlit/twilight bands.
+
+**5. Water is not a background.**
+
+- 2 600 marine-snow points with a soft radial map, additive, drifting. At 900
+  they were invisible; the frame read as "empty".
+- Two bubble systems (small fizz, larger slow bubbles) plus a per-diver breath
+  column.
+- Three-point light (`HemisphereLight` 0.95, key 1.5, rim 0.7) plus a
+  camera-mounted `SpotLight` at intensity 90, on `MeshStandardMaterial`. Flat
+  `MeshBasicMaterial` fills were the "sticker" look.
+- The seabed is a `floorTexture()` plane whose radial gradient goes to zero at
+  the rim, so it dissolves instead of ending on a horizon line. It is placed at
+  the prop's bounding-box minimum — anything resting on the bottom needs one,
+  or it floats.
+
+**6. The audio bug: muxing is not mastering.**
+
+`muxSoundtrack()` reuses the shared cached WAV and muxes it with `-c:v copy`.
+That is correct — but the loudness pass (`masterAudio`, −14 LUFS / −1 dBTP)
+lives in `generate.ts`, *after* the render step, not in the mux. So a method
+film muxed straight from the cache shipped at −27.6 LUFS, which reads as "there
+is no soundtrack" even though the stream is there.
+
+Measured before and after on the same 30 s film:
+
+| | Integrated | True peak | Stream |
+|---|---|---|---|
+| unmastered mux | −27.6 LUFS | −14.9 dBFS | AAC LC 48 kHz stereo |
+| after `masterAudio` | −13.9 LUFS | −1.5 dBFS | AAC LC 48 kHz stereo |
+
+`scripts/method-clip.ts --mux` now runs the same master, so the gate measures
+what ships. The rule for every future method: **if you mux, you master.**
+
+**7. Measured (this machine, 2026-11-20, second pass).**
+
+| Check | Result |
+|---|---|
+| Stills | 6 × 1080×1920 PNG at 6.5 / 10.5 / 14.5 / 18.6 / 22.6 / 26.6 s |
+| Clip | 900 frames · 1080×1920 · h264 High · 30 fps · **190.4 s** (3 workers) |
+| Container | 30.00 s · 11.84 MB · video + AAC LC 48 kHz stereo |
+| Audio | track reused from cache (13.5 s mux) then mastered −27.6 → −13.9 LUFS |
+| Determinism | repeated stills byte-identical (the stage is a pure function of `t`) |
+| `tsc` / eslint | clean on `depth.ts`, `method-clip.ts` |
+| Suite | 1009 tests, 1007 pass, 1 pre-existing fail (`registry.test.ts:84`), 1 skipped |
+
+**8. The iteration loop, in three commands.**
+
+```
+npx tsx scripts/method-stills.ts --demo depth --at 6.5,10.5,14.5,18.6,22.6,26.6
+npx tsx scripts/method-clip.ts  --demo depth --seconds 30 --mux --workers 3
+& $ffmpeg -hide_banner -i build/method-clip/how-deep-is-the-ocean.mp4 -af ebur128=peak=true -f null NUL
+```
+
+The stills run wipes `build/method-stills/stills/` on every invocation, so
+render every time you want to compare; a 6-still pass is ~35 s. A 30 s/1080p
+clip is ~3 min. Probe audio with the full ffmpeg
+(`C:\Users\Narwal\AppData\Local\Programs\Open Design\resources\app\node_modules\@ffmpeg-installer\win32-x64\ffmpeg.exe`),
+not Remotion's bundled build, which has no `ffprobe`.
+
+**Still missing**
+
+- The animation stills gate (§9) is not signed off, so `available` stays
+  `false`.
+- Fish are still graphic marks rather than animals; a school of 150 at 540p
+  reads as a school, but an individual fish does not read as a species.
+- The trench floor is a lit haze; real hadal footage is near-black with a
+  narrow lamp pool and drifting particulates.
+- Only one data shape exists (a dive). Bars, trends and maps are Phase 5.
+
+**Everything above is collected as constants and rules in
+[24-animation-cookbook.md](24-animation-cookbook.md)**, together with the
+one-command gate (`npm run method:check`) and a symptom → cause → fix table. Use
+that page to build the next stage; use this one to know why the rules exist.
+
+### 15.10 Phase 3b, third pass — the toolbox (2026-11-20)
+
+The second pass proved the method can carry a film. It also proved that finding
+things out was the expensive part: the frame maths, the plate sizing, the tint,
+the life placement, the audio rule and the failure modes were each learned with
+a render. This pass turns all of it into reusable parts, so the next stage
+starts from them instead of from a blank file.
+
+**Added**
+
+| Piece | Role |
+|---|---|
+| `scripts/method-check.ts` + `npm run method:check` | The whole gate in one command: stills → clip → mux → the shared master → measurement, with PASS/FAIL and a non-zero exit. |
+| `scripts/method-demo.ts` `stillTimesForArgs()` | Each demo names the moments worth judging, so the gates do not hard-code stage times. |
+| `docs/factory/24-animation-cookbook.md` | Every constant and rule: frame projection table, plate recipe and sizing, light rig, water, life table, seabed, data spine, audio, cost, symptom → fix. Linked from HANDOFF and the docs README. |
+
+**Corrected in §15.9**
+
+The earlier note said "a 4.1-unit tower reaches the top edge". That is only true
+because the tower's base sits 3.5 units below the camera. The frame itself is
+asymmetric: at the object plane it spans `h = +1.14` above the camera to
+`h = −7.7` below it, and anything whose top passes +1.14 is clipped. The
+projection table and the screen-band rules are now in the cookbook §3.
+
+**First gate run (2026-11-20, `--demo depth`)**
+
+| Check | Result |
+|---|---|
+| Stills | 6 × 1080×1920, one per stop |
+| Clip | 900 frames · 1080×1920 · 30 fps · 3 workers · **143.7 s** |
+| Duration | 30.02 s (asked 30.00) |
+| Audio stream | AAC LC 48 kHz stereo |
+| Integrated | −13.9 LUFS (target −14) |
+| True peak | −1.5 dBTP (ceiling −1) |
+| Size | 12.40 MB |
+| Verdict | all checks passed |
+
+The clip has now measured 144 s and 190 s on the same machine and the same
+scene, so the budget in the cookbook is a range, not a constant: machine load
+matters more than the frame count.
+
+**What this saves.** The old loop was three commands, two of them easy to run
+without the third, and the missing master is exactly how a cut shipped at
+−27.6 LUFS. Now one command either passes every check or fails loudly, and the
+constants a new stage needs are written down instead of rediscovered.
+
 
 

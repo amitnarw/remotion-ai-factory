@@ -65,7 +65,9 @@ Two stages exist so far. One is a shoreline: sky, sun, water, one sailboat. The 
 
 The numbers are not decoration. One small plan decides both what the counter says and where the camera is, so the figure on screen is the figure the camera is actually at, and it holds still while its caption is up. The depth axis is honest where it can be, and says so on screen where it cannot: below 1 000 m the scale is compressed, and the ruler is labelled that way.
 
-It uses your voice, music, SFX and subtitles like everyone else. Captions are the shared words drawn in the shared look; only the picture belongs to this method. It never sees a Lemo style.
+The water is treated as water, not as a blue background. Light comes from above, from the side and from a lamp on the camera; the further down we go the less of it there is. Marine snow drifts through every frame, because open water is never empty. Life appears only where it can really live: fish and jellyfish in the sunlit and twilight layers, a whale at 800 m, pale amphipod specks on the trench floor, and nothing swimming at 3 800 m where a wreck lies. The objects are drawn as plates — the diver, the liner, the tower, the whale, the bathyscaphe — rather than built as low-poly models, because at 540p a crisp silhouette and a lit edge read as a real thing and a crude model reads as a toy. Each plate is tinted by the depth it sits at, so nothing looks pasted on.
+
+It uses your voice, music, SFX and subtitles like everyone else. Captions are the shared words drawn in the shared look; only the picture belongs to this method. It never sees a Lemo style. The mix is the one shared master — the same -14 LUFS pass every film gets — so the soundtrack is actually audible at the end, not just present in the container.
 
 Because the animation skill folder has no licence, we rewrite its building blocks ourselves rather than copying them. Same techniques, our own code.
 

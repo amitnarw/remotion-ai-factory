@@ -13,6 +13,15 @@ import { depthPlan, toWorld, type DepthBlock } from "./depth";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
+/** The real vertical layers of the ocean, top to bottom. */
+const ZONES = [
+  { to: 200, name: "Sunlight zone", note: "light still reaches; almost all sea life lives here" },
+  { to: 1000, name: "Twilight zone", note: "the last of the sunlight, and the start of the dark" },
+  { to: 4000, name: "Midnight zone", note: "no sunlight at all; only what sinks or swims" },
+  { to: 6000, name: "Abyssal zone", note: "near-freezing, and almost empty" },
+  { to: Infinity, name: "Hadal zone", note: "the trenches, below 6 000 m" },
+];
+
 export function mountDepthHud(block: DepthBlock, duration: number): { update: (t: number) => void } {
   const plan = depthPlan(block, duration);
   const max = Math.max(1, ...plan.stops.map((s) => s.item.value));
@@ -29,6 +38,16 @@ export function mountDepthHud(block: DepthBlock, duration: number): { update: (t
     color: "#eaf6f8",
   });
 
+  // A soft vignette over the canvas: it sinks the frame edges and makes the
+  // middle of the water the brightest place, so the eye stays on the object.
+  const vignette = document.createElement("div");
+  Object.assign(vignette.style, {
+    position: "absolute",
+    inset: "0",
+    background: "radial-gradient(125% 85% at 50% 40%, rgba(0,0,0,0) 42%, rgba(0,10,16,0.55) 100%)",
+  });
+  root.appendChild(vignette);
+
   const pad = () => Math.min(window.innerWidth, window.innerHeight) / 1080;
 
   // ---- the counter --------------------------------------------------------
@@ -40,8 +59,19 @@ export function mountDepthHud(block: DepthBlock, duration: number): { update: (t
   unitEl.textContent = ` ${unit}`;
   const numWrap = document.createElement("div");
   numWrap.append(document.createTextNode("0"), unitEl);
-  counter.append(kicker, numWrap);
+  const pressure = document.createElement("div");
+  counter.append(kicker, numWrap, pressure);
   root.appendChild(counter);
+
+  // ---- the zone the camera is in -----------------------------------------
+  // Real ocean layers, not decoration: the name changes as the dive crosses
+  // each boundary, and the line under it says what that layer is.
+  const zoneWrap = document.createElement("div");
+  Object.assign(zoneWrap.style, { position: "absolute", left: "6%", top: "21.5%", right: "16%" });
+  const zoneName = document.createElement("div");
+  const zoneNote = document.createElement("div");
+  zoneWrap.append(zoneName, zoneNote);
+  root.appendChild(zoneWrap);
 
   // ---- the rail -----------------------------------------------------------
   const rail = document.createElement("div");
@@ -155,6 +185,9 @@ export function mountDepthHud(block: DepthBlock, duration: number): { update: (t
     kicker.style.cssText = `font-size:${20 * s}px;letter-spacing:0.3em;color:rgba(214,240,246,0.62);margin-bottom:${10 * s}px;`;
     numWrap.style.cssText = `font-size:${92 * s}px;font-weight:200;line-height:1;letter-spacing:-0.02em;`;
     unitEl.style.cssText = `font-size:${30 * s}px;font-weight:400;color:rgba(214,240,246,0.7);letter-spacing:0.02em;`;
+    pressure.style.cssText = `font-size:${15 * s}px;font-weight:500;letter-spacing:0.18em;color:rgba(206,238,245,0.66);margin-top:${10 * s}px;`;
+    zoneName.style.cssText = `font-size:${16 * s}px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:rgba(226,248,252,0.86);`;
+    zoneNote.style.cssText = `font-size:${17 * s}px;font-weight:400;line-height:1.35;color:rgba(214,240,246,0.62);margin-top:${5 * s}px;`;
     stopName.style.cssText = `font-size:${30 * s}px;font-weight:600;letter-spacing:0.01em;text-shadow:0 ${2 * s}px ${8 * s}px rgba(0,0,0,0.6);`;
     stopNote.style.cssText = `font-size:${20 * s}px;font-weight:400;color:rgba(226,246,250,0.78);margin-top:${6 * s}px;text-shadow:0 ${1 * s}px ${6 * s}px rgba(0,0,0,0.55);`;
     closeTitle.style.cssText = `font-size:${46 * s}px;font-weight:600;line-height:1.15;text-shadow:0 ${2 * s}px ${10 * s}px rgba(0,0,0,0.55);`;
@@ -163,11 +196,19 @@ export function mountDepthHud(block: DepthBlock, duration: number): { update: (t
   }
 
   let lastStop = -1;
+  let lastZone = -1;
   return {
     update(t: number) {
       size();
       const depth = plan.depthAt(t);
       numWrap.firstChild!.nodeValue = fmt(depth);
+      pressure.textContent = `≈ ${Math.round(1 + depth / 10.1).toLocaleString("en-US")} ATM`;
+      const zi = Math.max(0, ZONES.findIndex((z) => depth < z.to));
+      if (zi !== lastZone) {
+        lastZone = zi;
+        zoneName.textContent = ZONES[zi].name;
+        zoneNote.textContent = ZONES[zi].note;
+      }
 
       const f = toWorld(depth) / toWorld(max);
       marker.style.top = `${Math.min(1, Math.max(0, f)) * 100}%`;
@@ -192,6 +233,7 @@ export function mountDepthHud(block: DepthBlock, duration: number): { update: (t
       close.style.transform = `translateY(${(1 - card) * 14}px)`;
       // The counter recedes while the closing card is up.
       counter.style.opacity = String(1 - 0.55 * card);
+      zoneWrap.style.opacity = String((1 - card) * 0.9);
       stopLabel.style.opacity = String((1 - card) * (lastStop >= 0 ? 1 : 0));
     },
   };

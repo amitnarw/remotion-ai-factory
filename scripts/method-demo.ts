@@ -85,6 +85,16 @@ export function depthDemo(): ShotSpec {
     hook: { text: "How deep does it go?", keywordHighlight: [], t: 0, duration: 2.5 },
     data: DEPTH_BLOCK,
     scenes: [{ scene: "deep", kit: "ocean", from: 0, to: 28 }],
+    // The demo carries real audio through the shared resolver: an ambient
+    // score, the surface heard from below for the first seconds, and a low
+    // abyssal tone once the light is gone. A keyless run is not silent.
+    audio: {
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [
+        { tag: "ocean_waves", from: 0, to: 4.5, vol: 0.5, fadeOut: 2.5 },
+        { tag: "rumble_deep", from: 3, to: 28, vol: 0.4, fadeIn: 3, fadeOut: 2.5 },
+      ],
+    },
     captions: [
       { text: "The ocean is deeper than it looks.", from: 0.4, to: plan.hookEnd - 0.4 },
       ...plan.stops.map((stop, i) => ({
@@ -104,4 +114,13 @@ export function demoFromArgs(argv: string[]): ShotSpec {
   const i = argv.indexOf("--demo");
   const kind = i >= 0 && argv[i + 1] === "depth" ? "depth" : "sea";
   return kind === "depth" ? depthDemo() : seaDemo();
+}
+
+/**
+ * The moments worth looking at for each demo, so the gates do not have to
+ * hard-code stage-specific times. Depth: one still per stop, mid-hold.
+ */
+export function stillTimesForArgs(argv: string[]): string {
+  const i = argv.indexOf("--demo");
+  return i >= 0 && argv[i + 1] === "depth" ? "6.5,10.5,14.5,18.6,22.6,26.6" : "1.2,4.2,7.6";
 }

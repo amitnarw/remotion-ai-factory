@@ -42,6 +42,8 @@ This folder holds everything about rebuilding the factory: the analysis, the res
 | [20-publish.md](20-publish.md) | The publish pack per video: titles, description with chapters and credits, tags, thumbnail |
 | [21-vfx-effekseer.md](21-vfx-effekseer.md) | Research: Effekseer and other particle engines against our own closed-form VFX; the recommendation and a build plan |
 | [22-motion-system-comparison.md](22-motion-system-comparison.md) | An automated motion-design system (a post the user shared) compared with the factory; what we borrow, what we leave, the 16-tool list tool by tool |
+| [23-visual-methods.md](23-visual-methods.md) | Three separate visual methods (factory, animation, lemo): the plan, the isolation rules, and the measured execution log (§15) |
+| [24-animation-cookbook.md](24-animation-cookbook.md) | Method B's toolbox: every constant that cost a render, the one-command gate (`npm run method:check`), and the symptom → fix table |
 | [wip/](wip/) | Patches of unfinished changes (see HANDOFF §2); delete each once its work is committed |
 | [quality-refs/](quality-refs/README.md) | Phase 7: the 8 reference frames that set the quality bar, and both comparisons with them |
 
