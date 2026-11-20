@@ -5,7 +5,8 @@
  * window.renderAt(t) once per frame. All state is derived from t, so the same
  * frame number always produces the same pixels.
  *
- * Captions live in a DOM layer above the canvas (./overlay.ts), drawn with the
+ * Captions live in a DOM layer above the canvas (src/shared/captions/overlay.ts),
+ * drawn with the
  * spec's own CaptionLook — the same words and the same look the factory uses,
  * captured in the same screenshot as the 3D frame. A data film adds its own
  * readout (./depth-hud.ts) one layer below.
@@ -14,7 +15,7 @@ import * as THREE from "three";
 import { captionFontFaceCss, CAPTION_FACES, CAPTION_FONT_FAMILY } from "../../../generator/caption-fonts";
 import { buildDepth, type DepthBlock } from "./depth";
 import { mountDepthHud } from "./depth-hud";
-import { mountCaptions, type SceneCaption } from "./overlay";
+import { mountCaptions, type SceneCaption } from "../../../shared/captions/overlay";
 import { buildSea } from "./sea";
 
 interface SceneData {

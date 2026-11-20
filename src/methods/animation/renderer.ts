@@ -22,7 +22,7 @@ import { chromium, type Browser, type Page } from "playwright-core";
 import { build } from "esbuild";
 import type { CaptionLook } from "../../generator/caption-style";
 import type { DepthBlock } from "./scene/depth";
-import type { SceneCaption } from "./scene/overlay";
+import type { SceneCaption } from "../../shared/captions/overlay";
 
 export interface SceneData {
   title: string;

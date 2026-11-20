@@ -1,5 +1,5 @@
 /**
- * scene/overlay.ts — method B's captions.
+ * src/shared/captions/overlay.ts — the shared caption layer for canvas methods.
  *
  * The picture belongs to the method; the words do not. Captions are shared
  * content: the same spec.captions, the same resolved CaptionLook and the same
@@ -8,10 +8,13 @@
  * Chrome screenshot canvas + text in one frame — no second renderer, no
  * ffmpeg drawtext, no font guessing.
  *
+ * Both canvas methods (animation, cinematic) import this file; no method
+ * imports another method's directory.
+ *
  * Everything is a function of t, like the scene, so a frame is reproducible.
  */
-import { FONT_STACKS, hexToRgba, type CaptionLook } from "../../../generator/caption-style";
-import { captionCentrePct, captionScale, centredTextMargin, textOutline } from "../../../generator/layout";
+import { FONT_STACKS, hexToRgba, type CaptionLook } from "../../generator/caption-style";
+import { captionCentrePct, captionScale, centredTextMargin, textOutline } from "../../generator/layout";
 
 export interface SceneCaption {
   text: string;
