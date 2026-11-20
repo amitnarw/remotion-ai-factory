@@ -66,6 +66,22 @@ export const CaptionSchema = z.object({
 });
 
 /**
+ * Where one data stop's reference object sits in the frame and how big it is.
+ * An editor device for method B's data film: it moves/scales the drawn plate
+ * without regenerating the plan. Every field is optional and has no Zod
+ * default, so an item without a pose renders exactly as it did before.
+ */
+export const DataItemPoseSchema = z.object({
+  /** Which third of the frame the object sits in. */
+  side: z.enum(["left", "centre", "right"]).optional(),
+  /** Multiplier on the stage's fitted scale (0.5 = half, 2 = twice). */
+  scale: z.number().min(0.5).max(2).optional(),
+  /** Let the plate run past the frame edge instead of keeping today's fit. */
+  overflow: z.boolean().optional(),
+});
+export type DataItemPose = z.infer<typeof DataItemPoseSchema>;
+
+/**
  * One labelled number in a data film ("332 m — deepest scuba dive").
  *
  * Content, not picture: the factory ignores it, method B's `depth` stage reads
@@ -80,6 +96,8 @@ export const DataItemSchema = z.object({
   note: z.string().optional(),
   /** Optional art hint ("diver", "tower", "ship", "mountain"). */
   art: z.string().optional(),
+  /** Optional per-stop framing for method B's depth film. */
+  pose: DataItemPoseSchema.optional(),
 });
 
 /** The data behind a data-driven video. Optional: most videos have none. */

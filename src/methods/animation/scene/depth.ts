@@ -25,7 +25,7 @@
  * Everything is a function of t: the same frame number always looks the same.
  */
 import * as THREE from "three";
-import { depthPlan, toWorld, type DepthBlock, type Stop } from "../depth-plan";
+import { applyPose, depthPlan, toWorld, type DepthBlock, type Stop } from "../depth-plan";
 import { ease, radialGlow, seg } from "./kit";
 
 export type { DepthBlock, DepthItem, Stop } from "../depth-plan";
@@ -1499,16 +1499,19 @@ export function buildDepth(duration: number, block: DepthBlock): BuiltDepth {
     const tint = depthTint(stop.item.value);
     const group = objectFor(art, { rock: rockMat }, tint);
     if (art !== "trench") recenter(group);
-    group.scale.setScalar(layout.scale);
     const y = art === "trench" ? -toWorld(stop.item.value) + layout.lift : -toWorld(stop.item.value) + CENTRE_DY + layout.lift;
-    group.position.set(i % 2 === 0 ? 0.35 : -0.4, y, PLANE_Z);
+    // The editor's per-stop pose moves/scales the plate at the layout step.
+    // No pose: the exact frame (x, y, scale) the stage placed before C1.
+    const posed = applyPose({ x: i % 2 === 0 ? 0.35 : -0.4, y, scale: layout.scale }, stop.item.pose);
+    group.scale.setScalar(posed.scale);
+    group.position.set(posed.x, posed.y, PLANE_Z);
     group.rotation.y = layout.yaw;
     group.rotation.z = layout.tilt ?? 0;
     if (art === "trench") group.position.z = -6;
     scene.add(group);
     const mats = collectMaterials(group);
     for (const m of mats) m.userData.baseOpacity = m.opacity;
-    objects.push({ group, stop, mats, scale: layout.scale, y, yaw: layout.yaw, tilt: layout.tilt ?? 0 });
+    objects.push({ group, stop, mats, scale: posed.scale, y: posed.y, yaw: layout.yaw, tilt: layout.tilt ?? 0 });
 
     // The wreck and the mountain rest on something; without a floor they hang
     // in the water like stickers. The patch sits at their lowest point and
@@ -1540,7 +1543,7 @@ export function buildDepth(duration: number, block: DepthBlock): BuiltDepth {
         fog: false,
       });
       const points = new THREE.Points(geo, mat);
-      points.position.set(group.position.x + 0.47 * layout.scale, y, PLANE_Z + 0.2);
+      points.position.set(group.position.x + 0.47 * posed.scale, posed.y, PLANE_Z + 0.2);
       scene.add(points);
       breaths.push({ points, mat, geo, base: points.position.clone(), stop });
     }

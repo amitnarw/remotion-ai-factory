@@ -55,9 +55,12 @@ const DEPTH_BLOCK: DepthBlock = {
   items: [
     { label: "Recreational dive limit", value: 40, art: "diver", note: "PADI open-water limit" },
     { label: "Deepest scuba dive", value: 332, art: "diver", note: "Ahmed Gabr, 2014" },
-    { label: "Burj Khalifa", value: 828, art: "tower", note: "The tallest building, end to end" },
+    // Per-stop composition (Phase C1): the tower reads as 828 m tall on the
+    // right, Everest as 8 849 m on the left, both allowed past the frame's
+    // fitted height. Values and notes are unchanged; only the framing moves.
+    { label: "Burj Khalifa", value: 828, art: "tower", note: "The tallest building, end to end", pose: { side: "right", scale: 1.35, overflow: true } },
     { label: "Titanic wreck", value: 3800, art: "ship", note: "North Atlantic, 3 800 m down" },
-    { label: "Mount Everest", value: 8849, art: "mountain", note: "The summit, from the sea floor" },
+    { label: "Mount Everest", value: 8849, art: "mountain", note: "The summit, from the sea floor", pose: { side: "left", scale: 1.25, overflow: true } },
     { label: "Challenger Deep", value: 10935, art: "trench", note: "The deepest point on Earth" },
   ],
 };

@@ -38,6 +38,9 @@ import { resolveRoleModels } from "../src/generator/pipeline/llm";
 import { readBrief } from "../src/generator/pipeline/manifest";
 import { canReassemble } from "../src/generator/pipeline/run";
 import { DataBlockSchema, type ShotSpec } from "../src/generator/spec.schema";
+import { sceneDataFor } from "../src/methods/animation";
+import { stillsAnimation } from "../src/methods/animation/renderer";
+import { stillMethodProblem, stillTimeFor } from "../src/methods/animation/still-time";
 
 /** A film version may carry the data block's composition (Phase C1). */
 type FilmWithData = Film & { data?: ShotSpec["data"] };
@@ -435,6 +438,38 @@ export function registerFilmRoutes(app: Express) {
       }
     });
   }
+
+  /**
+   * Still preview for method B (animation): render one 540p frame at a given
+   * time so the editor's "Preview this stop" button can show a composition
+   * change without regenerating the whole film. Returns the PNG path.
+   */
+  app.post("/api/film/:id/still", async (req, res) => {
+    const { id } = req.params;
+    if (!checkId(id, res)) return;
+    const body = req.body as { at?: number; item?: number };
+    try {
+      const now = filmNow(id);
+      if (!now) return res.status(404).json({ error: `no film ${id}` });
+      const spec = lastPrepared(id);
+      if (!spec) return res.status(404).json({ error: `no prepared spec for ${id}` });
+      const problem = stillMethodProblem(spec);
+      if (problem) return res.status(400).json({ error: problem });
+      const time = stillTimeFor(spec, body.item, body.at);
+      if ("error" in time) return res.status(400).json({ error: time.error });
+      const data = sceneDataFor(spec);
+      const files = await stillsAnimation({
+        data,
+        workDir: join("output", id, "stills"),
+        times: [time.at],
+        scale: 0.5,
+        log: (line: string) => console.log(line),
+      });
+      res.json({ file: files[0], at: time.at, note: time.note, width: data.width, height: data.height, scale: 0.5 });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
 }
 
 /**

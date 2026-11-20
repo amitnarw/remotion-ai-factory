@@ -10,12 +10,16 @@
  * the film says so on screen.
  */
 
+import type { DataItemPose } from "../../generator/spec.schema";
+
 export interface DepthItem {
   label: string;
   value: number;
   unit?: string;
   note?: string;
   art?: string;
+  /** Editor framing for this stop (absent = the stage's own fit). */
+  pose?: DataItemPose;
 }
 
 export interface DepthBlock {
@@ -31,6 +35,49 @@ export function toWorld(depth: number): number {
   const d = Math.max(0, depth);
   if (d <= 1000) return d * 0.02;
   return 20 + (d - 1000) * 0.004;
+}
+
+/* ------------------------------------------------------------- composition */
+
+/** Where a posed object sits in the object plane (z = -9.5, see depth.ts). */
+export const POSE_LEFT_X = -1.2;
+export const POSE_RIGHT_X = 1.2;
+export const POSE_SCALE_MIN = 0.5;
+export const POSE_SCALE_MAX = 2;
+
+export interface PoseFrame {
+  /** The stage's current horizontal position in the object plane. */
+  x: number;
+  /** The stage's current vertical position (never changed by a pose). */
+  y: number;
+  /** The stage's fitted scale (today's layout value). */
+  scale: number;
+}
+
+export interface AppliedPose extends PoseFrame {
+  /** True when the plate may run past the frame edge. */
+  overflow: boolean;
+}
+
+/**
+ * Apply an editor pose to a stop's current placement. Pure: no three.js, no
+ * DOM, so the maths is testable without a browser.
+ *
+ * - side left/right moves x to that third of the object plane; centre keeps
+ *   the stage's current x.
+ * - scale multiplies the layout's fitted scale, clamped to 0.5–2.
+ * - without overflow the layout scale is the fitted maximum (today's fit);
+ *   with it the plate is allowed to grow past the frame edge. y never moves.
+ *
+ * `pose` absent returns the exact frame the stage would place today.
+ */
+export function applyPose(frame: PoseFrame, pose?: DataItemPose): AppliedPose {
+  if (!pose) return { x: frame.x, y: frame.y, scale: frame.scale, overflow: false };
+  const x = pose.side === "left" ? POSE_LEFT_X : pose.side === "right" ? POSE_RIGHT_X : frame.x;
+  const mult = Math.min(POSE_SCALE_MAX, Math.max(POSE_SCALE_MIN, pose.scale ?? 1));
+  const wanted = frame.scale * mult;
+  const overflow = pose.overflow === true;
+  return { x, y: frame.y, scale: overflow ? wanted : Math.min(wanted, frame.scale), overflow };
 }
 
 export interface Stop {
