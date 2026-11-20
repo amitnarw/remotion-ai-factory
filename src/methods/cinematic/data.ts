@@ -15,6 +15,7 @@
  * Pure: no browser and no fs, so tests and CLIs can call it.
  */
 import { videoFrames } from "../../compositions/brand/length";
+import { resolveCaptionStyle } from "../../generator/caption-style";
 import type { ShotSpec } from "../../generator/spec.schema";
 import { frameFor, type Frame } from "./frame";
 import { coastBlock } from "./scene/coast-shots";
@@ -44,6 +45,10 @@ export interface CinematicData {
   beats: CinematicBeats;
   /** The default (centre) crop for the output shape. */
   frame: Frame;
+  /** Shared captions (same spec.captions, same CaptionLook as factory/B/D). */
+  captions: Array<{ text: string; sub?: string; from: number; to: number; keyword?: string[]; style?: "bold" | "serif-italic" }>;
+  captionLook: import("../../generator/caption-style").CaptionLook;
+  captionsEnabled: boolean;
 }
 
 /**
@@ -75,5 +80,15 @@ export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): Cinema
       fadeOut: direction.fadeOut,
     },
     frame: frameFor(width, height),
+    captions: (spec.captions ?? []).map((c) => ({
+      text: c.text,
+      sub: c.sub,
+      from: c.from,
+      to: c.to,
+      keyword: c.keyword,
+      style: c.style,
+    })),
+    captionLook: resolveCaptionStyle(spec.settings?.captions),
+    captionsEnabled: spec.settings?.captions?.enabled !== false,
   };
 }

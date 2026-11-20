@@ -11,18 +11,40 @@
  *
  * Isolation: this directory imports neither factory, animation nor lemo, and
  * none of them import it. src/methods/isolation.test.ts enforces that.
+ *
+ * Status: the renderer shell is built (renderer.ts, build.ts, frame.ts,
+ * scene/20_coast.js). `available` stays false until the stills gate in
+ * docs/factory/26-cinematic.md is signed off.
  */
-import { METHOD_INFO, type MethodImpl } from "../types";
+import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
+import { renderCinematic } from "./renderer";
+import { cinematicDataFor } from "./data";
 
 export const cinematicMethod: MethodImpl = {
   id: "cinematic",
   summary: METHOD_INFO.cinematic.summary,
   available: METHOD_INFO.cinematic.available,
 
-  async render(): Promise<never> {
-    throw new Error(
-      "method 'cinematic' is not built yet — see docs/factory/26-cinematic.md. " +
-        "Use --method factory for now.",
-    );
+  async render(ctx: MethodContext): Promise<MethodResult> {
+    const data = cinematicDataFor(ctx.spec);
+    const r = await renderCinematic({
+      data,
+      workDir: `${ctx.runDir}/cinematic`,
+      out: ctx.out,
+      scale: ctx.quality === "draft" ? 0.5 : 1,
+      log: ctx.log,
+      onProgress: ctx.onProgress,
+    });
+    return {
+      path: r.path,
+      frames: r.frames,
+      method: "cinematic",
+      meta: {
+        shots: data.block.shots.length,
+        renderSeconds: r.seconds,
+        width: r.width,
+        height: r.height,
+      },
+    };
   },
 };

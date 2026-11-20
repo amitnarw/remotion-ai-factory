@@ -42,11 +42,10 @@ test("lemo has a renderer but is not yet selectable in the product", () => {
   assert.equal(m.available, false, "flip this only after Phase 5 renderers + Phase 6 router are done");
 });
 
-test("cinematic is registered as a stub until its port lands", async () => {
+test("cinematic has a renderer but is not yet selectable in the product", () => {
   const m = resolveMethod({ settings: { method: "cinematic" } } as never);
   assert.equal(typeof m.render, "function");
-  assert.equal(m.available, false);
-  await assert.rejects(() => m.render({} as never), /not built yet.*26-cinematic/s);
+  assert.equal(m.available, false, "flip this only after the stills gate in docs/factory/26-cinematic.md");
 });
 
 test("animation has a renderer but is not yet selectable in the product", () => {
