@@ -366,14 +366,15 @@ export const FORMATS = ["9:16", "16:9", "1:1"] as const;
 export type VideoFormat = (typeof FORMATS)[number];
 
 /**
- * The three ways to make a video's picture. One video uses exactly one
+ * The four ways to make a video's picture. One video uses exactly one
  * (docs/factory/23-visual-methods.md §1). They never mix:
  *   factory   — today's Remotion stage kits (default)
  *   animation — the hand-coded WebGL film renderer
  *   lemo      — the 99-style library, auto-chosen per segment
- * The script, voice, music, SFX, subtitles and timing are shared by all three.
+ *   cinematic — the hand-drawn 2D ink/cel/paint kit, adapted to any frame
+ * The script, voice, music, SFX, subtitles and timing are shared by all four.
  */
-export const METHODS = ["factory", "animation", "lemo"] as const;
+export const METHODS = ["factory", "animation", "lemo", "cinematic"] as const;
 export type MethodId = (typeof METHODS)[number];
 
 /** How a lemo video picks styles: the router decides, or one forced style. */
@@ -394,7 +395,7 @@ export const SettingsSchema = z
      *  one-shot SFX cue (hook pop, counter pops, world hits, ...), leaving
      *  music, beds and voice untouched. */
     soundEffects: z.boolean().optional(),
-    /** Which of the three methods draws the picture. Absent means "factory",
+    /** Which of the four methods draws the picture. Absent means "factory",
      *  so every existing spec renders exactly as it does today. */
     method: z.enum(METHODS).optional(),
     /** lemo only: absent/"auto" lets the router choose a style per segment;

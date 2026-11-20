@@ -6,7 +6,7 @@
  * §11.1). This test reads every file under src/methods/<id>/ and fails if it
  * imports another method's directory.
  *
- * src/methods/index.ts is the registry and may import all three; only the
+ * src/methods/index.ts is the registry and may import all four; only the
  * method directories themselves are scanned.
  */
 import { test } from "node:test";
@@ -16,7 +16,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
-const METHOD_IDS = ["factory", "animation", "lemo"] as const;
+const METHOD_IDS = ["factory", "animation", "lemo", "cinematic"] as const;
 
 function walk(dir: string): string[] {
   const out: string[] = [];

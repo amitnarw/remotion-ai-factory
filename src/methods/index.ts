@@ -2,7 +2,7 @@
  * src/methods/index.ts — the method registry.
  *
  * A video names exactly one method (settings.method, default "factory").
- * This module is the only place that knows all three, and the only place that
+ * This module is the only place that knows all four, and the only place that
  * imports each method's code. The method directories themselves never import
  * each other — src/methods/isolation.test.ts enforces that.
  *
@@ -11,6 +11,7 @@
  */
 import type { ShotSpec } from "../generator/spec.schema";
 import { animationMethod } from "./animation";
+import { cinematicMethod } from "./cinematic";
 import { factoryMethod } from "./factory";
 import { lemoMethod } from "./lemo";
 import { METHODS, type MethodId, type MethodImpl } from "./types";
@@ -19,6 +20,7 @@ const REGISTRY: Record<MethodId, MethodImpl> = {
   factory: factoryMethod,
   animation: animationMethod,
   lemo: lemoMethod,
+  cinematic: cinematicMethod,
 };
 
 export function listMethods(): MethodImpl[] {

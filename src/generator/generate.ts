@@ -12,7 +12,7 @@
  *   npm run generate -- "<premise>" --model "openai/gpt-5-mini"
  *
  * Method (docs/factory/23-visual-methods.md): one video, one method.
- *   --method factory | animation | lemo       who draws the picture (default factory)
+ *   --method factory | animation | lemo | cinematic   who draws the picture (default factory)
  *   --lemo-style <id> / --lemo-auto           lemo only: force one style / let the router choose
  *   npm run method:list                       what each method is and whether it can render
  *
@@ -238,7 +238,7 @@ function parseArgs(argv: string[]): {
     } else if (a === "--critic") {
       settings.critic = true;
     } else if (a === "--method" && argv[i + 1]) {
-      // factory | animation | lemo — which method draws the picture.
+      // factory | animation | lemo | cinematic — which method draws the picture.
       settings.method = argv[++i] as VideoSettings["method"];
     } else if (a === "--lemo-style" && argv[i + 1]) {
       // Force one lemo style for the whole video (implies forced mode).
@@ -971,7 +971,7 @@ if (mergedAudio.narration?.enabled || mergedAudio.dialogs?.enabled) {
       // The bundled CLI render below stays the default path.
       let chunkStats: ChunkStats | undefined;
       // One video, one method. The picture comes from exactly one place; the
-      // audio, captions and timing above are shared by all three (doc §1).
+      // audio, captions and timing above are shared by all four (doc §1).
       const method = resolveMethod(resolved.spec);
       if (!method.available) {
         throw new Error(

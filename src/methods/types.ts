@@ -3,13 +3,14 @@
  * plus the method catalogue both the server and the UI read.
  *
  * A "method" is the thing that draws the picture for a whole video. There are
- * three and they never mix (docs/factory/23-visual-methods.md §1):
+ * four and they never mix (docs/factory/23-visual-methods.md §1):
  *
  *   factory    — today's Remotion stage kits (default)
  *   animation  — the hand-coded WebGL film renderer
  *   lemo       — the 99-style library, auto-chosen per segment
+ *   cinematic  — the hand-drawn 2D ink/cel/paint kit, adapted to any frame
  *
- * What is shared across all three lives in src/shared/ (spec types, timing,
+ * What is shared across all four lives in src/shared/ (spec types, timing,
  * audio, subtitles, mux). What a method owns is its picture: renderer, scenes,
  * palette, type, grain, transitions. No method imports another method's code;
  * src/methods/isolation.test.ts fails the build if one does.
@@ -54,6 +55,13 @@ export const METHOD_INFO: Record<MethodId, MethodInfo> = {
     summary: "99 library styles, chosen per part of the story.",
     available: false,
     note: "Not built yet — docs/factory/23-visual-methods.md Phases 4–7.",
+  },
+  cinematic: {
+    id: "cinematic",
+    label: "Cinematic",
+    summary: "Hand-drawn ink, cel shading and painted plates.",
+    available: false,
+    note: "Port in progress — docs/factory/26-cinematic.md.",
   },
 };
 

@@ -1,5 +1,5 @@
 /**
- * scripts/methods-list.ts — print the three video methods and their state.
+ * scripts/methods-list.ts — print the four video methods and their state.
  *
  * Usage: npm run method:list
  *
@@ -20,6 +20,6 @@ console.log("video methods\n");
 for (const r of rows) {
   console.log(`  ${r.id.padEnd(w)}  ${r.ready.padEnd(10)}  ${r.summary}`);
 }
-console.log("\nselect one:  --method factory | animation | lemo   (default: factory)");
+console.log("\nselect one:  --method factory | animation | lemo | cinematic   (default: factory)");
 console.log("lemo style:  --lemo-style auto | forced --style <id>");
 console.log("docs:        docs/factory/23-visual-methods.md");

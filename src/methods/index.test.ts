@@ -20,11 +20,12 @@ test("a spec with settings that predate this field resolves to factory", () => {
   assert.equal(methodIdOf({}), "factory");
 });
 
-test("factory is available; the other two say so honestly", () => {
+test("factory is available; the others say so honestly", () => {
   const byId = Object.fromEntries(listMethods().map((m) => [m.id, m]));
   assert.equal(byId.factory.available, true);
   assert.equal(byId.animation.available, false);
   assert.equal(byId.lemo.available, false);
+  assert.equal(byId.cinematic.available, false);
 });
 
 test("the catalogue (UI) and the implementations agree", () => {
@@ -42,6 +43,13 @@ test("selecting an unbuilt method is a readable error, not a stack trace", async
   );
 });
 
+test("cinematic is registered as a stub until its port lands", async () => {
+  const m = resolveMethod({ settings: { method: "cinematic" } } as never);
+  assert.equal(typeof m.render, "function");
+  assert.equal(m.available, false);
+  await assert.rejects(() => m.render({} as never), /not built yet.*26-cinematic/s);
+});
+
 test("animation has a renderer but is not yet selectable in the product", () => {
   const m = resolveMethod({ settings: { method: "animation" } } as never);
   assert.equal(typeof m.render, "function");
@@ -51,7 +59,7 @@ test("animation has a renderer but is not yet selectable in the product", () => 
 test("an unknown method id lists the valid methods", () => {
   assert.throws(
     () => resolveMethod({ settings: { method: "nope" } } as never),
-    /unknown video method "nope".*factory, animation, lemo/,
+    /unknown video method "nope".*factory, animation, lemo, cinematic/,
   );
 });
 
