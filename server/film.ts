@@ -26,7 +26,7 @@
  * Ask AI) do not queue at all.
  */
 import type { Express, Response } from "express";
-import { readFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { applyEdits, checkEdits, EditError, type Edit, type Redo, type Film } from "../src/generator/film/edits";
 import { diffCaptions, diffTextEdits, dropOverridesForBeats, editsFromTextDiff, mergeOverrides } from "../src/generator/film/diff";
@@ -37,7 +37,15 @@ import { askEditor, type EditTarget } from "../src/generator/pipeline/editor";
 import { resolveRoleModels } from "../src/generator/pipeline/llm";
 import { readBrief } from "../src/generator/pipeline/manifest";
 import { canReassemble } from "../src/generator/pipeline/run";
-import type { ShotSpec } from "../src/generator/spec.schema";
+import { DataBlockSchema, type ShotSpec } from "../src/generator/spec.schema";
+
+/** A film version may carry the data block's composition (Phase C1). */
+type FilmWithData = Film & { data?: ShotSpec["data"] };
+
+/** The data block saved on the current version, if any. */
+function savedData(id: string): ShotSpec["data"] | undefined {
+  return (peekFilm(id)?.film as FilmWithData | undefined)?.data;
+}
 
 const queues = new Map<string, Promise<unknown>>();
 /** Changes to a film (PUT, edit, undo, redo, recast) queued or running, by film id. */
@@ -127,6 +135,21 @@ const answered = new Map<string, PreparedFilm>();
 /** prepareFilm, remembering the answer (re-resolving the audio alone takes seconds). */
 async function prepare(id: string, voice: "measure" | "estimate"): Promise<PreparedFilm> {
   const prepared = await prepareFilm(id, { voice });
+  // A data film's per-stop composition is saved with the version (Phase C1):
+  // reassemble rebuilds the spec from the stage files, which do not carry a
+  // data block, so it is put back here. spec.json follows it, so the render
+  // route draws the same framing the editor shows.
+  const data = savedData(id);
+  if (data) prepared.spec.data = data;
+  try {
+    const file = join(process.cwd(), "output", id, "spec.json");
+    const spec = JSON.parse(readFileSync(file, "utf8")) as ShotSpec;
+    if (data) spec.data = data;
+    else delete spec.data;
+    writeFileSync(file, JSON.stringify(spec, null, 2));
+  } catch {
+    /* spec.json is written by prepareFilm; this only keeps a data block in step */
+  }
   answered.set(id, prepared);
   return prepared;
 }
@@ -173,6 +196,14 @@ function specFromRequest(input: unknown): ShotSpec {
   if (put.story?.hook !== undefined && typeof put.story.hook !== "string") throw new EditError("spec.story.hook must be text");
   if (put.story?.beats !== undefined && !Array.isArray(put.story.beats)) throw new EditError("spec.story.beats must be a list");
   if (put.captions !== undefined && !Array.isArray(put.captions)) throw new EditError("spec.captions must be a list");
+  if (put.data !== undefined) {
+    const data = DataBlockSchema.safeParse(put.data);
+    if (!data.success) {
+      const issue = data.error.issues[0];
+      const where = issue?.path.length ? ` at ${issue.path.join(".")}` : "";
+      throw new EditError(`spec.data is not a valid data block${where}: ${issue?.message ?? "bad shape"}`);
+    }
+  }
   return put;
 }
 
