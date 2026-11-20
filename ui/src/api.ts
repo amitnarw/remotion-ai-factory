@@ -732,6 +732,18 @@ export async function redoFilm(id: string): Promise<FilmChangeResponse> {
   return json(await postJson(filmUrl(id, "redo")));
 }
 
+/** Render one still preview frame for a method-B (animation) film. */
+export async function stillFilm(id: string, body: { at?: number; item?: number }): Promise<{
+  file: string;
+  at: number;
+  note: string;
+  width: number;
+  height: number;
+  scale: number;
+}> {
+  return json(await postJson(filmUrl(id, "still"), body));
+}
+
 /** Every job the server knows (running, finished and failed), newest last. */
 export interface JobListItem {
   id: string;

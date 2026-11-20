@@ -42,7 +42,7 @@ import { SpecPlayer, specTiming } from "../../preview/PlayerPreview";
 import { brandOf, bumperFrames } from "@/compositions/brand/brand";
 import { AskAi } from "./AskAi";
 import { ProducerChat } from "../../components/ProducerChat";
-import { Inspector } from "./Inspector";
+import { Inspector, CompositionForm } from "./Inspector";
 import { Timeline } from "./Timeline";
 import { askTargetBeat, deriveTracks, findItem, type TrackItem } from "./tracks";
 
@@ -435,6 +435,9 @@ export default function Editor() {
             onSave={onSaveUser}
             onSaveSpec={onSaveSpec}
           />
+          {spec?.data?.kind === "depth" && (
+            <CompositionForm spec={spec} filmId={filmId} onSaveSpec={onSaveSpec} busy={locked} />
+          )}
           <AskAi filmId={filmId} beat={askTargetBeat(selected)} busy={locked} wordsLocked={!!data?.wordsLocked} onApply={onApplyAi} />
           <ProducerChat runId={filmId} busy={locked} onChanged={reloadFilm} />
         </div>

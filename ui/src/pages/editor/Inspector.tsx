@@ -11,10 +11,13 @@
  * overrides (the voice and the window stay, only the words change).
  */
 import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { MousePointerClick, Save } from "lucide-react";
 import type { ShotSpec } from "@/generator/spec.schema";
+import type { DataItemPose } from "@/generator/spec.schema";
 import { subjectsFor } from "@/generator/camera/subjects";
 import type { EditorFields, FieldInfo, Film, FilmEdit, SaveEditsSpec } from "../../api";
+import { stillFilm } from "../../api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Input, Textarea } from "../../components/ui/input";
@@ -473,6 +476,125 @@ function HookForm({ film, busy, onSave, onSaveSpec, spec }: { film: Film; busy: 
 
 function Note({ children }: { children: ReactNode }) {
   return <div className="rounded-xl bg-input/50 px-3 py-2 text-sm text-muted-foreground">{children}</div>;
+}
+
+/** Per-stop composition for method B's depth film: side, scale, overflow.
+ * Saves through the approved-spec PUT (onSaveSpec) and previews through the
+ * still endpoint (POST /api/film/:id/still). */
+export function CompositionForm({
+  spec,
+  filmId,
+  onSaveSpec,
+  busy,
+}: {
+  spec: ShotSpec;
+  filmId: string;
+  onSaveSpec?: SaveEditsSpec;
+  busy: boolean;
+}) {
+  const [previewBusy, setPreviewBusy] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ at: number; note: string; file: string } | null>(null);
+
+  const data = spec.data;
+  if (!data?.kind || data.kind !== "depth" || !data.items?.length) return null;
+
+  const savePose = async (index: number, field: keyof DataItemPose, value: unknown) => {
+    if (!onSaveSpec) return;
+    const next = JSON.parse(JSON.stringify(spec)) as ShotSpec;
+    const item = next.data?.items?.[index];
+    if (!item) return;
+    item.pose = { ...(item.pose ?? {}), [field]: value };
+    const message = await onSaveSpec(() => next);
+    if (message) toast.error(message);
+  };
+
+  const previewStop = async (index: number) => {
+    setPreviewBusy(String(index));
+    setPreview(null);
+    try {
+      const r = await stillFilm(filmId, { item: index });
+      setPreview({ at: r.at, note: r.note, file: r.file });
+    } catch (e) {
+      toast.error(typeof e === "string" ? e : "still preview failed");
+    } finally {
+      setPreviewBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Composition — depth stops</div>
+      <div className="rounded-xl border border-input/50 bg-input/30 p-3 space-y-2">
+        {data.items.map((item, i) => {
+          const pose = item.pose ?? {};
+          return (
+            <div key={i} className="space-y-2 p-2 rounded-lg bg-card/50 border border-transparent">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">{item.label}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{item.value} {item.unit ?? ""}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <label className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Side</span>
+                  <Select
+                    value={pose.side ?? "centre"}
+                    onValueChange={(v) => savePose(i, "side", v)}
+                    disabled={busy}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="centre" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="left">Left</SelectItem>
+                      <SelectItem value="centre">Centre</SelectItem>
+                      <SelectItem value="right">Right</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Scale</span>
+                  <Input
+                    type="number"
+                    min="0.5"
+                    max="2"
+                    step="0.05"
+                    value={pose.scale ?? ""}
+                    onChange={(e) => savePose(i, "scale", e.target.value === "" ? undefined : Number(e.target.value))}
+                    disabled={busy}
+                    className="h-8 text-xs"
+                  />
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={pose.overflow === true}
+                    onChange={() => savePose(i, "overflow", !(pose.overflow === true))}
+                    disabled={busy}
+                    className="h-4 w-4"
+                  />
+                  <span className="text-xs text-muted-foreground">Overflow past frame edge</span>
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  disabled={busy || previewBusy === String(i)}
+                  onClick={() => previewStop(i)}
+                >
+                  {previewBusy === String(i) ? "Rendering…" : `Preview stop ${i + 1}`}
+                </Button>
+                {preview && (
+                  <div className="ml-auto text-xs text-muted-foreground">
+                    {preview.note} · {preview.file.split("/").pop()}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 const TITLES: Record<TrackItem["kind"], string> = {
