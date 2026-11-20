@@ -1,6 +1,6 @@
-# Three Separate Video Methods — v3.1
+# Four Separate Video Methods — v4.0
 
-**v3.1** bakes in your answers: default method `factory`; length chosen by you in the wizard; the 3 image-generator styles skipped; one method per video, never all three; voice / music / SFX / subtitles always come from the repo.
+**v4.0** adds a fourth method, `cinematic` (the hand-drawn ink/cel/paint kit, ported with permission), and keeps the v3.1 answers: default method `factory`; length chosen by you in the wizard; the 3 image-generator styles skipped; one method per video, never a mix; voice / music / SFX / subtitles always come from the repo.
 
 ---
 
@@ -11,8 +11,9 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 | # | Method | Look | Status |
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
-| **B** | `animation` | hand-coded 3D film (WebGL) | new, isolated |
-| **C** | `lemo` | 99 library styles, auto-chosen per segment | new, isolated |
+| **B** | `animation` | hand-coded 3D film (WebGL) | built, awaiting stills sign-off |
+| **C** | `lemo` | 99 library styles, auto-chosen per segment | Phases 4–7 |
+| **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | Phase B1 |
 
 - No video is ever made by two methods.
 - No method borrows another's picture, palette, type, assets or code.
@@ -20,23 +21,23 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 
 ---
 
-## 2. Always reused from the repo (all three methods)
+## 2. Always reused from the repo (all four methods)
 
 Your voice, background music, SFX, subtitles, loudness mastering and beat timings already work. Every method consumes them; none reinvents them.
 
 | Thing | Source | Used by |
 |---|---|---|
-| Voice | existing TTS stage | A, B, C |
-| Background music | existing audio library | A, B, C |
-| SFX | existing library | A, B, C |
-| Subtitle captions (text, timing, style) | existing caption system | A, B, C |
-| Loudness master | existing `audio-master.ts` | A, B, C |
-| Beat / cue timings | existing timeline | A, B, C |
-| Length, format, fps | the wizard | A, B, C |
+| Voice | existing TTS stage | A, B, C, D |
+| Background music | existing audio library | A, B, C, D |
+| SFX | existing library | A, B, C, D |
+| Subtitle captions (text, timing, style) | existing caption system | A, B, C, D |
+| Loudness master | existing `audio-master.ts` | A, B, C, D |
+| Beat / cue timings | existing timeline | A, B, C, D |
+| Length, format, fps | the wizard | A, B, C, D |
 
 **What each method owns alone:** its renderer, its scene code, its decorative typography, its palette, its grain, its transitions, its style system (only C has one).
 
-**Subtitles rule:** the burned-in captions are the repo's caption system in all three methods — same style, same timing, by design, so a channel looks consistent whichever method made the video. A method may add its own *decorative* type (a big title, a graphic word) on top, but it never replaces the subtitles.
+**Subtitles rule:** the burned-in captions are the repo's caption system in all four methods — same style, same timing, by design, so a channel looks consistent whichever method made the video. A method may add its own *decorative* type (a big title, a graphic word) on top, but it never replaces the subtitles.
 
 ---
 
@@ -132,11 +133,16 @@ premise ─► script ─► voice + music + SFX ─► audio.wav  (repo, shared
                             │
           ┌─────────────────┼─────────────────┐
           ▼                 ▼                 ▼
-       method A          method B          method C
-       factory           animation          lemo
+       method A       method B          method C
+       factory      animation          lemo
           └─────────────────┼─────────────────┘
-                            ▼
-              silent video, exact frames (own captions)
+                            │
+              ┌─────────────┼─────────────┐
+              ▼             ▼             ▼
+          (silent video)      D      silent video
+          exact frames   cinematic   (own captions)
+          (own captions)
+              └─────────────┴─────────────┘
                             ▼
                   mux repo audio → final MP4
 ```
@@ -149,7 +155,7 @@ One video, one branch. The branches meet only at the final mux.
 
 On the **Format & length** step (`ui/src/pages/create/SetupSteps.tsx`), add:
 
-- **Method** — a segmented control: `Factory (default)` · `Animation` · `Lemo`.
+- **Method** — a segmented control: `Factory (default)` · `Animation` · `Lemo` · `Cinematic`.
 - When `Lemo` is selected, a second control appears: **Style: Auto** (router chooses) or **Force: <style name>** (you pick one).
 - Length stays exactly as it is today (`video.targetDuration`).
 
@@ -164,13 +170,9 @@ src/methods/
   factory/     # method A — thin wrapper over today's pipeline; otherwise untouched
   animation/   # method B — own renderer, scenes, captions
   lemo/        # method C — packs, 12 media renderers, router, style guide
+  cinematic/   # method D — hand-drawn ink/cel/paint kit, ported with permission
 src/shared/
-  spec.ts      # types shared by all three
-  timing.ts    # beats → seconds/frames
-  audio.ts     # render + master the repo audio once
-  subtitles.ts # the repo's caption system, used by all three
-  mux.ts       # silent video + audio → mp4
-  probe.ts     # ffprobe / SSIM helpers
+  captions/    # the caption overlay layer shared by canvas methods (B and D)
 ```
 
 ---
@@ -188,8 +190,14 @@ src/shared/
 | 6 | Method C: router + critic | 3 |
 | 7 | Method C: render path + multi-style showcase film | 1.5 |
 | 8 | Options CLI, comparison tool, verification | 1 |
+| B1 | Method D (cinematic): port + any-aspect framing shell | 0.5 |
+| B2 | Method D: design sheet, vertical-safe framing, example stage | 0.5 |
+| B3 | Method D: three stages, one lead cast, transitions | 3 |
+| B4 | Method D: director integration + gates | 2 |
 
-**Total ≈ 15 days.** Phases 3 and 4–7 are independent and can run in either order.
+**Total ≈ 16 working days with two agents.** Phases 3–5 (B done, C not started) are independent of phases B1–B4 (cinematic). Sound work (Phase S) runs after A–C phases complete.
+
+**Status (2026-11-21):** Phases 0–3 complete (`ae5dc2e`, `34fe649`). Phase 4+ pending: `Desktop\lemo-src` not yet on this machine. Method D port has started (`cinematic/` vendored).
 
 ---
 
@@ -200,21 +208,23 @@ src/shared/
 - [ ] `src/methods/factory/**` imports nothing from `animation/**` or `lemo/**` — import-graph test fails the build on violation.
 - [ ] `animation/**` imports nothing from factory or lemo.
 - [ ] `lemo/**` imports nothing from factory or animation, except types in `src/shared/**`.
+- [ ] `cinematic/**` imports nothing from factory, animation or lemo; it reads only vendored JS from its own `vendor/` folder.
 - [ ] `src/shared/**` contains no palettes, no type, no renderers, no styles — only spec, timing, audio, subtitles, mux, probe.
-- [ ] At runtime, a lemo run has zero factory stage components loaded; a factory run has zero lemo packs loaded.
+- [ ] At runtime, each method run loads zero other-method components.
 
 ### 11.2 Per method
 
 - [ ] **A:** baseline run re-renders identically (frames/duration/loudness, SSIM ≥ 0.995).
-- [ ] **B:** 240 frames for 10 s @ 24 fps, silent video, repo audio muxed, `verify` green.
+- [ ] **B:** 900 frames for 30 s @ 30 fps, silent video, repo audio muxed, `method:check` green.
 - [ ] **C:** multi-media film renders, exact frames, one audio stream, `verify` green.
-- [ ] All three: audio duration = video duration ± 1 frame; loudness within ±1 LU.
+- [ ] **D:** stills at 1920×1080 / 1080×1920 / 1080×1080 / 1080×1350 / 4K, correct fps and frame count, no letterbox bars, deterministic repeat (SHA-256 match).
+- [ ] All four: audio duration = video duration ± 1 frame; loudness within ±1 LU.
 
 ### 11.3 Shared assets, actually shared
 
-- [ ] Same run time, three methods: identical audio waveform (compare RMS per second) and identical subtitle text/timing.
-- [ ] Subtitles render in all three with the repo's caption style.
-- [ ] Voice/music/SFX are not regenerated by B or C — they consume the existing track.
+- [ ] Same run time, four methods: identical audio waveform (compare RMS per second) and identical subtitle text/timing.
+- [ ] Subtitles render in all four with the repo's caption style.
+- [ ] Voice/music/SFX are not regenerated by B, C or D — they consume the existing track.
 
 ### 11.4 Lemo internals
 
@@ -226,8 +236,8 @@ src/shared/
 ### 11.5 Wizard
 
 - [ ] Method control persists into the run and is honoured by `generate.ts`.
-- [ ] Choosing Lemo shows the style control; Factory and Animation don't.
-- [ ] Length control still works exactly as before for all three.
+- [ ] Choosing Lemo shows the style control; Factory, Animation and Cinematic don't.
+- [ ] Length control still works exactly as before for all four.
 
 ---
 
@@ -237,6 +247,7 @@ src/shared/
 - Source clone lives outside the repo (`Desktop\lemo-src`); only our adapted packs are committed.
 - If the factory is ever open-sourced, packs go behind a removable build flag.
 - **animation skill:** no licence stated → clean-room reimplementation only.
+- **cinematic kit:** ported with the user's written permission from `C:\Users\Narwal\Downloads\cinematic\cinematic` (2026-11-21). Provenance and what changed are recorded in `src/methods/cinematic/NOTICE.md`. The vendored Python audio synth is not used — the repo's shared audio spine handles all sound.
 
 ---
 
@@ -251,14 +262,18 @@ src/shared/
 - Flat/toon materials band on big planes → standard material + painted texture.
 - Screen-space sky gradients flip to night-blue when the camera tilts → sky sphere.
 - Tiny detail at 9:16 reads as dirt → delete or scale up.
+- Cinematic kit is authored in 1920×1080 art space; a 9:16 frame shows only ~607 px of width → every shot needs a focus point and a vertical-safe box (x 660–1260, y 120–960). Design both crops in the design sheet.
+- The vendored kit has its own Python audio synth — deliberately not used. The repo's shared audio spine handles all sound; the synth's architecture informs Phase S only.
 
 ---
 
 ## 14. Open items
 
-1. **Animation method (B):** ship it as a user-selectable option, or keep it internal until it beats lemo in a test? *(default: selectable, since you asked for three options)*
-2. **Lemo style control:** default to `Auto`, or always let the user force a style? *(default: Auto, with force available)*
-3. **Lemo default style** (used for the first and last segment): pick one house style now, or let the router decide from the story? *(default: router decides)*
+1. **Animation method (B):** stills gate not yet signed off by the user → `METHOD_INFO.animation.available` stays `false`. Flip to `true` on sign-off, then update `src/methods/index.test.ts`.
+2. **Editor smart re-render for method B:** per-stop `pose` field (side/scale/overflow) is in the schema; the Inspector panel and still-preview endpoint are in progress (Agent C). Segmented re-render (only the affected stop re-renders) not yet built.
+3. **Cinematic (D):** port in progress; needs demo specs, stage modules, and director integration (phases B1–B4).
+4. **Lemo (C):** `Desktop\lemo-src` not yet on this machine — point the agent at it when available. 96 packs, 3 unsupported, then 12 renderers + router.
+5. **Sound (Phase S):** curated music + SFX, score block, stems, depth-aware bed — starts after A–C phases complete.
 
 ---
 
@@ -714,4 +729,25 @@ without the third, and the missing master is exactly how a cut shipped at
 constants a new stage needs are written down instead of rediscovered.
 
 
+## 16. New work: editor smart re-render + sound (2026-11-21)
 
+Added after v4.0 shipped, driven by user feedback:
+
+### 16.1 Editor smart re-render for method B
+
+User goal: move the Burj Khalifa right / Everest left without regenerating the whole 30 s film. The factory re-renders only changed chunks; method B renders everything every time (~144 s). Fix:
+
+- **`pose` field per data stop:** `{ side?: "left"|"centre"|"right", scale?: number (0.5–2), overflow?: boolean }` on `DataItemSchema`. Optional — absent means today's look, byte-identical.
+- **Inspector "Composition" group:** one row per stop + a "Preview this stop" button that renders a 540p still (~5 s) of the animation scene at that stop's mid-hold.
+- **Segmented re-render:** segments align to data stops; a changed prop re-renders ≤ 2 segments and splices with `-c copy`, reusing the existing audio stream when its hash is unchanged. Target < 60 s per composition edit.
+
+### 16.2 Sound (Phase S)
+
+User feedback: ocean waves + rumble deep is not a film soundtrack. Plan:
+
+- Curate ~15–20 recorded music tracks + ~40 SFX (FreePD, Pixabay, Mixkit, Scott Buckley, Kevin MacLeod — CC0 / CC-BY with credit). Licence + credit metadata per file; credits generated for the publish pack.
+- Score spec: sections, an arc that builds to the final stop, ducking under voice. Risers / impacts / whooshes / sub-drops auto-placed on beats.
+- Stems: music / ambience / SFX / voice, each measured separately, one master at −14 LUFS / −1 dBTP.
+- Re-cut the dive with a continuous depth-aware bed (surface → pressure → wreck creaks → near-silence) and user listening sign-off.
+
+**Owner:** main session (crosses method B + shared audio files).---
