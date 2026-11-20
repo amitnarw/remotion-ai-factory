@@ -36,11 +36,10 @@ test("the catalogue (UI) and the implementations agree", () => {
   }
 });
 
-test("selecting an unbuilt method is a readable error, not a stack trace", async () => {
-  await assert.rejects(
-    () => resolveMethod({ settings: { method: "lemo" } } as never).render({} as never),
-    /not built yet.*Phases 4/s,
-  );
+test("lemo has a renderer but is not yet selectable in the product", () => {
+  const m = resolveMethod({ settings: { method: "lemo" } } as never);
+  assert.equal(typeof m.render, "function");
+  assert.equal(m.available, false, "flip this only after Phase 5 renderers + Phase 6 router are done");
 });
 
 test("cinematic is registered as a stub until its port lands", async () => {
