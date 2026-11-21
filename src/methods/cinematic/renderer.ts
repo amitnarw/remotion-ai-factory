@@ -123,7 +123,10 @@ async function serve(root: string): Promise<{ url: string; close: () => Promise<
 
 /** 2D canvas needs no GPU flags; the env var exists for odd machines. */
 function chromeArgs(): string[] {
-  return process.env.CINEMATIC_CHROME_ARGS ? process.env.CINEMATIC_CHROME_ARGS.split(/\s+/) : [];
+  const extra = process.env.CINEMATIC_CHROME_ARGS ? process.env.CINEMATIC_CHROME_ARGS.split(/\s+/) : [];
+  // Pin the display profile: without it Chrome converts the canvas through the
+  // monitor profile on some readbacks, shifting green/blue by one LSB.
+  return [...extra, "--force-color-profile=srgb"];
 }
 
 async function openPage(browser: Browser, url: string): Promise<Page> {
@@ -144,6 +147,22 @@ async function openPage(browser: Browser, url: string): Promise<Page> {
   });
   await page.waitForFunction(() => (window as unknown as { __ready?: boolean }).__ready === true, null, {
     timeout: 120_000,
+  });
+  // Chrome's canvas readback path settles over its first reads, and the frame
+  // after each step is a fraction different (about one LSB in green/blue), so
+  // the same moment captured as the first, second or third grab did not hash
+  // identically. Draw, read back (both toDataURL and getImageData, the two
+  // paths the renderer uses) and discard two frames first; every later grab
+  // then starts from the settled state.
+  await page.evaluate(() => {
+    const w = window as unknown as { renderAt: (t: number) => void };
+    const c = document.getElementById("c") as HTMLCanvasElement;
+    const g = c.getContext("2d") as CanvasRenderingContext2D;
+    for (let i = 0; i < 2; i++) {
+      w.renderAt(0);
+      c.toDataURL("image/png");
+      g.getImageData(0, 0, c.width, c.height);
+    }
   });
   return page;
 }
