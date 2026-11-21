@@ -385,7 +385,7 @@ function diverFigure(g, x, y, s, rot, t) {
   );
   cels(g, torso, {
     base: DEEP.subject, sh: DEEP.subjectSh, sw: 2.2, L, line: DEEP.ink, lw: 2.4, seed: 73,
-    rim: DEEP.rim, rw: 1.2, rimA: 0.35,
+    rim: DEEP.rim, rw: 1.2, rimA: 0.48,
   });
 
   // BC straps
@@ -404,19 +404,19 @@ function diverFigure(g, x, y, s, rot, t) {
 
   // arms: one forward, one tucked
   cels(g, T(capsule([-30, -16], [-64, -2], 15, 11, 3)), {
-    base: DEEP.subjectSh, sh: DEEP.subject, sw: 1.2, L, line: DEEP.ink, lw: 1.8, seed: 77,
+    base: DEEP.subjectSh, sh: DEEP.subject, sw: 1.2, L, line: DEEP.ink, lw: 1.8, rim: DEEP.rim, rw: 1, rimA: 0.3, seed: 77,
   });
   cels(g, T(capsule([-24, -8], [-48, 16], 13, 10, -2)), {
-    base: DEEP.subjectSh, sh: DEEP.subject, sw: 1.2, L, line: DEEP.ink, lw: 1.8, seed: 78,
+    base: DEEP.subjectSh, sh: DEEP.subject, sw: 1.2, L, line: DEEP.ink, lw: 1.8, rim: DEEP.rim, rw: 1, rimA: 0.3, seed: 78,
   });
 
   // legs, finning (slow kick, snapped on twos)
   const kick = 0.16 * Math.sin(on2(t) * 1.9 + flick);
   cels(g, T(capsule([-8, 22], [30, 44 + 10 * kick], 17, 12, 2)), {
-    base: DEEP.subjectSh, sh: DEEP.subject, sw: 1.1, L, line: DEEP.ink, lw: 1.9, seed: 79,
+    base: DEEP.subjectSh, sh: DEEP.subject, sw: 1.1, L, line: DEEP.ink, lw: 1.9, rim: DEEP.rim, rw: 1, rimA: 0.3, seed: 79,
   });
   cels(g, T(capsule([-14, 16], [22, 56 - 8 * kick], 15, 11, -2)), {
-    base: DEEP.subject, sh: DEEP.subjectSh, sw: 1.1, L, line: DEEP.ink, lw: 1.9, seed: 80,
+    base: DEEP.subject, sh: DEEP.subjectSh, sw: 1.1, L, line: DEEP.ink, lw: 1.9, rim: DEEP.rim, rw: 1, rimA: 0.3, seed: 80,
   });
   // fins
   const fin1 = T(rough([[28, 40 + 10 * kick], [58, 46 + 12 * kick], [56, 60 + 12 * kick], [26, 54 + 10 * kick]], 1.2, 81, 5));
@@ -615,16 +615,20 @@ function peakFigure(g, x, y, s, rot, t) {
   // uneven knots are what make it read as rock rather than a funnel.
   const FLANK = [
     [-150, 148],
-    [-132, 138],
-    [-112, 122],
-    [-92, 116],
-    [-70, 96],
-    [-48, 84],
-    [-28, 62],
-    [6, 40],
-    [40, 24],
-    [78, 14],
-    [120, 8],
+    [-132, 146],
+    [-120, 120],
+    [-104, 124],
+    [-88, 100],
+    [-72, 88],
+    [-58, 92],
+    [-42, 70],
+    [-26, 58],
+    [-10, 40],
+    [10, 34],
+    [34, 26],
+    [60, 18],
+    [92, 12],
+    [124, 7],
     [196, 0],
   ];
   const halfAt = (yy) => {
@@ -657,7 +661,7 @@ function peakFigure(g, x, y, s, rot, t) {
   }
 
   cels(g, pts, {
-    base: "#3a4655", sh: "#232c38", sw: 5, L, line: DEEP.ink, lw: 2.6, seed: 181,
+    base: "#2f3947", sh: "#1a222c", sw: 5, L, line: DEEP.ink, lw: 2.6, seed: 181,
     rim: DEEP.rim, rw: 1.6, rimA: 0.34,
   });
 
@@ -709,27 +713,33 @@ function peakFigure(g, x, y, s, rot, t) {
   g.lineTo(...T([[-400, 400]])[0]);
   g.closePath();
   const snowGrad = g.createLinearGradient(...T([[0, snowline]])[0], ...T([[0, apexY]])[0]);
-  snowGrad.addColorStop(0, "#cfdae5");
-  snowGrad.addColorStop(0.55, "#dde7f0");
-  snowGrad.addColorStop(1, "#f2f7fb");
+  snowGrad.addColorStop(0, "#9fb2c2");
+  snowGrad.addColorStop(0.55, "#bccbd8");
+  snowGrad.addColorStop(1, "#dbe6ef");
   g.fillStyle = snowGrad;
   g.fill();
+  // shadow side of the snow, so the cap has form instead of one flat white wedge
+  const snowShade = g.createLinearGradient(...T([[-20, snowline + 30]])[0], ...T([[120, apexY - 10]])[0]);
+  snowShade.addColorStop(0, "rgba(22,36,52,0)");
+  snowShade.addColorStop(1, "rgba(22,36,52,0.34)");
+  g.fillStyle = snowShade;
+  g.fillRect(...T([[-400, snowline - 10]])[0], 800, 520);
   g.restore();
 
   // exposed rock ribs through the snow, so the cap is not one flat shape
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 9; i++) {
     const h = hash(i, 188);
     const side = i % 2 === 0 ? -1 : 1;
-    const yA = snowline + 26 + h * 54;
-    const yB = yA + 40;
+    const yA = snowline + 18 + h * 88;
+    const yB = yA + 34;
     if (yB >= apexY - 14) continue;
     g.save();
     path(g, pts);
     g.clip();
     seam(g, [
-      ...T([[side * halfAt(yA) * 0.62, yA]]),
-      ...T([[side * halfAt(yB) * 0.42, yB]]),
-    ], 2, "#7d91a4", 189 + i, 0.4);
+      ...T([[side * halfAt(yA) * 0.66, yA]]),
+      ...T([[side * halfAt(yB) * 0.38, yB]]),
+    ], 2.4, "#64788c", 189 + i, 0.5);
     g.restore();
   }
 }
@@ -754,22 +764,30 @@ function trenchFigure(g, x, y, s, t) {
     base: "#1d232b", sh: "#141a21", sw: 2, L, line: DEEP.ink, lw: 2, seed: 173,
   });
 
-  // a small science lander on the floor, lamp on
+  // a small science lander on the floor, lamp on. The beam goes down first so
+  // its hot core cannot wash out the body that emits it (the white box defect).
   const lx = x;
   const ly = 592;
+  lampCone(g, lx - 34, ly - 42, -0.62 + 0.06 * Math.sin(on2(t) * 1.4), 420, 0.22, 0.16);
+  glow(g, lx - 34, ly - 44, 2, 44, DEEP.lamp, 0.4);
+  g.fillStyle = css(DEEP.lampCore, 0.95);
+  g.beginPath();
+  g.arc(lx - 34, ly - 44, 3.4, 0, TAU);
+  g.fill();
+
   cels(g, rough([[lx - 54, ly - 44], [lx + 54, ly - 44], [lx + 46, ly + 16], [lx - 46, ly + 16]], 1.4, 174, 6), {
     base: "#37414e", sh: "#222a34", sw: 1.6, L, line: DEEP.ink, lw: 1.8, seed: 174,
   });
+  // top hatch and instrument box, so the body is not a plain slab
+  cels(g, rough([[lx - 22, ly - 52], [lx + 4, ly - 52], [lx + 4, ly - 42], [lx - 22, ly - 42]], 0.8, 179, 4), {
+    base: "#46515f", sh: "#2a333e", sw: 1, L, line: DEEP.ink, lw: 1.4, seed: 179,
+  });
+  g.fillStyle = css("#8fb6cf", 0.5);
+  g.fillRect(lx + 12, ly - 32, 18, 7);
   for (let k = 0; k < 3; k++) {
     const legX = lx - 40 + k * 40;
     seam(g, [[legX, ly + 14], [legX + (k - 1) * 12, ly + 44]], 2.4, "#0d1319", 175 + k, 0.9);
   }
-  lampCone(g, lx - 30, ly - 40, -0.62 + 0.06 * Math.sin(on2(t) * 1.4), 380, 0.3, 0.3);
-  glow(g, lx - 16, ly - 46, 2, 70, DEEP.lamp, 0.75);
-  g.fillStyle = css(DEEP.lampCore, 0.95);
-  g.beginPath();
-  g.arc(lx - 16, ly - 46, 4.2, 0, TAU);
-  g.fill();
 
   // silt drifting off the floor
   for (let i = 0; i < 22; i++) {
@@ -997,21 +1015,53 @@ shot("stop-4", shotAt("stop-4").from, shotAt("stop-4").to, () => {
   g.save();
   deepCam(g, lerp(1, 1.025, u));
   plateDraw(g, S.back);
-  // silt floor under the wreck
-  g.fillStyle = css("#171d25", 0.8);
+  // Silt floor under the wreck: a far swell, a near swell and debris. One flat
+  // polygon read as a grey slab across the bottom of the frame.
+  const floorTop = (xx) => 600 + 26 * n1(xx / 240, 432);
+  const swell = (xx) => 648 + 36 * n1(xx / 190, 434);
+  g.fillStyle = css("#121820", 0.5);
   g.beginPath();
-  g.moveTo(-OV, 600);
-  for (let xx = -OV; xx <= W + OV; xx += 60) g.lineTo(xx, 600 + 26 * n1(xx / 240, 432));
+  g.moveTo(-OV, 560);
+  for (let xx = -OV; xx <= W + OV; xx += 60) g.lineTo(xx, swell(xx));
   g.lineTo(W + OV, H + OV);
   g.lineTo(-OV, H + OV);
   g.closePath();
   g.fill();
+  g.fillStyle = css("#1b222c", 0.85);
+  g.beginPath();
+  g.moveTo(-OV, 600);
+  for (let xx = -OV; xx <= W + OV; xx += 50) g.lineTo(xx, floorTop(xx));
+  g.lineTo(W + OV, H + OV);
+  g.lineTo(-OV, H + OV);
+  g.closePath();
+  g.fill();
+  // a lit crest where the silt meets the wreck's shadow
+  hazeBand(g, -OV, W + OV, 614, 24, "#3b556e", 0.14, RNG(435));
+  // debris: small stones and a fallen plate, so the floor has scale
+  for (let i = 0; i < 16; i++) {
+    const h = hash(i, 436);
+    const dx = 120 + h * 1680;
+    const dy = floorTop(dx) + 14 + hash(i, 437) * 40;
+    g.fillStyle = css(i % 3 === 0 ? "#2a3441" : "#0e141b", 0.7);
+    g.beginPath();
+    g.ellipse(dx, dy, 8 + h * 18, 3 + h * 5, (h - 0.5) * 0.5, 0, TAU);
+    g.fill();
+  }
 
-  glow(g, 960, 430, 40, 380, "#6f9dc4", 0.12);
+  glow(g, 960, 500, 40, 380, "#6f9dc4", 0.12);
   // Scale is bounded by the crop: the 9:16 window is 607.5 art units wide, so a
   // subject centred at 960 can be at most ~250 units each side. The liner's hull
   // is 210 wide at scale 100, so 112 is the largest that fits without clipping.
-  linerFigure(g, 960, 430, 112, 0.045, t);
+  // y 548 puts the keel on the silt (floor top ~600) instead of floating.
+  linerFigure(g, 960, 548, 112, 0.045, t);
+  // silt kicked up where the hull meets the floor, so the wreck sits in it
+  for (let i = 0; i < 7; i++) {
+    const h = hash(i, 438);
+    g.fillStyle = css("#2b3442", 0.2 + h * 0.12);
+    g.beginPath();
+    g.ellipse(760 + h * 400, 580 + hash(i, 439) * 18, 40 + h * 60, 6 + h * 7, 0, 0, TAU);
+    g.fill();
+  }
   snow(g, t, 433, 3800, 14);
   g.restore();
   drawScale(g, 3800, { readout: "3 800 m" });

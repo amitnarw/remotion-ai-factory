@@ -11,8 +11,8 @@
  * 7. Masters audio (≈ −14 LUFS, ≤ −1 dBTP)
  * 8. Prints a PASS/FAIL table and writes probes.json + audio-report.json
  *
- * Nothing is played; sound is judged by measurement only. Availability stays
- * false — this is a method-D gate script, not the product path.
+ * Nothing is played; sound is judged by measurement only. Availability is
+ * true; this script stays the gate, not the product path.
  *
  * Usage:
  *   npx tsx scripts/cinematic-check.ts --run demo-depth-cinematic

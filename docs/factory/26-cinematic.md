@@ -85,12 +85,13 @@ are copied from `public/fonts` beside `film.html`.
 
 ## Gating
 
-When `METHOD_INFO.cinematic.available` is flipped to `true`:
+The gate method D met on 2026-11-22 (a new stage has to pass it too):
 
 - Stills at 1920×1080, 1080×1920, 1080×1080, 1080×1350, 3840×2160 — correct
   pixel size, no letterbox bars, `probePasses` green.
 - A 3–5 s clip at 1080×1920 and 1920×1080 — correct fps and frame count.
-- Determinism: same still twice, identical SHA-256.
+- Determinism: the same frame produces the same SHA-256 across separate
+  processes, and no matter whether it is the first or a later still in the run.
 - `tsc --noEmit` clean, eslint clean on touched files.
 
 ## Evidence — deep stage
@@ -101,34 +102,49 @@ commands and numbers below are the record.
 
 | Gate item | Command | Result |
 |---|---|---|
-| Depth axis + surface marker | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,5 --out build/proof-d7-1` | One spine from `G.top` to `G.bottom` with a top cap; `0 m` rides the surface end under `SEA LEVEL`, `40 m` keeps its own row. `t=1.50s` sha256 `c8d8f5a86fb06f8374a796b38906804e746f66a231aae6781e3a9bdbab858be2` |
-| Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-d --determinism` | Two independent renders, byte-identical: `t=1.50s` `1a1e657df8f2f17a…00fdcb`, `t=13.00s` `85bab35d547fe7f4…d2f71` (full hashes in `probes.json`). A fresh single-still run reproduces `1a1e657d…` exactly |
+| Depth axis + surface marker | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,5 --out build/proof-d7-1` | One spine from `G.top` to `G.bottom` with a top cap; `0 m` rides the surface end under `SEA LEVEL`, `40 m` keeps its own row. `t=1.50s` sha256 `737aea83519a56d6ab07cede29d1a4237b7fc87a2a53fb87b24c9435cd8b6100` |
+| Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-e --determinism` | Two independent renders, byte-identical: `t=1.50s` `737aea83519a56d6…8b6100`, `t=13.00s` `8b8d82fd6988c25f…eb4d31` (full hashes in `probes.json`). A standalone `t=1.5` run and a four-still run reproduce both hashes exactly |
 | Multi-aspect stills | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --width W --height H --at 1.5,13,28.5` | 1920×1080, 1080×1080, 1080×1350 and 3840×2160 all PASS; every still `edgeBlack 0.00%`, all four bar sides `0.00%`. Gauge stays in the left band, subject centre, caption clear at each aspect |
-| Clip gate | `tsx scripts/cinematic-clip.ts --run demo-depth-cinematic-v4 --width 1920 --height 1080 --from 12 --to 16` (and 1080×1920, 4–8 s) | 120/120 frames at 4.00 s, H.264, no audio stream; 29.99 fps read back as 30; exact 1920×1080 and 1080×1920 |
-| Full film (post-fix) | `tsx scripts/cinematic-check.ts --run demo-depth-cinematic-v4 --at 1.5,5,9,13,17,21,25,28.5` | Every check PASS: 30.02 s, 1080×1920 @ 30 fps, H.264, AAC 48 kHz stereo, −14.0 LUFS, −1.3 dBTP, 11.78 MB, SFX 8/8 (3 library / 5 synth / 0 dropped), beds 2/2, ambient music, 8 voice windows |
-| Art pass | `… --at 1.5,5,9,13` at 9:16 and 16:9 | `paintRegion` keeps the plate gradient (`noBase`); the Burj is a wall/ledge profile with five setbacks; the surface boat has a pointed bow, cabin and rig; the 332 m daylight shaft starts above the frame. All stills still PASS |
+| Clip gate | `tsx scripts/cinematic-clip.ts --run demo-depth-cinematic-v4 --width 1920 --height 1080 --from 12 --to 16` (and 1080×1920, 4–8 s) | 120/120 frames at 4.00 s, H.264, no audio stream; 29.99 fps read back as 30; exact 1920×1080 and 1080×1920; 4.4 s per clip |
+| Full film (final) | `tsx scripts/cinematic-check.ts --run demo-depth-cinematic-v4 --at 1.5,5,9,13,17,21,25,28.5` | Every check PASS: 30.02 s, 1080×1920 @ 30 fps, H.264, AAC 48 kHz stereo, −14.0 LUFS, −1.3 dBTP, 11.71 MB, SFX 8/8 (3 library / 5 synth / 0 dropped), beds 2/2, ambient music, 8 voice windows; 900 frames in 18.4 s |
+| Art pass 1 | `… --at 1.5,5,9,13` at 9:16 and 16:9 | `paintRegion` keeps the plate gradient (`noBase`); the Burj is a wall/ledge profile with five setbacks; the surface boat has a pointed bow, cabin and rig; the 332 m daylight shaft starts above the frame |
+| Art pass 2 | `… --at 5,17,21,25` at 9:16 | The lander's beam is drawn behind its body (no more lit white box), with a hatch and legs; the peak gains faceted flanks and a toned, shaded snow cap; the wreck sits on a silt floor with a far swell, crest and debris; the diver's limbs pick up rim light |
 
 Composition check on the 16:9 frame (the only aspect that shows the full 1920 art
 width): the gauge, subject and caption never collide.
 
-Two drawing defects were fixed after the first gate pass. `paintRegion` always
-flooded its region with one flat base colour, which erased the plate gradient
-underneath; `noBase` now lets the gradient survive, so the surface is pale and
-the 828 m frame is genuinely deep blue. The Burj was a linear taper; it is now a
+The first art pass fixed two drawing defects. `paintRegion` always flooded its
+region with one flat base colour, which erased the plate gradient underneath;
+`noBase` now lets the gradient survive, so the surface is pale and the 828 m
+frame is genuinely deep blue. The Burj was a linear taper; it is now a
 wall/ledge profile with visible setbacks and a spire. The surface boat gained a
 pointed bow, cabin, sail and rig, and the 332 m daylight shaft starts above the
 frame instead of at `y = 40`.
 
-Still open, and not a gate failure: the diver reads as a dark tangle of limbs,
-the 8 849 m peak's snow face is very bright, the 10 935 m lander is a lit white
-box, and the 3 800 m wreck sits above a flat silt slab.
+The second pass fixed the four items that pass left open. The 10 935 m lander's
+beam was painted over its own body, which is why it read as a white box; the
+beam now goes down first and the body, hatch and legs stay legible. The peak
+gained faceted flanks and a toned snow cap with a shadow side. The wreck was
+lifted onto the silt (keel at the floor, not mid-water) above a far swell, a lit
+crest and scattered debris instead of one grey slab. The diver's torso, arms and
+legs pick up rim light so the silhouette separates from the water.
 
-The first determinism pass was a false positive. The repeat ran in the same
-page, where the gauge's Playfair face was already loaded, while a fresh process
-could still draw the first text frame with the Georgia fallback. `openPage` now
-loads every declared face and awaits `document.fonts.ready` before the first
-grab; two separate processes then produce the same `t=1.50s` hash
-(`1a1e657df8f2f17a…`).
+Still stylised, and not a gate failure: the diver is a dark tangle at small
+sizes, the peak's base is cut by the 9:16 crop, and the wreck's hull is a simple
+slab. No threshold was loosened to accept them.
+
+Determinism took two fixes. The first pass was a false positive: the repeat ran
+in the same page, where the gauge's Playfair face was already loaded, while a
+fresh process could draw the first text frame in Georgia. `openPage` now loads
+every declared face and awaits `document.fonts.ready` before any grab. That made
+`t=1.5` stable, but `t=13` still moved by one LSB in green/blue depending on
+whether it was the first or a later still: Chrome was converting the canvas
+through the monitor profile on some readbacks, and the readback path settles
+over the first grabs. `openPage` now also pins `--force-color-profile=srgb`
+(for the bulk of the drift) and draws, reads back and discards two frames before
+capturing (for the last few pixels). With that, `t=1.50s` and `t=13.00s` hash
+identically as the first, second or fourth still of a run and across separate
+processes: `737aea83…8b6100` and `8b8d82fd…eb4d31`.
 
 ## Stages
 
@@ -142,6 +158,7 @@ grab; two separate processes then produce the same `t=1.50s` hash
 - Stage coverage: `coast` and `deep` exist; add more stages (meadow, town, …) by
   extending `CINEMATIC_STAGES` and adding `scene/NN_*.js` + `scene/NN-shots.ts`.
 - Director integration: AI emits `CinematicBlock` from the spec.
-- Art pass, next round: the diver's limbs, the 8 849 m snow face, the 10 935 m
-  lander, and the 3 800 m silt slab (see the composition section above).
+- Optional art polish: the diver at thumbnail size. The three sign-off items
+  from the first review (Burj setbacks, readable boat, surface plate) and the
+  four items from the second pass are done.
 - This doc grows with measured render times, frame hashes, and a symptom→fix table.
