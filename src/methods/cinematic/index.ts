@@ -26,6 +26,7 @@ export const cinematicMethod: MethodImpl = {
 
   async render(ctx: MethodContext): Promise<MethodResult> {
     const data = cinematicDataFor(ctx.spec);
+    for (const warning of data.warnings) (ctx.log ?? console.warn)(`[cinematic] ${warning}`);
     const r = await renderCinematic({
       data,
       workDir: `${ctx.runDir}/cinematic`,

@@ -10,6 +10,12 @@
  *   window.SHOTS  [{ name, from, to, focus, action, transition, ... }]
  *   window.FRAME  frameFor(width, height)  (the global cover-crop window)
  *
+ * Direction is chosen in this order, and every candidate is validated before
+ * it is used: an explicit block, then a `data.kind === "depth"` data film,
+ * then a planned story's beats, then the reviewed coast demo. A candidate that
+ * fails the schema or does not cover the film is reported in `warnings` and
+ * the next one is tried — a bad block may never crash or blank a render.
+ *
  * Duration comes from videoFrames() — the same helper method B uses, so a
  * branded spec's bumpers are included exactly as they are for any method.
  * Pure: no browser and no fs, so tests and CLIs can call it.
@@ -18,9 +24,10 @@ import { videoFrames } from "../../compositions/brand/length";
 import { resolveCaptionStyle } from "../../generator/caption-style";
 import type { ShotSpec } from "../../generator/spec.schema";
 import { frameFor, type Frame } from "./frame";
+import { beatBlock } from "./scene/beat-shots";
 import { coastBlock } from "./scene/coast-shots";
 import { deepBlock } from "./scene/deep-shots";
-import type { CinematicBlock } from "./spec";
+import { CinematicBlockSchema, coversDuration, type CinematicBlock } from "./spec";
 
 /** The beats object the page gets as window.BEATS (the kit's `B`). */
 export interface CinematicBeats {
@@ -50,12 +57,39 @@ export interface CinematicData {
   captions: Array<{ text: string; sub?: string; from: number; to: number; keyword?: string[]; style?: "bold" | "serif-italic" }>;
   captionLook: import("../../generator/caption-style").CaptionLook;
   captionsEnabled: boolean;
+  /** Direction candidates that were rejected before the fallback; empty when clean. */
+  warnings: string[];
+}
+
+/**
+ * Parse and check one candidate. Returns null (and records why) instead of
+ * throwing, so the caller can fall through to the next source of direction.
+ */
+function validated(
+  make: () => CinematicBlock,
+  duration: number,
+  label: string,
+  warnings: string[],
+): CinematicBlock | null {
+  try {
+    const block = CinematicBlockSchema.parse(make());
+    if (!coversDuration(block, duration, 1e-3)) {
+      const first = block.shots[0]?.from;
+      const last = block.shots[block.shots.length - 1]?.to;
+      throw new Error(`shots cover ${String(first)}..${String(last)}s, not 0..${duration}s`);
+    }
+    return block;
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    warnings.push(`${label}: ${why} — using the reviewed coast demo instead`);
+    return null;
+  }
 }
 
 /**
  * The film's direction. `block` lets the demo and tests pass a hand-written
- * shot list; the product path derives the v1 coast block from the duration,
- * or the `deep` block when the spec carries `data.kind === "depth"`.
+ * shot list; the product path derives a deep block for a data film, a
+ * beat-timed coast block for a planned story, or the coast demo otherwise.
  */
 export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): CinematicData {
   const fps = spec.fps ?? 30;
@@ -63,9 +97,32 @@ export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): Cinema
   const duration = frames / fps;
   const width = Math.round(spec.width ?? 1080);
   const height = Math.round(spec.height ?? 1920);
-  const direction = block ?? (spec.data?.kind === "depth"
-    ? deepBlock(spec.data.items, duration, spec.title)
-    : coastBlock(duration, spec.title));
+
+  const warnings: string[] = [];
+  let direction: CinematicBlock | null = null;
+
+  if (block) {
+    direction = validated(() => block, duration, "explicit cinematic block", warnings);
+  }
+  if (!direction && spec.data?.kind === "depth") {
+    direction = validated(
+      () => deepBlock(spec.data!.items, duration, spec.title),
+      duration,
+      "deep block",
+      warnings,
+    );
+  }
+  const storyBeats = spec.story?.beats ?? [];
+  if (!direction && storyBeats.length > 0) {
+    direction = validated(
+      () => beatBlock(storyBeats, duration, spec.title),
+      duration,
+      "beat-directed block",
+      warnings,
+    );
+  }
+  if (!direction) direction = coastBlock(duration, spec.title);
+
   const cues = direction.cues ?? {};
   return {
     title: spec.title,
@@ -94,5 +151,6 @@ export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): Cinema
     })),
     captionLook: resolveCaptionStyle(spec.settings?.captions),
     captionsEnabled: spec.settings?.captions?.enabled !== false,
+    warnings,
   };
 }

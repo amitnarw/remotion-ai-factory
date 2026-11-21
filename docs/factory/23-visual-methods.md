@@ -13,7 +13,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
 | **B** | `animation` | hand-coded 3D film (WebGL) | built, awaiting stills sign-off |
 | **C** | `lemo` | 99 library styles, auto-chosen per segment | Phases 4–7 |
-| **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | Phase B1 |
+| **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
 - No video is ever made by two methods.
 - No method borrows another's picture, palette, type, assets or code.
@@ -195,9 +195,9 @@ src/shared/
 | B3 | Method D: three stages, one lead cast, transitions | 3 |
 | B4 | Method D: director integration + gates | 2 |
 
-**Total ≈ 16 working days with two agents.** Phases 3–5 (B done, C not started) are independent of phases B1–B4 (cinematic). Sound work (Phase S) runs after A–C phases complete.
+**Total ≈ 16 working days with two agents.** Phases 3–5 (B built, C partial) are independent of phases B1–B4 (cinematic, done). Sound work (Phase S) runs after A–C phases complete.
 
-**Status (2026-11-21):** Phases 0–3 complete (`ae5dc2e`, `34fe649`). Phase 4+ pending: `Desktop\lemo-src` not yet on this machine. Method D port has started (`cinematic/` vendored).
+**Status (2026-11-22):** Phases 0–3 done; method D (B1–B4) built and available; lemo has packs, 4 of 10 mediums and the router, with six renderers and the showcase outstanding; method B is built and awaits stills sign-off.
 
 ---
 
@@ -271,7 +271,7 @@ src/shared/
 
 1. **Animation method (B):** stills gate not yet signed off by the user → `METHOD_INFO.animation.available` stays `false`. Flip to `true` on sign-off, then update `src/methods/index.test.ts`.
 2. **Editor smart re-render for method B:** per-stop `pose` field (side/scale/overflow) is in the schema; the Inspector panel and still-preview endpoint are in progress (Agent C). Segmented re-render (only the affected stop re-renders) not yet built.
-3. **Cinematic (D):** port in progress; needs demo specs, stage modules, and director integration (phases B1–B4).
+3. **Cinematic (D):** built and available (2026-11-22). The deep stage passed the stills / determinism / clip / full-film gate; see `26-cinematic.md` § Evidence. A planned story is timed by its beats but still drawn by the coast stage; a story-specific stage is future work.
 4. **Lemo (C):** `Desktop\lemo-src` not yet on this machine — point the agent at it when available. 96 packs, 3 unsupported, then 12 renderers + router.
 5. **Sound (Phase S):** curated music + SFX, score block, stems, depth-aware bed — starts after A–C phases complete.
 
@@ -337,12 +337,13 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 — animation method | **in progress** | renderer + `sea` stage built; stills + a 3 s clip render; art gate open (see 15.7) |
-| 4 — lemo packs | not started | — |
-| 5 — lemo media + house look | not started | — |
-| 6 — lemo router | not started | — |
+| 3 — animation method | **built, awaiting sign-off** | renderer + `sea`/depth stages; stills + clips render; full depth film green (see 15.8–15.10); `available` stays `false` until the user signs off |
+| 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
+| 5 — lemo media + house look | **partial** | 4 of 10 mediums built (`type-only`, `chart`, `diagram`, `document`); 6 renderers remain |
+| 6 — lemo router | **built** | deterministic per-beat router, K and 1.2 s minimum; `settings.lemoStyle` not wired yet |
 | 7 — lemo render + showcase | not started | — |
 | 8 — options, comparison, verification | not started | — |
+| B1–B4 — cinematic method (D) | **done** | deep film gate green, `available: true`; story specs timed by beats and validated with fallback (15.11) |
 
 ### 15.5 What Phase 1 actually did
 
@@ -728,6 +729,58 @@ without the third, and the missing master is exactly how a cut shipped at
 −27.6 LUFS. Now one command either passes every check or fails loudly, and the
 constants a new stage needs are written down instead of rediscovered.
 
+### 15.11 Method D landed; a planned story now steers its own cuts (2026-11-22)
+
+Method D (`cinematic`) moved from gate-pending to selectable, then closed its
+last open phase (B4). The move took eight commits: the deep stage with a
+continuous depth axis, a determinism proof, multi-aspect stills, the clip gate,
+the full-film gate, a font-load fix, two art passes, and the availability flip.
+The final deep-film gate is in `26-cinematic.md` § Evidence: 30.02 s at
+1080×1920 / 30 fps, H.264 + AAC 48 kHz stereo, **−14.0 LUFS**, **−1.3 dBTP**,
+11.71 MB, SFX 8/8, beds 2/2, 900 frames in 18.4 s.
+
+Determinism was the one finding that changed the renderer, not the art. The
+font fix was necessary but not enough: a frame at `t=13` still moved by one LSB
+in green/blue depending on whether it was captured first, second or fourth.
+Chrome was converting the canvas through the monitor profile on some readbacks
+(forcing sRGB cut 610 624 differing pixels to 6), and the readback path settled
+over the first grabs (the last 6 pixels). `openPage` now pins
+`--force-color-profile=srgb` and draws/reads/discards two frames before any
+real grab. `t=1.50s` (`737aea83…8b6100`) and `t=13.00s` (`8b8d82fd…eb4d31`)
+then hash identically as the first, second or fourth still and across separate
+processes.
+
+**B4, the direction path.** `cinematicDataFor()` now tries four direction
+sources in order and uses the first that parses and covers the film exactly:
+an explicit block, a `data.kind === "depth"` film, a planned story's timed
+beats, then the reviewed coast demo. A candidate that fails the schema or
+leaves a gap is recorded in `data.warnings` and the next source is used; a
+malformed block can no longer crash or blank a render.
+
+`scene/beat-shots.ts` times the coast stage's three shots from the story's
+beats: the beats are split into three contiguous groups and each group's first
+beat starts its shot; the hook and tail are absorbed by the first and last
+shots. The middle shot's action follows the covered beats' pace
+(`quick → lift`, `linger → rest`, else `lean`). Untimed beats, fewer than two
+usable cuts, or a split that would collapse a shot fall back to the reviewed
+35/35/30 rhythm. Names and focus stay on the three shots the stage registers,
+because `shot()` ignores unknown names and any invented name would render black.
+
+Measured on a keyless 30 s spec with nine timed beats
+(`output/demo-story-cinematic`):
+
+| Check | Result |
+|---|---|
+| Stills | 3/3 PASS at 1080×1920, `edgeBlack 0.00%`, `frameStd` 46.5–49.1 |
+| Full render | 900/900 frames, 1080×1920, H.264, silent, **21.1 s** |
+| Beat cuts | 13.33 s and 20.67 s (beats 4 and 7), not the 10.5 / 21 default |
+| Fallback tests | invalid schema → coast; 6 s block in a 30 s film → coast; both reported in `warnings` |
+| Deep film | `t=1.5` and `t=13` still `737aea83…` / `8b8d82fd…`, byte-identical on repeat |
+
+**Honest limit:** the picture is still the coast stage's hat story. A planned
+story now sets the cuts and pacing, not the subject. Painting a story-specific
+stage is the next real picture step, and it is listed as such in
+`26-cinematic.md` § What's left rather than claimed here.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

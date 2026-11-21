@@ -28,15 +28,44 @@ silent H.264 MP4. The shared audio spine muxes and masters sound later.
 | `build.ts` | Concatenates vendor + stage JS into `film.html`, injects `window.VIDEO/BEATS/SHOTS/FRAME` |
 | `frame.ts` | Cover-crop math: `frameFor(W, H, focus)`, `safeBoxVisible`, `artToScreen` |
 | `spec.ts` | `CinematicBlockSchema` (scene, shots, focus, action, transition) — pure zod |
-| `data.ts` | Bridge from ShotSpec to stage — selects `coast` or `deep` from `spec.data.kind` |
+| `data.ts` | Bridge from ShotSpec to stage — validates each direction candidate and falls back in order (explicit block → deep data film → story beats → coast demo) |
 | `demo.ts` | Demo spec builder (coast stage) |
 | `scene/20_coast.js` | Stage "coast" — the v1 demo (straw hat on a fence post) |
+| `scene/beat-shots.ts` | Times the reviewed coast shots from a planned story's beats (`beatShotList`, `beatBlock`) |
 | `scene/deep-shots.ts` | Shot list builder for stage "deep" — six real depths, contiguous shots |
 | `scene/21_deep.js` | Stage "deep" — painted descent through 40 m → Challenger Deep |
 | `caption-overlay.ts` | Canvas-drawn captions (cinematic grabs canvas only, no DOM layer) |
 | `vendor/*.js` | The permitted ink/cel/paint kit (7 files, minimal edits only) |
 | `frame.test.ts` | Unit tests for the cover-crop math |
+| `data.test.ts` | Direction order, beat timing, warnings and fallback tests |
 | `scene/deep-shots.test.ts` | Shot list tests: coverage, stop seconds, safe-box focus |
+
+## Direction: which stage draws a spec
+
+`cinematicDataFor()` tries four sources in order and uses the first one that
+parses **and** covers the film's exact duration:
+
+1. an explicit `CinematicBlock` passed by a caller;
+2. `spec.data.kind === "depth"` → `scene/deep-shots.ts` (the painted descent);
+3. a planned story with timed beats → `scene/beat-shots.ts`;
+4. the reviewed coast demo.
+
+A candidate that fails the schema or leaves a gap is **not** fatal. It is
+recorded in `data.warnings` (the method logs each one) and the next source is
+tried, so a malformed block can never crash or blank a render.
+
+A story is drawn by the **coast** stage — the only story art method D has — but
+its pacing comes from the beats: the beat list is split into three contiguous
+groups and each group's first beat starts its shot. The hook and tail are
+absorbed by the first and last shots. The middle shot's `action` follows the
+pace of the beats it covers. Untimed beats, fewer than two usable cuts, or a
+split that would collapse a shot all fall back to the reviewed 35/35/30 rhythm.
+
+**Honest limit:** a story plot is not painted. A film about a tide still shows
+the hat. The stage registers only its three shot names, and `shot()` ignores
+unknown names (those frames render black), so one invented shot per beat cannot
+work without a new stage. A story-specific stage is future work; the beat timing
+is real today.
 
 ## The any-size framing contract
 
@@ -94,9 +123,10 @@ The gate method D met on 2026-11-22 (a new stage has to pass it too):
   processes, and no matter whether it is the first or a later still in the run.
 - `tsc --noEmit` clean, eslint clean on touched files.
 
-## Evidence — deep stage
+## Evidence
 
-Measured on this machine with `--run demo-depth-cinematic-v4` (1080×1920 @ 30 fps).
+Measured on this machine. The deep rows use `--run demo-depth-cinematic-v4`
+(1080×1920 @ 30 fps); the story row uses `--run demo-story-cinematic`.
 `build/` and `output/` are gitignored, so the PNGs and MP4s stay local; the
 commands and numbers below are the record.
 
@@ -109,6 +139,8 @@ commands and numbers below are the record.
 | Full film (final) | `tsx scripts/cinematic-check.ts --run demo-depth-cinematic-v4 --at 1.5,5,9,13,17,21,25,28.5` | Every check PASS: 30.02 s, 1080×1920 @ 30 fps, H.264, AAC 48 kHz stereo, −14.0 LUFS, −1.3 dBTP, 11.71 MB, SFX 8/8 (3 library / 5 synth / 0 dropped), beds 2/2, ambient music, 8 voice windows; 900 frames in 18.4 s |
 | Art pass 1 | `… --at 1.5,5,9,13` at 9:16 and 16:9 | `paintRegion` keeps the plate gradient (`noBase`); the Burj is a wall/ledge profile with five setbacks; the surface boat has a pointed bow, cabin and rig; the 332 m daylight shaft starts above the frame |
 | Art pass 2 | `… --at 5,17,21,25` at 9:16 | The lander's beam is drawn behind its body (no more lit white box), with a hatch and legs; the peak gains faceted flanks and a toned, shaded snow cap; the wreck sits on a silt floor with a far swell, crest and debris; the diver's limbs pick up rim light |
+| Story direction (B4) | `tsx scripts/cinematic-stills.ts --run demo-story-cinematic --out build/story-gate/stills` then `tsx scripts/cinematic-clip.ts --run demo-story-cinematic --to 30 --out build/story-gate/story-30s.mp4` | A keyless 30 s spec with nine timed beats renders end to end through the coast stage: 3/3 stills PASS (`edgeBlack 0.00%`, `frameStd` 46.5–49.1) and 900/900 frames at 1080×1920, H.264, silent, in 21.1 s. Cuts land at 13.33 s and 20.67 s (beats 4 and 7), not the 10.5/21 default. `data.test.ts` 13/13 green |
+| Deep hashes unchanged | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-f --determinism` | `t=1.50s` `737aea83…8b6100` and `t=13.00s` `8b8d82fd…eb4d31`, byte-identical on repeat — the direction change did not touch the approved deep film |
 
 Composition check on the 16:9 frame (the only aspect that shows the full 1920 art
 width): the gauge, subject and caption never collide.
@@ -157,7 +189,11 @@ processes: `737aea83…8b6100` and `8b8d82fd…eb4d31`.
 
 - Stage coverage: `coast` and `deep` exist; add more stages (meadow, town, …) by
   extending `CINEMATIC_STAGES` and adding `scene/NN_*.js` + `scene/NN-shots.ts`.
-- Director integration: AI emits `CinematicBlock` from the spec.
+- A story-specific stage. A planned story is now timed by its beats, but it is
+  still drawn by the coast stage (the hat). A stage that paints the story's own
+  subject is the next real picture step.
+- An explicit AI-authored `CinematicBlock` field. The data path already accepts
+  and validates one; the schema does not yet carry it from the writer.
 - Optional art polish: the diver at thumbnail size. The three sign-off items
   from the first review (Burj setbacks, readable boat, surface plate) and the
   four items from the second pass are done.
