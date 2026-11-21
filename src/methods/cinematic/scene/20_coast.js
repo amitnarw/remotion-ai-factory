@@ -200,8 +200,8 @@ shot('into-the-sky', shotDur('hillside-wide') + shotDur('the-post'), DUR, () => 
   const r = RNG(303);
   const back = makePlate(-60, -400, 2040, 1600, 1.2, g => {
     g.save(); g.translate(-60, -400); paintSky(g, 2040, 1600, [[0, '#3f6fa6'], [600, '#6f9cc6'], [1200, '#b9d0de'], [1600, '#eadfc6']], r, { n: 2200, var: 6 }); g.restore();
-    cumulus(g, 960, 820, 1500, 600, COAST.cloud, r, { n: 9, extra: 5, front: 0 });
-    cumulus(g, 1020, 320, 520, 120, COAST.cloud, r, { n: 5 });
+    cumulus(g, 960, 900, 1300, 420, COAST.cloud, r, { n: 9, extra: 5, front: 0 });
+    cumulus(g, 900, 360, 460, 100, COAST.cloud, r, { n: 5 });
     const hill = [[-60, 1200]]; for (let x = -60; x <= 1980; x += 16) hill.push([x, 1070 + 20 * Math.sin(x / 260)]); hill.push([1980, 1200]);
     paintRegion(g, hill, COAST.mid, r, { size: 14, dens: 2, a: 0.3, cols: [COAST.mid, COAST.near] });
     paperOver(g, 2040, 1600, 0.28);

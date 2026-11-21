@@ -164,7 +164,6 @@ export async function probeCanvas(page: Page): Promise<FrameProbe> {
     const w = c.width;
     const h = c.height;
     const img = g.getImageData(0, 0, w, h).data;
-    const luma = (i: number) => 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
     const band = Math.max(1, Math.round(Math.min(w, h) * 0.004));
     const side = { top: [0, 0], right: [0, 0], bottom: [0, 0], left: [0, 0] };
     let edgeN = 0;
@@ -177,7 +176,8 @@ export async function probeCanvas(page: Page): Promise<FrameProbe> {
         const isLeft = x < band;
         const isRight = x >= w - band;
         if (!isTop && !isBottom && !isLeft && !isRight) continue;
-        const v = luma((y * w + x) * 4);
+        const i = (y * w + x) * 4;
+        const v = 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
         edgeN++;
         edgeSum += v;
         if (v < 8) edgeBlack++;
@@ -195,7 +195,8 @@ export async function probeCanvas(page: Page): Promise<FrameProbe> {
     let sum2 = 0;
     const stride = Math.max(1, Math.floor((w * h) / 250_000));
     for (let p = 0; p < w * h; p += stride) {
-      const v = luma(p * 4);
+      const i = p * 4;
+      const v = 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
       n++;
       sum += v;
       sum2 += v * v;

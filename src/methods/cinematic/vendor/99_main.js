@@ -48,8 +48,8 @@ function scratch() {
   return SCR;
 }
 // film finish: fixed paper tooth (never animated, so nothing flickers), gentle lens falloff, fade in and out
-function finish(g, t, f) {
-  setArt(g, f || VIEW); g.globalAlpha = 1;
+function finish(g, t, view) {
+  setArt(g, view || VIEW); g.globalAlpha = 1;
   g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16; g.fillStyle = g.createPattern(tooth(), 'repeat'); g.fillRect(0, 0, W, H); g.restore();
   const v = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 1.1);
   v.addColorStop(0, 'rgba(6,10,14,0)'); v.addColorStop(1, 'rgba(6,10,14,0.32)');

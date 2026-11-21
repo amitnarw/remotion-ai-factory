@@ -191,8 +191,9 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
 
 /** Build medium-specific demo content for a segment. */
 export function demoContentFor(medium: string, w: number, h: number, from: number, to: number): unknown {
+  const m = medium || "type-only";
   const label = `segment ${from.toFixed(1)}–${to.toFixed(1)}s`;
-  switch (medium) {
+  switch (m) {
     case "type-only":
       return {
         blocks: [

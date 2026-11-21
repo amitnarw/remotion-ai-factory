@@ -156,24 +156,30 @@ const HTML = `<!doctype html>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
 <link rel="icon" href="data:,">
 </head><body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
 <script>window.__SCENE_DATA__ = __DATA__;</script>
 <script type="module" src="./scene.js"></script>
 </body></html>`;
 
 /** Build film.html + scene.js into workDir. No esbuild: scene.js is inline JS. */
-export function prepare(workDir: string, data: LemoSceneData, sceneJs: string): string {
+export function prepare(workDir: string, data: LemoSceneData, sceneJs: string, scale = 1): string {
+  const width = Math.round(data.width * scale);
+  const height = Math.round(data.height * scale);
+  const scaledData = { ...data, width, height };
   mkdirSync(workDir, { recursive: true });
   writeFileSync(join(workDir, "scene.js"), sceneJs);
-  writeFileSync(join(workDir, "film.html"), HTML.replace("__DATA__", JSON.stringify(data)));
+  const html = HTML.replace("__DATA__", JSON.stringify(scaledData))
+    .replace('<canvas id="c"></canvas>', `<canvas id="c" width="${width}" height="${height}"></canvas>`);
+  console.log("[lemo prepare] canvas tag:", html.match(/<canvas[^>]*>/)?.[0] || "NOT FOUND");
+  writeFileSync(join(workDir, "film.html"), html);
   return join(workDir, "film.html");
 }
 
 async function openPage(browser: Browser, url: string, width: number, height: number): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => console.error("[lemo] page error:", e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") console.error("[lemo] console:", m.text());
-  });
+  page.on("console", (m) => console.log(`[lemo page] ${m.type()}:`, m.text()));
   await page.goto(url);
   await page.waitForFunction(() => (window as unknown as { __ready?: boolean }).__ready === true, null, {
     timeout: 120_000,
@@ -209,8 +215,9 @@ export async function renderLemo(opts: RenderOptions): Promise<RenderResult> {
 
   // Build scene.js: register all mediums, then renderAt(t) picks the active
   // segment and calls its medium's draw function.
-  const sceneJs = buildSceneJs(data);
-  prepare(workDir, data, sceneJs);
+  const scaledData = { ...data, width, height };
+  const sceneJs = buildSceneJs(scaledData);
+  prepare(workDir, scaledData, sceneJs, 1);
   const site = await serve(workDir);
   const t0 = Date.now();
   log(`[lemo] ${frames} frames at ${width}x${height}, ${fps} fps, ${workers} workers`);
@@ -284,12 +291,19 @@ function buildSceneJs(data: LemoSceneData): string {
   const captionsJson = JSON.stringify(data.captions ?? []);
   const captionLookJson = JSON.stringify(data.captionLook ?? null);
 
-  // Inline each medium's drawing code as a string, then a small dispatcher.
+  // Inline each medium's drawing code as a string, then register it.
+  // Each draw function gets a unique name (draw_<mediumId>) so they don't
+  // collide when inlined into the same script scope. Hyphens become
+  // underscores so the name is a valid JS identifier. Each is registered via
+  // registerMedium() so renderAt can look it up by medium id.
   const mediumCode = Object.values(MEDIUMS)
     .map((m) => {
-      // The draw function source, stripped of its wrapper.
-      const src = m.draw.toString();
-      return `// ===== medium:${m.id} =====\n${src}\n`;
+      const name = `draw_${m.id.replace(/-/g, "_")}`;
+      const src = m.draw
+        .toString()
+        .replace(/function draw\(/, `function ${name}(`)
+        .replace(`id: "${m.id}", draw`, `id: "${m.id}", draw: ${name}`);
+      return `// ===== medium:${m.id} =====\n${src}\nregisterMedium({ id: "${m.id}", draw: ${name} });\n`;
     })
     .join("\n");
 
@@ -320,6 +334,8 @@ function buildSceneJs(data: LemoSceneData): string {
   w("// ===== helpers =====");
   w("function seg(t, a, b) { return Math.max(0, Math.min(1, (t - a) / Math.max(1e-6, b - a))); }");
   w("function easeInOutCubic(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }");
+  w("function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }");
+  w("function lerp(a, b, t) { return a + (b - a) * t; }");
   w("");
   w("// Seeded LCG: same seed -> same sequence, deterministic across runs.");
   w("let RNG_STATE = 0x243f6a88;");
@@ -439,9 +455,9 @@ function buildSceneJs(data: LemoSceneData): string {
   w("");
   w("  const s = segmentAt(t);");
   w("  const localT = t - s.from;");
-  w("  const renderer = MEDIUMS[s.medium];");
+  w("  const renderer = MEDIUMS[s.medium ?? \"type-only\"];");
   w("  if (renderer) {");
-  w("    const style = findPackBySlugInScene(s.style);");
+  w("    const style = findPackBySlugInScene(s.style ?? \"art-deco\");");
   w("    renderer.draw(g, localT, DATA.width, DATA.height, s.content, style ?? null);");
   w("  }");
   w("");
@@ -489,11 +505,12 @@ export async function stillsLemo(opts: StillsOptions): Promise<StillsResult> {
   const { data } = opts;
   const width = Math.round(data.width * scale);
   const height = Math.round(data.height * scale);
+  const scaledData = { ...data, width, height };
 
   const workDir = opts.workDir;
   mkdirSync(workDir, { recursive: true });
-  const sceneJs = buildSceneJs(data);
-  prepare(workDir, data, sceneJs);
+  const sceneJs = buildSceneJs(scaledData);
+  prepare(workDir, scaledData, sceneJs, 1);
   const site = await serve(workDir);
   const browser = await chromium.launch({ channel: "chrome", args: [] });
   try {
@@ -505,10 +522,7 @@ export async function stillsLemo(opts: StillsOptions): Promise<StillsResult> {
     const probes: FrameProbe[] = [];
     for (const [i, t] of opts.times.entries()) {
       const at = Math.max(0, Math.min(t, Math.max(0, data.duration - 1e-6)));
-      await page.evaluate(
-        (tt) => (window as unknown as { renderAt: (t: number) => void }).renderAt(tt),
-        at,
-      );
+      await page.evaluate(`window.renderAt(${at})`);
       const png = await page.screenshot({ type: "png" });
       const file = join(outDir, `s${String(i).padStart(2, "0")}_${at.toFixed(2)}s.png`);
       writeFileSync(file, png);
@@ -531,14 +545,16 @@ export async function stillsLemo(opts: StillsOptions): Promise<StillsResult> {
 /** Measure the canvas currently on screen: output size, edge darkness (a
  * letterbox bar is exactly black) and whole-frame variance (a flat fill is 0). */
 async function probeCanvas(page: Page): Promise<FrameProbe> {
-  return page.evaluate(() => {
-    const c = document.getElementById("c") as HTMLCanvasElement;
-    const g = c.getContext("2d") as CanvasRenderingContext2D;
-    const w = c.width;
-    const h = c.height;
-    const img = g.getImageData(0, 0, w, h).data;
-      const luma = (i: number) => 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
+  return page.evaluate(
+    `(() => {
+      const c = document.getElementById("c");
+      const g = c.getContext("2d");
+      const w = c.width;
+      const h = c.height;
+      const img = g.getImageData(0, 0, w, h).data;
+      const luma = (i) => 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
       const band = Math.max(1, Math.round(Math.min(w, h) * 0.004));
+      const sideNames = ["top", "right", "bottom", "left"];
       const side = { top: [0, 0], right: [0, 0], bottom: [0, 0], left: [0, 0] };
       let edgeN = 0;
       let edgeSum = 0;
@@ -554,19 +570,20 @@ async function probeCanvas(page: Page): Promise<FrameProbe> {
           edgeN++;
           edgeSum += v;
           if (v < 8) edgeBlack++;
-          const bins = [isTop ? "top" : null, isRight ? "right" : null, isBottom ? "bottom" : null, isLeft ? "left" : null];
-          for (const k of bins) {
-            if (!k) continue;
-            const b = side[k as keyof typeof side];
-            b[0]++;
-            if (v < 8) b[1]++;
-          }
+          let bi = 0;
+          if (isTop) { const b = side[sideNames[bi]]; b[0]++; if (v < 8) b[1]++; }
+          bi++;
+          if (isRight) { const b = side[sideNames[bi]]; b[0]++; if (v < 8) b[1]++; }
+          bi++;
+          if (isBottom) { const b = side[sideNames[bi]]; b[0]++; if (v < 8) b[1]++; }
+          bi++;
+          if (isLeft) { const b = side[sideNames[bi]]; b[0]++; if (v < 8) b[1]++; }
         }
       }
       let n = 0;
       let sum = 0;
       let sum2 = 0;
-      const stride = Math.max(1, Math.floor((w * h) / 250_000));
+      const stride = Math.max(1, Math.floor((w * h) / 250000));
       for (let p = 0; p < w * h; p += stride) {
         const v = luma(p * 4);
         n++;
@@ -588,7 +605,8 @@ async function probeCanvas(page: Page): Promise<FrameProbe> {
         frameStd: Math.sqrt(Math.max(0, sum2 / Math.max(1, n) - mean * mean)),
         frameMean: mean,
       };
-    });
+    })()`,
+  );
 }
 
 /** True when a probe passes the gate: right size, no bars, and a picture. */
