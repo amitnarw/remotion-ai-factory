@@ -12,7 +12,9 @@
  *   npx tsx scripts/cinematic-stills.ts --run <id> [--width 1920 --height 1080]
  *
  * Flags: --out <dir> (default build/cinematic-stills), --width/--height/--fps,
- * --from/--to (clip window, unused by stills), --scale, --workers, --run.
+ * --from/--to (clip window, unused by stills), --scale, --workers, --run,
+ * --determinism (render every still a second time into <out>-repeat and fail
+ * unless both files hash identically).
  * Writes <out>/stills/*.png + <out>/probes.json. Nothing is played, no audio is read.
  */
 import { createHash } from "node:crypto";
@@ -46,6 +48,8 @@ const height = Number(arg("height", String(spec.height))) || spec.height;
 const fps = Number(arg("fps", String(spec.fps))) || spec.fps;
 const scale = Number(arg("scale", "1")) || 1;
 const outDir = arg("out") ?? "build/cinematic-stills";
+const determinism = process.argv.includes("--determinism");
+const repeatDir = `${outDir}-repeat`;
 
 const data = cinematicDataFor({ ...spec, width, height, fps });
 const defaultTimes = data.block.shots.map((s) => Number(((s.from + s.to) / 2).toFixed(2)));
@@ -61,15 +65,19 @@ console.log(
     `scale ${scale} · ${times.length} still(s)`,
 );
 
-async function main() {
-  mkdirSync(outDir, { recursive: true });
-  const result = await stillsCinematic({
+async function stillsWork(dir: string, tag = "") {
+  mkdirSync(dir, { recursive: true });
+  return stillsCinematic({
     data,
-    workDir: outDir,
+    workDir: dir,
     times,
     scale,
-    log: (line: string) => console.log(line),
+    log: (line: string) => console.log(tag + line),
   });
+}
+
+async function main() {
+  const result = await stillsWork(outDir);
 
   const rows = result.probes.map((p, i) => {
     const passes = probePasses(p, result.width, result.height);
@@ -91,8 +99,32 @@ async function main() {
       sha256: sha(result.files[i]),
     };
   });
+
+  // Determinism is a byte diff, not a promise: render the same moments a
+  // second time in a fresh work dir and compare every file's SHA-256.
+  const repeat: Array<{ time: number; sha256: string; match: boolean }> = [];
+  if (determinism) {
+    console.log(`[cinematic-stills] determinism: re-rendering ${times.length} still(s) into ${repeatDir}`);
+    const again = await stillsWork(repeatDir, "[repeat] ");
+    for (let i = 0; i < rows.length; i++) {
+      const h = sha(again.files[i]);
+      const match = h === rows[i].sha256;
+      repeat.push({ time: rows[i].time, sha256: h, match });
+      console.log(
+        `[cinematic-stills] determinism t=${rows[i].time.toFixed(2)}s ${match ? "MATCH" : "MISMATCH"} ` +
+          `${rows[i].sha256.slice(0, 16)}… ${match ? "==" : "!="} ${h.slice(0, 16)}…`,
+      );
+    }
+  }
+
   const probesPath = join(outDir, "probes.json");
-  writeFileSync(probesPath, JSON.stringify({ width: result.width, height: result.height, stills: rows }, null, 2));
+  const report = {
+    width: result.width,
+    height: result.height,
+    stills: rows,
+    ...(determinism ? { determinism: repeat } : {}),
+  };
+  writeFileSync(probesPath, JSON.stringify(report, null, 2));
 
   for (const r of rows) {
     console.log(
@@ -102,11 +134,17 @@ async function main() {
     );
   }
   const allPass = rows.every((r) => r.passes);
+  const allMatch = !determinism || repeat.every((r) => r.match);
   console.log(
-    `[cinematic-stills] ${rows.length} still(s) in ${join(outDir, "stills")} — all pass: ${allPass}. Probes: ${probesPath}`,
+    `[cinematic-stills] ${rows.length} still(s) in ${join(outDir, "stills")} — all pass: ${allPass}` +
+      `${determinism ? `, deterministic: ${allMatch}` : ""}. Probes: ${probesPath}`,
   );
   if (!allPass) {
     console.error("[cinematic-stills] GATE FAIL: a still failed the size / no-letterbox / picture probe");
+    process.exit(1);
+  }
+  if (!allMatch) {
+    console.error("[cinematic-stills] GATE FAIL: the same moment did not hash identically when rendered twice");
     process.exit(1);
   }
 }

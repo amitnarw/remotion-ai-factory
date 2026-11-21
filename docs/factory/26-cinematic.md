@@ -93,6 +93,17 @@ When `METHOD_INFO.cinematic.available` is flipped to `true`:
 - Determinism: same still twice, identical SHA-256.
 - `tsc --noEmit` clean, eslint clean on touched files.
 
+## Evidence — deep stage
+
+Measured on this machine with `--run demo-depth-cinematic-v4` (1080×1920 @ 30 fps).
+`build/` and `output/` are gitignored, so the PNGs and MP4s stay local; the
+commands and numbers below are the record.
+
+| Gate item | Command | Result |
+|---|---|---|
+| Depth axis + surface marker | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,5 --out build/proof-d7-1` | One spine from `G.top` to `G.bottom` with a top cap; `0 m` rides the surface end under `SEA LEVEL`, `40 m` keeps its own row. `t=1.50s` sha256 `c8d8f5a86fb06f8374a796b38906804e746f66a231aae6781e3a9bdbab858be2` |
+| Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-a --determinism` | Two independent renders, byte-identical: `t=1.50s` `c8d8f5a86fb06f83…858be2`, `t=13.00s` `f58c4ac7ce0f9894…2004f7` (full hashes in `probes.json`) |
+
 ## Stages
 
 - `coast` (v1): three-shot straw-hat story, weighted to any duration.
