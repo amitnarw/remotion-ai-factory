@@ -34,7 +34,8 @@ function bristle(g, x, y, len, wid, ang, col, a, r, nb = 7) {
 }
 // fill a region with opaque base paint, then work texture into it with dabs, clipped to the region
 function paintRegion(g, pts, base, r, o = {}) {
-  g.save(); path(g, pts); g.fillStyle = css(base); g.fill(); g.clip();
+  // o.noBase paints strokes only, so a gradient wash underneath survives.
+  g.save(); path(g, pts); if (!o.noBase) { g.fillStyle = css(base); g.fill(); } g.clip();
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   const sz = o.size ?? 40, n = Math.min(o.max ?? 4000, Math.floor((x1 - x0) * (y1 - y0) / (sz * sz) * (o.dens ?? 1.2)));
   const cols = o.cols || [base], ang = o.ang ?? 0, av = o.angVar ?? 0.25;

@@ -102,15 +102,33 @@ commands and numbers below are the record.
 | Gate item | Command | Result |
 |---|---|---|
 | Depth axis + surface marker | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,5 --out build/proof-d7-1` | One spine from `G.top` to `G.bottom` with a top cap; `0 m` rides the surface end under `SEA LEVEL`, `40 m` keeps its own row. `t=1.50s` sha256 `c8d8f5a86fb06f8374a796b38906804e746f66a231aae6781e3a9bdbab858be2` |
-| Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-a --determinism` | Two independent renders, byte-identical: `t=1.50s` `c8d8f5a86fb06f83…858be2`, `t=13.00s` `f58c4ac7ce0f9894…2004f7` (full hashes in `probes.json`) |
+| Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-d --determinism` | Two independent renders, byte-identical: `t=1.50s` `1a1e657df8f2f17a…00fdcb`, `t=13.00s` `85bab35d547fe7f4…d2f71` (full hashes in `probes.json`). A fresh single-still run reproduces `1a1e657d…` exactly |
 | Multi-aspect stills | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --width W --height H --at 1.5,13,28.5` | 1920×1080, 1080×1080, 1080×1350 and 3840×2160 all PASS; every still `edgeBlack 0.00%`, all four bar sides `0.00%`. Gauge stays in the left band, subject centre, caption clear at each aspect |
 | Clip gate | `tsx scripts/cinematic-clip.ts --run demo-depth-cinematic-v4 --width 1920 --height 1080 --from 12 --to 16` (and 1080×1920, 4–8 s) | 120/120 frames at 4.00 s, H.264, no audio stream; 29.99 fps read back as 30; exact 1920×1080 and 1080×1920 |
-| Full film (post-fix) | `tsx scripts/cinematic-check.ts --run demo-depth-cinematic-v4 --at 1.5,5,9,13,17,21,25,28.5` | Every check PASS: 30.02 s, 1080×1920 @ 30 fps, H.264, AAC 48 kHz stereo, −14.0 LUFS, −1.3 dBTP, 10.91 MB, SFX 8/8 (3 library / 5 synth / 0 dropped), beds 2/2, ambient music, 8 voice windows; 900 frames rendered in 17.4 s |
+| Full film (post-fix) | `tsx scripts/cinematic-check.ts --run demo-depth-cinematic-v4 --at 1.5,5,9,13,17,21,25,28.5` | Every check PASS: 30.02 s, 1080×1920 @ 30 fps, H.264, AAC 48 kHz stereo, −14.0 LUFS, −1.3 dBTP, 11.78 MB, SFX 8/8 (3 library / 5 synth / 0 dropped), beds 2/2, ambient music, 8 voice windows |
+| Art pass | `… --at 1.5,5,9,13` at 9:16 and 16:9 | `paintRegion` keeps the plate gradient (`noBase`); the Burj is a wall/ledge profile with five setbacks; the surface boat has a pointed bow, cabin and rig; the 332 m daylight shaft starts above the frame. All stills still PASS |
 
 Composition check on the 16:9 frame (the only aspect that shows the full 1920 art
-width): the gauge, subject and caption never collide. It also makes one open art
-item obvious — the Burj silhouette reads as a tapered wedge instead of stepped
-setbacks. That is a drawing fix, not a framing or probe failure.
+width): the gauge, subject and caption never collide.
+
+Two drawing defects were fixed after the first gate pass. `paintRegion` always
+flooded its region with one flat base colour, which erased the plate gradient
+underneath; `noBase` now lets the gradient survive, so the surface is pale and
+the 828 m frame is genuinely deep blue. The Burj was a linear taper; it is now a
+wall/ledge profile with visible setbacks and a spire. The surface boat gained a
+pointed bow, cabin, sail and rig, and the 332 m daylight shaft starts above the
+frame instead of at `y = 40`.
+
+Still open, and not a gate failure: the diver reads as a dark tangle of limbs,
+the 8 849 m peak's snow face is very bright, the 10 935 m lander is a lit white
+box, and the 3 800 m wreck sits above a flat silt slab.
+
+The first determinism pass was a false positive. The repeat ran in the same
+page, where the gauge's Playfair face was already loaded, while a fresh process
+could still draw the first text frame with the Georgia fallback. `openPage` now
+loads every declared face and awaits `document.fonts.ready` before the first
+grab; two separate processes then produce the same `t=1.50s` hash
+(`1a1e657df8f2f17a…`).
 
 ## Stages
 

@@ -160,10 +160,12 @@ function plateWater(depth, seed, o = {}) {
     g.fillStyle = gr;
     g.fillRect(x0, y0, w, h);
 
-    // brush texture, laid in long soft vertical strokes. Kept low-alpha and
-    // large so it reads as pigment in water, not as a pattern of blobs.
+    // brush texture over the wash: long soft vertical strokes, painted rather
+    // than filled. noBase keeps the depth gradient below intact (paintRegion
+    // used to flood the plate with one flat colour).
     const rect = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]];
     paintRegion(g, rect, pal.mid, r, {
+      noBase: true,
       size: 70,
       dens: 0.3,
       stretch: 6,
@@ -465,49 +467,60 @@ function towerFigure(g, x, y, s, rot, t) {
 
   // A real tower is slender: the Burj is ~828 m tall and ~50 m wide, so even
   // drawn head-down it needs a height:width of roughly 8:1 at the shaft.
-  // v1 drew a wide triangle, which read as a funnel, not a building.
+  // v1 drew a wide triangle, which read as a funnel, not a building. The shape
+  // below is a wall/ledge profile: each setback holds its width, then steps in
+  // at a ledge. A plain polyline through the widths reads as a smooth wedge.
+  // Head-down: the base is at -190, the spire points to +138.
+  const levels = [
+    [-190, 36], [-148, 31], [-106, 26], [-64, 21], [-22, 16], [20, 11],
+  ];
+  const halfAt = (yy) => {
+    let w = levels[0][1];
+    for (const [sy, sw] of levels) if (yy >= sy) w = sw;
+    return w;
+  };
+  const right = [];
+  for (let i = 0; i < levels.length; i++) {
+    const [y0, ww] = levels[i];
+    const y1 = i + 1 < levels.length ? levels[i + 1][0] : 22;
+    right.push([ww, y0], [ww, y1]);
+    if (i + 1 < levels.length) right.push([levels[i + 1][1], y1]);
+  }
+  // de-duplicate the ledge corners; rough() displaces along vertex normals and
+  // a zero-length edge produces a spike
+  const uniq = (pts) => pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+  const spire = [[9, 44], [6, 72], [3.5, 98], [1.6, 120], [0, 138]];
+  const left = [...uniq(right), ...spire].reverse().map(([ww, yy]) => [-ww, yy]);
   const sil = T(
-    rough(
-      [
-        [-34, -190], [34, -190], [31, -140], [28, -90],
-        [25, -40], [22, 10], [18, 60], [-18, 60],
-        [-22, 10], [-25, -40], [-28, -90], [-31, -140],
-      ],
-      0.9,
-      101,
-      7,
-    ),
+    rough(uniq([...right, ...spire, ...left]), 0.5, 101, 5),
   );
   cels(g, sil, {
     base: "#2b3a4a", sh: "#1b2733", sw: 2.4, L, line: DEEP.ink, lw: 2.4, seed: 101,
-    rim: DEEP.rim, rw: 1.4, rimA: 0.32,
+    rim: DEEP.rim, rw: 1.4, rimA: 0.42,
   });
 
-  // setback steps: the stepped crown is what makes the brand recognisable
-  for (let i = 0; i < 6; i++) {
-    const yy = -176 + i * 38;
-    const ww = 34 - i * 3.4;
-    seam(g, T([[-ww, yy], [ww, yy]]), 1.8, "#0e1620", 102 + i, 0.5);
+  // a shadow line on each setback ledge, so the steps read at 9:16 as well
+  for (let i = 1; i < levels.length; i++) {
+    const ww = levels[i - 1][1];
+    seam(g, T([[-ww, levels[i][0]], [ww, levels[i][0]]]), 1.8, "#0e1620", 102 + i, 0.55);
   }
   // the three wings, as vertical seams down the shaft
-  seam(g, T([[-11, -184], [-9, 58]]), 1.4, "#101a26", 108, 0.45);
-  seam(g, T([[11, -184], [9, 58]]), 1.4, "#101a26", 109, 0.45);
+  seam(g, T([[-11, -184], [-8, 26]]), 1.4, "#101a26", 108, 0.45);
+  seam(g, T([[11, -184], [8, 26]]), 1.4, "#101a26", 109, 0.45);
 
-  // window grid, dim and cool
+  // window grid, dim and cool; widths follow the current setback
   for (let i = 0; i < 54; i++) {
     const h1 = hash(i, 111);
     const h2 = hash(i, 112);
-    const yy = -186 + h1 * 244;
-    const ww = (30 - Math.max(0, yy + 186) * 0.05) * (2 * h2 - 1);
+    const yy = -186 + h1 * 196;
+    const ww = (halfAt(yy) - 2.5) * (2 * h2 - 1);
     const a = (yy > -80 ? 0.55 : 0.3) * lit;
     g.fillStyle = css("#bcd8f4", a);
     g.fillRect(T([[ww, yy]])[0][0] - 1.4, T([[ww, yy]])[0][1] - 1.4, 2.8, 4.4);
   }
 
-  // spire at the bottom of the inverted tower
-  cels(g, T(rough([[-4, 58], [4, 58], [0, 150]], 0.6, 113, 4)), {
-    base: "#33465a", sh: "#1d2a38", sw: 1, L, line: DEEP.ink, lw: 1.4, seed: 113,
-  });
+  // crown at the inverted base: one inked rim, not another wedge
+  seam(g, T([[-36, -190], [36, -190]]), 2.2, "#0e1620", 113, 0.6);
 }
 
 /** The Titanic in profile: hull, four funnels, superstructure, listing slightly. */
@@ -778,43 +791,46 @@ shot("surface", shotAt("surface").from, shotAt("surface").to, () => {
     const x0 = -OV, y0 = -OV, w = W + 2 * OV, h = H + 2 * OV;
     const pal = waterAt(0);
     const gr = g.createLinearGradient(0, y0, 0, y0 + h);
-    gr.addColorStop(0, "#b7e5f2");
-    gr.addColorStop(0.2, pal.top);
-    gr.addColorStop(0.55, pal.mid);
+    gr.addColorStop(0, "#a7d8ea");
+    gr.addColorStop(0.18, pal.top);
+    gr.addColorStop(0.52, pal.mid);
+    gr.addColorStop(0.78, mixHex(pal.mid, pal.low, 0.6));
     gr.addColorStop(1, pal.low);
     g.fillStyle = gr;
     g.fillRect(x0, y0, w, h);
 
-    // the underside of the surface: bright caustic pools, painted
+    // the underside of the surface: bright caustic pools, painted. Washes run
+    // horizontally, the way light lies on water; the earlier vertical dabs read
+    // as pale smears on a flat card.
     const rect = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]];
     paintRegion(g, rect, pal.top, r, {
-      size: 60, dens: 0.28, stretch: 4, a: 0.05, var: 8,
-      colAt: (x, y, rr) => jit(stopsAt([[y0, "#dff4fb"], [y0 + 320, pal.top], [y0 + h, pal.low]], y), rr, 9),
-      ang: Math.PI / 2, angVar: 0.08,
+      noBase: true,
+      size: 78, dens: 0.22, stretch: 4.6, a: 0.045, var: 11,
+      colAt: (x, y, rr) => jit(stopsAt([[y0, "#cdeef8"], [y0 + 320, pal.top], [y0 + h, pal.low]], y), rr, 9),
+      ang: 0, angVar: 0.045,
     });
 
-    // caustics: small soft ellipses of light crawling across the surface band
-    for (let i = 0; i < 26; i++) {
+    // caustics: small soft ellipses of light crawling across the surface band.
+    // They fade with depth so the band has a soft lower edge instead of a rim.
+    for (let i = 0; i < 34; i++) {
       const h1 = hash(i, 302);
       const cx = x0 + h1 * w;
-      const cy = y0 + 30 + hash(i, 303) * 190;
-      const rx = 46 + h1 * 60;
-      const ry = 6 + h1 * 8;
-      g.fillStyle = css(DEEP.sun, 0.07 + 0.1 * hash(i, 304));
+      const cy = y0 + 120 + hash(i, 303) * 300;
+      const fade = clamp(1 - (cy - y0 - 120) / 340);
+      const rx = 34 + h1 * 66;
+      const ry = 4 + h1 * 6;
+      g.fillStyle = css(DEEP.sun, (0.04 + 0.06 * hash(i, 304)) * fade);
       g.beginPath();
       g.ellipse(cx, cy, rx, ry, (h1 - 0.5) * 0.4, 0, TAU);
       g.fill();
     }
 
-    // the surface itself: a bright band with a ragged lower edge
-    const surf = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + 60]];
-    for (let xx = x0 + w; xx >= x0; xx -= 34) {
-      surf.push([xx, y0 + 44 + 22 * n1(xx / 200, 305) + 12 * n1(xx / 70, 306)]);
-    }
-    paintRegion(g, surf, "#dff4fb", r, {
-      size: 14, dens: 2.6, stretch: 1.6, a: 0.3, var: 7,
-      cols: ["#dff4fb", "#ffffff", "#bfe6f5"],
-    });
+    // the underside of the surface: a soft pool of light where the hull sits.
+    // hazeBand is bristles with no hard edge, so it reads as light in water,
+    // not as a seam across the plate.
+    const surfTop = y0 + 400;
+    hazeBand(g, x0, x0 + w, surfTop + 66, 90, "#f2fdff", 0.16, r);
+    hazeBand(g, x0, x0 + w, surfTop + 40, 220, "#dff4fb", 0.14, r);
 
     // light falling through the surface: a narrow fan from just above the frame
     const fan = rayFan(420, 16, 307, DEEP.sun);
@@ -824,7 +840,6 @@ shot("surface", shotAt("surface").from, shotAt("surface").to, () => {
     g.drawImage(fan, 520 - 420, -300 - 420, 840, 840);
     g.restore();
 
-    hazeBand(g, x0, x0 + w, y0 + 420, 200, "#cfeaf4", 0.1, r);
     paperOver(g, w, h, 0.26);
   });
   return { back };
@@ -850,14 +865,53 @@ shot("surface", shotAt("surface").from, shotAt("surface").to, () => {
   }
   snow(g, t, 312, 0, 16);
 
-  // A small boat's hull seen from below, near the surface: something to look at
-  // in the hook, and the reason the bubbles start. Kept small so it reads as a
-  // distant silhouette against the light, not a slab across the frame.
+  // A small sailboat at the surface: hull, wheelhouse, mast and sail. The old
+  // four-point hull read as a black bar; a cabin and rig make it a boat at a
+  // glance, and the pale sail gives the hook one legible shape.
   const bob = 2.2 * Math.sin(on2(t) * 1.1);
-  cels(g, rough([[856, 296 + bob], [1064, 293 + bob], [1048, 318 + bob], [872, 321 + bob]], 1.1, 313, 6), {
-    base: "#33414f", sh: "#1e2830", sw: 1.4, L: DEEP_LIGHT, line: DEEP.ink, lw: 1.6, seed: 313,
+  g.save();
+  g.translate(960, 300);
+  g.scale(0.86, 0.86);
+  g.translate(-960, -300);
+  g.translate(0, bob);
+
+  // sail first, so the mast and hull sit in front of it
+  cels(g, rough([[1014, 220], [1014, 266], [960, 260]], 0.7, 315, 5), {
+    base: "#e8eef2", sh: "#c6d4dd", sw: 1.2, L: DEEP_LIGHT, line: DEEP.ink, lw: 1.5, seed: 315, rimA: 0.2,
   });
-  seam(g, [[872, 320 + bob], [1048, 317 + bob]], 1.8, "#121820", 314, 0.55);
+  // mast + pennant
+  seam(g, [[1014, 268], [1014, 216]], 2.2, "#121a22", 316, 0.9);
+  g.fillStyle = css(DEEP.bone, 0.85);
+  g.beginPath();
+  g.moveTo(1014, 216);
+  g.lineTo(1032, 221);
+  g.lineTo(1014, 226);
+  g.closePath();
+  g.fill();
+
+  // wheelhouse
+  cels(g, rough([[948, 292], [954, 274], [1002, 272], [1008, 290]], 0.5, 317, 5), {
+    base: "#2c3947", sh: "#1b242d", sw: 1.2, L: DEEP_LIGHT, line: DEEP.ink, lw: 1.5, seed: 317,
+  });
+  g.fillStyle = css("#bcd8f4", 0.5);
+  g.fillRect(960, 279, 13, 7);
+  g.fillRect(980, 278, 13, 7);
+
+  // hull: pointed bow right, curved keel line, narrow transom left
+  cels(g, rough([[836, 298], [900, 289], [970, 286], [1030, 288], [1088, 298], [1052, 311], [1000, 321], [950, 327], [896, 322], [852, 311]], 0.6, 313, 6), {
+    base: "#33414f", sh: "#1e2830", sw: 1.4, L: DEEP_LIGHT, line: DEEP.ink, lw: 1.7, seed: 313,
+  });
+  seam(g, [[842, 301], [1082, 300]], 1.6, "#121820", 314, 0.5);
+
+  // keel fin (deep, midship) and rudder (small, aft): tapered blades, because
+  // the old two rectangles read as legs under a barge.
+  cels(g, [[942, 322], [954, 323], [948, 352], [940, 344]], {
+    base: "#1a222d", sh: "#111820", sw: 1, L: DEEP_LIGHT, line: DEEP.ink, lw: 1.2, seed: 318,
+  });
+  cels(g, [[872, 317], [880, 318], [884, 338], [876, 334]], {
+    base: "#1a222d", sh: "#111820", sw: 1, L: DEEP_LIGHT, line: DEEP.ink, lw: 1.2, seed: 319,
+  });
+  g.restore();
   g.restore();
 
   drawScale(g, 0, { readout: "SEA LEVEL", markerLabel: "0 m" });
@@ -899,8 +953,8 @@ shot("stop-2", shotAt("stop-2").from, shotAt("stop-2").to, () => {
   beam.addColorStop(1, css("#bfe6f5", 0));
   g.fillStyle = beam;
   g.beginPath();
-  g.moveTo(820, 40);
-  g.lineTo(940, 40);
+  g.moveTo(760, -200);
+  g.lineTo(900, -200);
   g.lineTo(1120, 620);
   g.lineTo(960, 620);
   g.closePath();
