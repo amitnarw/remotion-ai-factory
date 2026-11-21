@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   segmentPlan,
   segmentHash,
+  segmentId,
 } from "./segments";
 import type { SceneData } from "./renderer";
 import type { DepthBlock } from "./depth-plan";
@@ -115,4 +116,31 @@ test("segmentHash does not include captions outside the window", () => {
   const specNoCaption = makeSceneData({ duration: 30 });
   const h2 = segmentHash(specNoCaption, block, 0, 0, 5);
   assert.equal(h1, h2, "caption outside window should not change segment hash");
+});
+
+test("editing one stop's pose changes exactly that stop's hash", () => {
+  const spec = makeSceneData({ duration: 30 });
+  const block = makeDepthBlock();
+  const { segments } = segmentPlan(spec, block);
+  const edited: DepthBlock = {
+    ...block,
+    items: block.items.map((item) =>
+      item.label === "Burj Khalifa" ? { ...item, pose: { side: "left", scale: 1.0 } } : item,
+    ),
+  };
+  const changed = segments
+    .map((s, i) =>
+      segmentHash(spec, block, s.stopIndex, s.from, s.to) ===
+      segmentHash(spec, edited, s.stopIndex, s.from, s.to)
+        ? -1
+        : i,
+    )
+    .filter((i) => i >= 0);
+  assert.deepEqual(changed, [1], "only the edited stop's segment should miss the cache");
+});
+
+test("segment ids are stable and zero-padded", () => {
+  assert.equal(segmentId(0), "seg-00");
+  assert.equal(segmentId(7), "seg-07");
+  assert.equal(segmentId(12), "seg-12");
 });

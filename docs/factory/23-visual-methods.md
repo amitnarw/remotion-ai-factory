@@ -786,13 +786,25 @@ stage is the next real picture step, and it is listed as such in
 
 Added after v4.0 shipped, driven by user feedback:
 
-### 16.1 Editor smart re-render for method B
+### 16.1 Editor smart re-render for method B — built and measured (2026-11-22)
 
-User goal: move the Burj Khalifa right / Everest left without regenerating the whole 30 s film. The factory re-renders only changed chunks; method B renders everything every time (~144 s). Fix:
+User goal: move the Burj Khalifa right / Everest left without regenerating the whole 30 s film. The factory re-renders only changed chunks; method B used to render everything every time (~144 s).
 
-- **`pose` field per data stop:** `{ side?: "left"|"centre"|"right", scale?: number (0.5–2), overflow?: boolean }` on `DataItemSchema`. Optional — absent means today's look, byte-identical.
-- **Inspector "Composition" group:** one row per stop + a "Preview this stop" button that renders a 540p still (~5 s) of the animation scene at that stop's mid-hold.
-- **Segmented re-render:** segments align to data stops; a changed prop re-renders ≤ 2 segments and splices with `-c copy`, reusing the existing audio stream when its hash is unchanged. Target < 60 s per composition edit.
+- **`pose` field per data stop:** `{ side?: "left"|"centre"|"right", scale?: number (0.5–2), overflow?: boolean }` on `DataItemSchema`. Optional — absent means the old look, byte-identical.
+- **Inspector "Composition" group:** one row per stop + a "Preview stop" button. The route now accepts **both** previewable methods (animation and cinematic) and returns a 540×960 PNG plus a servable `/media/...` URL; the panel shows the picture, not just a filename. A method with no preview (factory, lemo) keeps its readable 400.
+- **Segmented re-render:** segments align to data stops. A manifest caches one hash per segment (stop item + pose + its window + captions in it). A pose edit misses only the edited stop's segment; everything else is copied and spliced with `-c copy`. The old code keyed the whole cache on the spec hash, so any edit re-rendered all seven segments; that is fixed. A change of fps, size, duration, code version or segment count still invalidates everything.
+
+**Measured** (`npx tsx scripts/animation-segmented-check.ts`, 30 s depth film, 7 segments, 1080×1920, this machine):
+
+| Step | Result |
+|---|---|
+| Cold render | **2 m 36 s** wall · 153.7 s drawing · 7/7 segments |
+| One pose edit (Burj right → left, scale 1.35 → 1.0) | **18.7 s** wall · 18.4 s drawing · **6/7 reused** |
+| Changed segments | 1/7 (11.00–15.00 s) |
+| Frames outside the window | **780 compared · 0 different** (decoded PNG, full 1080×1920) |
+| Frames inside the window | 120 compared · 120 different |
+
+The target (< 60 s per composition edit) is met at 18.7 s. The audio stream is not touched because this stage writes silent picture; the mix is muxed later from the soundtrack cache keyed by the audio hash.
 
 ### 16.2 Sound (Phase S)
 

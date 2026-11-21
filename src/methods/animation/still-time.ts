@@ -5,6 +5,10 @@
  * answer, and it must be testable without a browser. A data film previews a
  * stop's mid-hold (the moment the plate and the cited number are both up);
  * anything else defaults to the first frame with a note saying so.
+ *
+ * Method D has its own rule in cinematic/still-time.ts; the dispatcher that
+ * chooses between them is src/methods/still-preview.ts (a method may not import
+ * another method).
  */
 import { videoSeconds, type ShotSpec } from "../../generator/spec.schema";
 import { depthPlan } from "./depth-plan";
@@ -13,16 +17,6 @@ export interface StillTime {
   at: number;
   /** What this moment is, for the panel to show beside the still. */
   note: string;
-}
-
-/**
- * Why a still cannot be rendered for this spec, or null when it can. Only
- * method B (animation) has the depth film the preview renders.
- */
-export function stillMethodProblem(spec: Pick<ShotSpec, "settings">): string | null {
-  const method = spec.settings?.method ?? "factory";
-  if (method === "animation") return null;
-  return `the still preview only renders animation films (this one uses "${method}")`;
 }
 
 /**

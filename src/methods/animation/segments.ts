@@ -152,6 +152,11 @@ export function writeManifest(runDir: string, manifest: Manifest): void {
   writeFileSync(manifestPath(runDir), JSON.stringify(manifest, null, 2));
 }
 
+/** The stable name of segment `index` in a run (also its manifest key). */
+export function segmentId(index: number): string {
+  return `seg-${String(index).padStart(2, "0")}`;
+}
+
 /** Where one segment file lives. */
 export function segmentFile(runDir: string, id: string): string {
   return join(runDir, "animation", "segments", `${id}.mp4`);
@@ -165,8 +170,10 @@ export async function renderSegment(
   to: number,
   workers?: number,
   log?: (line: string) => void,
+  /** Manifest name; defaults to the start time (stable for one-off calls). */
+  name?: string,
 ): Promise<{ path: string; frames: number; seconds: number }> {
-  const id = `seg-${String(Math.floor(from * 1000)).padStart(4, "0")}`;
+  const id = name ?? `seg-${String(Math.floor(from * 1000)).padStart(4, "0")}`;
   const out = segmentFile(runDir, id);
   mkdirSync(join(runDir, "animation", "segments"), { recursive: true });
 
@@ -201,4 +208,113 @@ export function spliceSegments(files: string[], out: string): Promise<void> {
     ff.stderr.on("data", (d) => (err += String(d)));
     ff.on("close", (c) => (c === 0 ? ok() : fail(new Error(`splice failed: ${c} ${err}`))));
   });
+}
+
+export interface SegmentedResult {
+  path: string;
+  frames: number;
+  /** Seconds actually spent rendering (cache hits cost nothing). */
+  renderSeconds: number;
+  /** How many segments were copied from the previous run. */
+  reused: number;
+  segments: SegmentEntry[];
+  width: number;
+  height: number;
+}
+
+/**
+ * Render a data film with per-stop segmented re-render.
+ *
+ * The manifest is a **segment cache**, not a whole-spec cache: a pose edit
+ * changes one stop's hash, so only that stop's segment (and any segment whose
+ * boundary moved) is re-rendered; every other segment is reused and the final
+ * file is spliced with `-c copy` (no re-encode, so reused frames stay
+ * byte-identical). A change of fps, size, duration, code version or segment
+ * count invalidates the whole cache.
+ */
+export async function renderSegmentedFilm(opts: {
+  data: SceneData;
+  runDir: string;
+  out: string;
+  scale?: number;
+  log?: (line: string) => void;
+}): Promise<SegmentedResult> {
+  const log = opts.log ?? ((l: string) => console.log(l));
+  const { data, runDir, out } = opts;
+  const block = data.data as DepthBlock;
+  const { segments: segPlans, duration } = segmentPlan(data, block);
+  const scale = opts.scale ?? 1;
+  const width = Math.round(data.width * scale);
+  const height = Math.round(data.height * scale);
+
+  const specHash = hashSlice(JSON.stringify(data));
+  const existing = readManifest(runDir);
+  const reusable =
+    !!existing &&
+    existing.codeVersion === CODE_VERSION &&
+    existing.fps === data.fps &&
+    existing.width === width &&
+    existing.height === height &&
+    existing.duration === duration &&
+    existing.segments.length === segPlans.length;
+
+  const segmentEntries: SegmentEntry[] = [];
+  const filesToSplice: string[] = [];
+  let renderSeconds = 0;
+  let reused = 0;
+
+  for (const [i, sp] of segPlans.entries()) {
+    const id = segmentId(i);
+    const file = segmentFile(runDir, id);
+    const hash = segmentHash(data, block, sp.stopIndex, sp.from, sp.to);
+    const cached = reusable && existing!.segments[i]?.id === id && existing!.segments[i]?.hash === hash && existsSync(file);
+
+    if (cached) {
+      segmentEntries.push({ ...existing!.segments[i]!, file });
+      filesToSplice.push(file);
+      reused += 1;
+      log(`[animation] segment ${id} (${sp.from.toFixed(2)}–${sp.to.toFixed(2)} s) cached`);
+    } else {
+      const r = await renderSegment(data, runDir, sp.from, sp.to, undefined, log, id);
+      renderSeconds += r.seconds;
+      segmentEntries.push({
+        id,
+        from: sp.from,
+        to: sp.to,
+        stopIndex: sp.stopIndex,
+        hash,
+        file: r.path,
+      });
+      filesToSplice.push(r.path);
+      log(
+        `[animation] segment ${id} (${sp.from.toFixed(2)}–${sp.to.toFixed(2)} s) rendered in ${r.seconds.toFixed(0)} s`,
+      );
+    }
+  }
+
+  await spliceSegments(filesToSplice, out);
+
+  const manifest: Manifest = {
+    specHash,
+    codeVersion: CODE_VERSION,
+    fps: data.fps,
+    width,
+    height,
+    duration,
+    segments: segmentEntries,
+    audioHash: null,
+  };
+  writeManifest(runDir, manifest);
+
+  log(`[animation] spliced ${filesToSplice.length} segment(s) -> ${out}`);
+
+  return {
+    path: out,
+    frames: Math.round(duration * data.fps),
+    renderSeconds,
+    reused,
+    segments: segmentEntries,
+    width,
+    height,
+  };
 }

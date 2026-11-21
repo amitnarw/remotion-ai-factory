@@ -12,24 +12,12 @@
  * stays `available: false` until the stills gate and the recipe coverage for
  * other subjects pass review (docs/factory/23-visual-methods.md Phase 3).
  */
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { videoFrames } from "../../compositions/brand/length";
 import { resolveCaptionStyle } from "../../generator/caption-style";
 import type { ShotSpec } from "../../generator/spec.schema";
 import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
 import { renderAnimation, type SceneData } from "./renderer";
-import {
-  segmentPlan,
-  segmentHash,
-  readManifest,
-  writeManifest,
-  segmentFile,
-  renderSegment,
-  spliceSegments,
-  type Manifest,
-  type SegmentEntry,
-} from "./segments";
+import { renderSegmentedFilm } from "./segments";
 
 /** Which scene recipe a beat gets. Method B has one look, several stages. */
 function recipeFor(spec: ShotSpec): string {
@@ -112,90 +100,25 @@ async function renderSegmented(
   ctx: MethodContext,
   data: SceneData,
 ): Promise<MethodResult> {
-  const log = ctx.log ?? ((l: string) => console.log(l));
-  const block = data.data as import("./depth-plan").DepthBlock;
-  const { segments: segPlans, duration } = segmentPlan(data, block);
-  const runDir = ctx.runDir;
-  const scale = ctx.quality === "draft" ? 0.5 : 1;
-  const width = Math.round(data.width * scale);
-  const height = Math.round(data.height * scale);
-
-  const specHashVal = createHash("sha256")
-    .update(JSON.stringify(ctx.spec))
-    .digest("hex")
-    .slice(0, 16);
-
-  const existing = readManifest(runDir);
-  const reusable =
-    existing &&
-    existing.specHash === specHashVal &&
-    existing.codeVersion === "1" &&
-    existing.fps === data.fps &&
-    existing.width === width &&
-    existing.height === height &&
-    existing.duration === duration &&
-    existing.segments.length === segPlans.length;
-
-  const segmentEntries: SegmentEntry[] = [];
-  const filesToSplice: string[] = [];
-  let renderSeconds = 0;
-
-  for (const [i, sp] of segPlans.entries()) {
-    const id = `seg-${String(i).padStart(2, "0")}`;
-    const file = segmentFile(runDir, id);
-    const hash = segmentHash(data, block, sp.stopIndex, sp.from, sp.to);
-
-    const alreadyGood = reusable && existing!.segments[i]?.hash === hash && existsSync(file);
-
-    if (alreadyGood) {
-      segmentEntries.push({ ...existing!.segments[i], file });
-      filesToSplice.push(file);
-      log(`[animation] segment ${id} (${sp.from.toFixed(2)}–${sp.to.toFixed(2)} s) cached`);
-    } else {
-      const r = await renderSegment(data, runDir, sp.from, sp.to, undefined, log);
-      renderSeconds += r.seconds;
-      segmentEntries.push({
-        id,
-        from: sp.from,
-        to: sp.to,
-        stopIndex: sp.stopIndex,
-        hash,
-        file: r.path,
-      });
-      filesToSplice.push(r.path);
-      log(
-        `[animation] segment ${id} (${sp.from.toFixed(2)}–${sp.to.toFixed(2)} s) rendered in ${r.seconds.toFixed(0)} s`,
-      );
-    }
-  }
-
-  await spliceSegments(filesToSplice, ctx.out);
-
-  const manifest: Manifest = {
-    specHash: specHashVal,
-    codeVersion: "1",
-    fps: data.fps,
-    width,
-    height,
-    duration,
-    segments: segmentEntries,
-    audioHash: null,
-  };
-  writeManifest(runDir, manifest);
-
-  log(`[animation] spliced ${filesToSplice.length} segment(s) -> ${ctx.out}`);
-
+  const r = await renderSegmentedFilm({
+    data,
+    runDir: ctx.runDir,
+    out: ctx.out,
+    scale: ctx.quality === "draft" ? 0.5 : 1,
+    log: ctx.log,
+  });
   return {
-    path: ctx.out,
-    frames: Math.round(duration * data.fps),
+    path: r.path,
+    frames: r.frames,
     method: "animation",
     meta: {
       recipe: data.recipe,
-      renderSeconds,
-      width,
-      height,
+      renderSeconds: r.renderSeconds,
+      width: r.width,
+      height: r.height,
       segmented: true,
-      segments: segmentEntries.length,
+      segments: r.segments.length,
+      reusedSegments: r.reused,
     },
   };
 }

@@ -27,7 +27,7 @@
  */
 import type { Express, Response } from "express";
 import { readFileSync, writeFileSync } from "fs";
-import { join } from "path";
+import { join, relative, resolve, sep } from "path";
 import { applyEdits, checkEdits, EditError, type Edit, type Redo, type Film } from "../src/generator/film/edits";
 import { diffCaptions, diffTextEdits, dropOverridesForBeats, editsFromTextDiff, mergeOverrides } from "../src/generator/film/diff";
 import { editorFields } from "../src/generator/film/fields";
@@ -40,7 +40,9 @@ import { canReassemble } from "../src/generator/pipeline/run";
 import { DataBlockSchema, type ShotSpec } from "../src/generator/spec.schema";
 import { sceneDataFor } from "../src/methods/animation";
 import { stillsAnimation } from "../src/methods/animation/renderer";
-import { stillMethodProblem, stillTimeFor } from "../src/methods/animation/still-time";
+import { cinematicDataFor } from "../src/methods/cinematic/data";
+import { stillsCinematic } from "../src/methods/cinematic/renderer";
+import { stillMethodProblem, stillTimeFor } from "../src/methods/still-preview";
 
 /** A film version may carry the data block's composition (Phase C1). */
 type FilmWithData = Film & { data?: ShotSpec["data"] };
@@ -440,9 +442,10 @@ export function registerFilmRoutes(app: Express) {
   }
 
   /**
-   * Still preview for method B (animation): render one 540p frame at a given
-   * time so the editor's "Preview this stop" button can show a composition
-   * change without regenerating the whole film. Returns the PNG path.
+   * Still preview for a previewable method (animation or cinematic): render one
+   * 540p frame at a given time so the editor's "Preview this stop" button can
+   * show a composition change without regenerating the whole film. Returns the
+   * PNG path.
    */
   app.post("/api/film/:id/still", async (req, res) => {
     const { id } = req.params;
@@ -457,15 +460,47 @@ export function registerFilmRoutes(app: Express) {
       if (problem) return res.status(400).json({ error: problem });
       const time = stillTimeFor(spec, body.item, body.at);
       if ("error" in time) return res.status(400).json({ error: time.error });
-      const data = sceneDataFor(spec);
-      const files = await stillsAnimation({
-        data,
-        workDir: join("output", id, "stills"),
-        times: [time.at],
+      const method = spec.settings?.method ?? "factory";
+      let files: string[];
+      let width: number;
+      let height: number;
+      if (method === "cinematic") {
+        const data = cinematicDataFor(spec);
+        const r = await stillsCinematic({
+          data,
+          workDir: join("output", id, "stills"),
+          times: [time.at],
+          scale: 0.5,
+          log: (line: string) => console.log(line),
+        });
+        files = r.files;
+        width = r.width;
+        height = r.height;
+      } else {
+        const data = sceneDataFor(spec);
+        files = await stillsAnimation({
+          data,
+          workDir: join("output", id, "stills"),
+          times: [time.at],
+          scale: 0.5,
+          log: (line: string) => console.log(line),
+        });
+        // The still is rendered at half scale; report the pixels it really wrote.
+        width = Math.round(data.width * 0.5);
+        height = Math.round(data.height * 0.5);
+      }
+      // Relative to output/, the way the dashboard serves every picture:
+      // /media/<id>/stills/stills/s00_1.50s.png.
+      const relFile = relative(join(process.cwd(), "output"), resolve(files[0]!)).split(sep).join("/");
+      res.json({
+        file: files[0],
+        url: `/media/${relFile}`,
+        at: time.at,
+        note: time.note,
+        width,
+        height,
         scale: 0.5,
-        log: (line: string) => console.log(line),
       });
-      res.json({ file: files[0], at: time.at, note: time.note, width: data.width, height: data.height, scale: 0.5 });
     } catch (e) {
       fail(res, e);
     }

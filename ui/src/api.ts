@@ -732,9 +732,11 @@ export async function redoFilm(id: string): Promise<FilmChangeResponse> {
   return json(await postJson(filmUrl(id, "redo")));
 }
 
-/** Render one still preview frame for a method-B (animation) film. */
+/** Render one still preview frame for a previewable method (animation or cinematic). */
 export async function stillFilm(id: string, body: { at?: number; item?: number }): Promise<{
   file: string;
+  /** Served at /media/... — the editor shows this directly. */
+  url: string;
   at: number;
   note: string;
   width: number;

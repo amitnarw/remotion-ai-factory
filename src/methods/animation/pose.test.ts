@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DataItemSchema } from "../../generator/spec.schema";
 import { applyPose, POSE_LEFT_X, POSE_RIGHT_X } from "./depth-plan";
-import { stillMethodProblem, stillTimeFor } from "./still-time";
+import { stillMethodProblem, stillTimeFor } from "../still-preview";
 import type { ShotSpec } from "../../generator/spec.schema";
 
 /**

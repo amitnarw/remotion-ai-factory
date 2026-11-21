@@ -32,6 +32,7 @@ silent H.264 MP4. The shared audio spine muxes and masters sound later.
 | `demo.ts` | Demo spec builder (coast stage) |
 | `scene/20_coast.js` | Stage "coast" — the v1 demo (straw hat on a fence post) |
 | `scene/beat-shots.ts` | Times the reviewed coast shots from a planned story's beats (`beatShotList`, `beatBlock`) |
+| `still-time.ts` | The editor's preview time for a cinematic film (a stop's mid-hold) — dispatched by `src/methods/still-preview.ts` |
 | `scene/deep-shots.ts` | Shot list builder for stage "deep" — six real depths, contiguous shots |
 | `scene/21_deep.js` | Stage "deep" — painted descent through 40 m → Challenger Deep |
 | `caption-overlay.ts` | Canvas-drawn captions (cinematic grabs canvas only, no DOM layer) |
@@ -140,6 +141,7 @@ commands and numbers below are the record.
 | Art pass 1 | `… --at 1.5,5,9,13` at 9:16 and 16:9 | `paintRegion` keeps the plate gradient (`noBase`); the Burj is a wall/ledge profile with five setbacks; the surface boat has a pointed bow, cabin and rig; the 332 m daylight shaft starts above the frame |
 | Art pass 2 | `… --at 5,17,21,25` at 9:16 | The lander's beam is drawn behind its body (no more lit white box), with a hatch and legs; the peak gains faceted flanks and a toned, shaded snow cap; the wreck sits on a silt floor with a far swell, crest and debris; the diver's limbs pick up rim light |
 | Story direction (B4) | `tsx scripts/cinematic-stills.ts --run demo-story-cinematic --out build/story-gate/stills` then `tsx scripts/cinematic-clip.ts --run demo-story-cinematic --to 30 --out build/story-gate/story-30s.mp4` | A keyless 30 s spec with nine timed beats renders end to end through the coast stage: 3/3 stills PASS (`edgeBlack 0.00%`, `frameStd` 46.5–49.1) and 900/900 frames at 1080×1920, H.264, silent, in 21.1 s. Cuts land at 13.33 s and 20.67 s (beats 4 and 7), not the 10.5/21 default. `data.test.ts` 13/13 green |
+| Editor still preview | `tsx scripts/still-preview-check.ts` (bare Express, real HTTP POST to `/api/film/:id/still`) | 200 with a **540×960** PNG at the Burj stop's mid-hold (13.00 s), note `Burj Khalifa · mid-hold 13.00s`, and a `/media/...` URL that serves `image/png`. Animation passes the same check; factory is refused with 400. Both previews are kept in `build/still-preview/` |
 | Deep hashes unchanged | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-f --determinism` | `t=1.50s` `737aea83…8b6100` and `t=13.00s` `8b8d82fd…eb4d31`, byte-identical on repeat — the direction change did not touch the approved deep film |
 
 Composition check on the 16:9 frame (the only aspect that shows the full 1920 art

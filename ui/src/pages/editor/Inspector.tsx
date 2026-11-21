@@ -25,6 +25,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { formatTime } from "./Timeline";
 import type { TrackItem } from "./tracks";
 
+// An editor preview (not a Remotion composition): a native <img> is right here.
+/* eslint-disable @remotion/warn-native-media-tag */
+
 /** Saves edits; resolves to the server's message on failure, null on success. */
 export type SaveEdits = (edits: FilmEdit[]) => Promise<string | null>;
 
@@ -493,7 +496,7 @@ export function CompositionForm({
   busy: boolean;
 }) {
   const [previewBusy, setPreviewBusy] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ at: number; note: string; file: string } | null>(null);
+  const [preview, setPreview] = useState<{ at: number; note: string; file: string; url: string; stop: number } | null>(null);
 
   const data = spec.data;
   if (!data?.kind || data.kind !== "depth" || !data.items?.length) return null;
@@ -513,7 +516,7 @@ export function CompositionForm({
     setPreview(null);
     try {
       const r = await stillFilm(filmId, { item: index });
-      setPreview({ at: r.at, note: r.note, file: r.file });
+      setPreview({ at: r.at, note: r.note, file: r.file, url: r.url, stop: index });
     } catch (e) {
       toast.error(typeof e === "string" ? e : "still preview failed");
     } finally {
@@ -583,12 +586,19 @@ export function CompositionForm({
                 >
                   {previewBusy === String(i) ? "Rendering…" : `Preview stop ${i + 1}`}
                 </Button>
-                {preview && (
+                {preview?.stop === i && (
                   <div className="ml-auto text-xs text-muted-foreground">
-                    {preview.note} · {preview.file.split("/").pop()}
+                    {preview.note} · {preview.file.split(/[\\/]/).pop()}
                   </div>
                 )}
               </div>
+              {preview?.stop === i && (
+                <img
+                  src={preview.url}
+                  alt={preview.note}
+                  className="w-full rounded-lg border border-input/50"
+                />
+              )}
             </div>
           );
         })}
