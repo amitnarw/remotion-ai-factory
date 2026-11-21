@@ -138,7 +138,10 @@ const SHOTS = [];
 // The focus for each shot arrives in window.SHOTS (the demo's shot list), so
 // the stage keeps directing the crop without hard-coded coordinates here.
 function shot(name, t0, t1, prep, draw, o = {}) {
-  const m = SHOTLIST.find(q => q.name === name) || {};
+  // Changed for method D: a stage may only register the shots the spec asked
+  // for, so a stray bundled stage can never steal frames from the selected one.
+  const m = SHOTLIST.find(q => q.name === name);
+  if (!m) return;
   const focus = m.focus || {};
   SHOTS.push({ name, t0, t1, prep, draw, in: o.in, focusX: focus.x ?? W / 2, focusY: focus.y ?? H / 2, ready: false });
 }

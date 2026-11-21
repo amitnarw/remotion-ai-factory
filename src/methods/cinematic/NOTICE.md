@@ -32,6 +32,10 @@ framing for 9:16 output.
 `template/src/beats.json` was read for the cue/duration structure but is not
 vendored; `src/methods/cinematic/data.ts` defines our own shot/beat data.
 
+`src/methods/cinematic/scene/21_deep.js` and `src/methods/cinematic/scene/deep-shots.ts`
+are original method-D work (the `deep` stage: a painted descent through six real
+ocean depths). Nothing in them is copied from the source folder.
+
 ## What was changed
 
 **In each vendored file** (minimal edits only, each marked with a header comment):
@@ -45,6 +49,10 @@ vendored; `src/methods/cinematic/data.ts` defines our own shot/beat data.
 3. The embedded-audio path was removed: no `<audio>` element, no base64 WAV, no
    ffmpeg loudnorm. The method renders silent video; the repo's shared audio
    spine (src/generator/render/soundtrack.ts + audio-master.ts) muxes and masters.
+4. `vendor/00_core.js`: `shot()` ignores a shot name that is not in `window.SHOTS`,
+   so a stray stage file can never register frames the spec did not ask for.
+   `build.ts` also bundles exactly one stage file per scene, and only the coast
+   build carries `90_design.js` (the design sheet draws coast objects).
 
 ## What was NOT used
 

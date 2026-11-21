@@ -7,14 +7,15 @@
  * audio), while this block is method D's picture direction — which stage, where
  * each shot looks, what the wind does, how shots hand over.
  *
- * v1 (Phase B) knows one stage: "coast". A block fills the film's whole
- * duration with contiguous shots; every shot carries a focus point in the
- * 1920×1080 art space (frame.ts cover-crops around it).
+ * Two stages: "coast" (the v1 demo) and "deep" (data films such as the ocean
+ * depth film). A block fills the film's whole duration with contiguous shots;
+ * every shot carries a focus point in the 1920×1080 art space (frame.ts
+ * cover-crops around it).
  */
 import { z } from "zod";
 import { ART_H, ART_W } from "./frame";
 
-export const CINEMATIC_STAGES = ["coast"] as const;
+export const CINEMATIC_STAGES = ["coast", "deep"] as const;
 export type CinematicStage = (typeof CINEMATIC_STAGES)[number];
 
 /** A point in art space, typed so a typo is a validation error, not a crop bug. */
@@ -48,6 +49,9 @@ export const CinematicShotSchema = z
     focus: CinematicFocusSchema,
     /** What the subject does; the stage chooses key poses from it. */
     action: CinematicActionSchema,
+    /** Optional subject hint (e.g. "diver", "tower", "ship", "mountain", "trench").
+     *  The stage uses it to pick the painted silhouette; unknown motifs are ignored. */
+    motif: z.string().min(1).optional(),
     /** How this shot arrives. Default cut. */
     transition: CinematicTransitionSchema.default("cut"), // eslint-disable-line @remotion/non-pure-animation
     /** Optional window for the transition, in seconds (default per type). */

@@ -248,6 +248,7 @@ export function writeFilm(data: CinematicData, workDir: string, scale = 1): stri
   const { width, height } = effectiveSize(data, scale);
   return buildCinematic({
     outDir: workDir,
+    scene: data.block.scene,
     title: data.title,
     width,
     height,
@@ -257,6 +258,8 @@ export function writeFilm(data: CinematicData, workDir: string, scale = 1): stri
     cues: data.beats.cues,
     fadeIn: data.beats.fadeIn,
     fadeOut: data.beats.fadeOut,
+    captions: data.captions,
+    captionLook: data.captionLook,
   }).path;
 }
 

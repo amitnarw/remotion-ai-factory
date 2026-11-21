@@ -28,11 +28,15 @@ silent H.264 MP4. The shared audio spine muxes and masters sound later.
 | `build.ts` | Concatenates vendor + stage JS into `film.html`, injects `window.VIDEO/BEATS/SHOTS/FRAME` |
 | `frame.ts` | Cover-crop math: `frameFor(W, H, focus)`, `safeBoxVisible`, `artToScreen` |
 | `spec.ts` | `CinematicBlockSchema` (scene, shots, focus, action, transition) — pure zod |
-| `data.ts` | Demo shot data (one stage: coast) |
-| `demo.ts` | Demo spec builder |
-| `scene/20_coast.js` | Our first stage (adapted from the kit's example) |
+| `data.ts` | Bridge from ShotSpec to stage — selects `coast` or `deep` from `spec.data.kind` |
+| `demo.ts` | Demo spec builder (coast stage) |
+| `scene/20_coast.js` | Stage "coast" — the v1 demo (straw hat on a fence post) |
+| `scene/deep-shots.ts` | Shot list builder for stage "deep" — six real depths, contiguous shots |
+| `scene/21_deep.js` | Stage "deep" — painted descent through 40 m → Challenger Deep |
+| `caption-overlay.ts` | Canvas-drawn captions (cinematic grabs canvas only, no DOM layer) |
 | `vendor/*.js` | The permitted ink/cel/paint kit (7 files, minimal edits only) |
 | `frame.test.ts` | Unit tests for the cover-crop math |
+| `scene/deep-shots.test.ts` | Shot list tests: coverage, stop seconds, safe-box focus |
 
 ## The any-size framing contract
 
@@ -72,8 +76,12 @@ Python audio synth (`template/audio/`) is **not** used.
 
 ## Caption overlay
 
-`src/shared/captions/overlay.ts` is shared with method B. It draws `spec.captions`
-with the spec's own `CaptionLook` as a DOM layer above the canvas.
+`src/shared/captions/overlay.ts` is shared with method B (DOM layer above the
+canvas). Method D's renderer grabs the canvas only, so captions are painted on
+the canvas via `caption-overlay.ts`: the same `CaptionLook`, font, size, colour,
+outline, position and keyword highlighting, computed at build time from the
+output size and injected as `window.overlay(g, t)` in `film.html`. Caption fonts
+are copied from `public/fonts` beside `film.html`.
 
 ## Gating
 
@@ -85,10 +93,18 @@ When `METHOD_INFO.cinematic.available` is flipped to `true`:
 - Determinism: same still twice, identical SHA-256.
 - `tsc --noEmit` clean, eslint clean on touched files.
 
+## Stages
+
+- `coast` (v1): three-shot straw-hat story, weighted to any duration.
+- `deep`: the data-film stage — surface hook, one painted subject per cited
+  depth (40 m / 332 m / 828 m / 3 800 m / 8 849 m / 10 935 m), column close
+  with mean-depth line at 3.7 km. Stop timing mirrors method B's `depthPlan`.
+
 ## What's left
 
-- Wire `index.ts.render` to call `renderCinematic` (guard on `available`).
-- Add `scripts/cinematic-stills.ts` and `scripts/cinematic-clip.ts` CLIs.
-- Three stages (meadow, coast, town), one lead cast, transitions (phase B3).
-- Director integration: AI emits `CinematicBlock` from the spec (phase B4).
+- `METHOD_INFO.cinematic.available` stays `false` until the depth-film stills
+  are signed off.
+- Add more stages (meadow, town, …) by extending `CINEMATIC_STAGES` and adding
+  `scene/NN_*.js` + `scene/NN-shots.ts`.
+- Director integration: AI emits `CinematicBlock` from the spec.
 - This doc grows with measured render times, frame hashes, and a symptom→fix table.

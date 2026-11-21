@@ -1,3 +1,4 @@
+/* eslint-disable -- stage file; globals (B, DUR, SHOTLIST, shot, seg, n1, mat, xf, TAU, lerp, clamp, cels, rib, P, rough, seam, path, css, offsetPts, RNG, ink, catmull, jit, on2, hash, E, cam, plateDraw, kf, makePlate, paintSky, cumulus, paintRegion, hazeBand, fbm, tree, mixv, paperOver, stopsAt, blades) are injected by the concatenated kit */
 // ================= STAGE: "coast" — method D's first reviewed stage, v1 =================
 // Adapted from the cinematic skill's template/src/10_example.js ("The Straw Hat", 13 s).
 // Same story and drawing kit (a straw hat on a fence post is carried off by the

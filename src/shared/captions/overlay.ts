@@ -12,37 +12,23 @@
  * imports another method's directory.
  *
  * Everything is a function of t, like the scene, so a frame is reproducible.
+ *
+ * Geometry comes from captionLayout() in ./layout.ts, so the DOM overlay and
+ * the cinematic canvas overlay share one resolved look and one placement.
+ * The numbers fed to CSS here are identical to the values they were before
+ * the extraction (top/left/right %, font size, shadow, padding, radius).
  */
-import { FONT_STACKS, hexToRgba, type CaptionLook } from "../../generator/caption-style";
-import { captionCentrePct, captionScale, centredTextMargin, textOutline } from "../../generator/layout";
+import { type CaptionLook } from "../../generator/caption-style";
+import { captionScale, textOutline } from "../../generator/layout";
+import {
+  CaptionLayout,
+  easeOutBack,
+  captionLayout,
+  markKeywords,
+  type SceneCaption,
+} from "./layout";
 
-export interface SceneCaption {
-  text: string;
-  sub?: string;
-  /** Seconds. */
-  from: number;
-  to: number;
-  keyword?: string[];
-  style?: "bold" | "serif-italic";
-}
-
-/** Ease-out with a small overshoot: a caption "pops" into place. */
-function easeOutBack(x: number): number {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-}
-
-function markKeywords(text: string, keywords: string[] | undefined): Array<{ word: string; hit: boolean }> {
-  const keys = (keywords ?? []).map((k) => k.toLowerCase()).filter(Boolean);
-  return text
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => ({
-      word,
-      hit: keys.some((k) => word.toLowerCase().replace(/[^a-z0-9]/g, "").includes(k.replace(/[^a-z0-9]/g, ""))),
-    }));
-}
+export type { SceneCaption } from "./layout";
 
 export interface CaptionLayer {
   update(t: number): void;
@@ -87,32 +73,29 @@ export function mountCaptions(
     const w = width();
     const h = height();
     scale = captionScale(w, h);
-    const margin = centredTextMargin(w, h) * 100;
-    const l: CaptionLook =
-      c.style === "serif-italic"
-        ? { ...look, font: plateFont, italic: true, uppercase: false, weight: 400 }
-        : look;
-    blockLook = l;
+    const L: CaptionLayout = captionLayout(c, blockLook, w, h, plateFont);
+    blockLook = L.look;
 
+    // centreY/h*100 == captionCentrePct + offsetPct (%); marginX/w*100 == centredTextMargin*100 (%).
     Object.assign(outer.style, {
-      top: `calc(${captionCentrePct(l.position, w, h) + l.offsetPct}%)`,
-      left: `${margin}%`,
-      right: `${margin}%`,
+      top: `calc(${(L.centreY / h) * 100}%)`,
+      left: `${(L.marginX / w) * 100}%`,
+      right: `${(L.marginX / w) * 100}%`,
     });
 
-    const shadow = l.shadow ? textOutline(scale, l.weight >= 700 && l.background === "none" ? "outline" : "soft") : "";
+    const shadow = L.shadow ? textOutline(L.shadow.px, L.shadow.strength) : "";
     Object.assign(block.style, {
-      fontFamily: FONT_STACKS[l.font],
-      fontWeight: l.font === "archivo-black" ? "400" : String(l.weight),
-      fontStyle: l.italic ? "italic" : "normal",
-      fontSize: `${l.size * scale}px`,
+      fontFamily: L.family,
+      fontWeight: String(L.weight),
+      fontStyle: L.italic ? "italic" : "normal",
+      fontSize: `${L.fontSize}px`,
       lineHeight: "1.2",
-      color: l.color,
-      letterSpacing: l.uppercase ? "0.5px" : "0",
+      color: L.color,
+      letterSpacing: L.uppercase ? "0.5px" : "0",
       textShadow: shadow || "none",
-      background: l.background === "none" ? "transparent" : hexToRgba(l.backgroundColor, l.backgroundOpacity),
-      padding: l.background === "none" ? "0" : `${10 * scale}px ${24 * scale}px`,
-      borderRadius: l.background === "pill" ? "999px" : `${12 * scale}px`,
+      background: L.background ? L.background.fill : "transparent",
+      padding: L.background ? `${L.background.padY}px ${L.background.padX}px` : "0",
+      borderRadius: blockLook.background === "pill" ? "999px" : `${12 * scale}px`,
     });
   }
 
@@ -167,8 +150,10 @@ export function mountCaptions(
       let opacity = enter;
       let transform = "translateY(-50%)";
       if (blockLook.animation === "none") opacity = 1;
-      if (blockLook.animation === "pop") transform = `translateY(-50%) scale(${0.7 + 0.3 * easeOutBack(enter)})`;
-      if (blockLook.animation === "slide-up") transform = `translateY(calc(-50% + ${(1 - enter) * 40 * scale}px))`;
+      if (blockLook.animation === "pop")
+        transform = `translateY(-50%) scale(${0.7 + 0.3 * easeOutBack(enter)})`;
+      if (blockLook.animation === "slide-up")
+        transform = `translateY(calc(-50% + ${(1 - enter) * 40 * scale}px))`;
       block.style.opacity = String(opacity);
       block.style.transform = transform;
 
@@ -181,4 +166,3 @@ export function mountCaptions(
     },
   };
 }
-

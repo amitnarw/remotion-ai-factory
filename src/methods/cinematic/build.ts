@@ -19,10 +19,13 @@
  * never close the tag early. There is no audio element and no audio code: the
  * shared audio spine muxes the silent MP4 later (docs/factory/26-cinematic.md).
  */
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { frameFor, type Frame } from "./frame";
-import type { CinematicShot } from "./spec";
+import { deepGauge } from "./scene/deep-gauge";
+import type { CinematicShot, CinematicStage } from "./spec";
+import { captionOverlayScript } from "./caption-overlay";
+import { captionFontFaceCss } from "../../generator/caption-fonts";
 
 const HERE = import.meta.dirname;
 const VENDOR = join(HERE, "vendor");
@@ -32,6 +35,8 @@ const MAIN = "99_main.js";
 export interface CinematicBuildOptions {
   /** Where film.html is written: output/<run>/cinematic. */
   outDir: string;
+  /** Which stage to bundle. Only this stage's file is concatenated. */
+  scene: CinematicStage;
   title: string;
   /** Final output pixels (the renderer has already applied --scale). */
   width: number;
@@ -43,6 +48,10 @@ export interface CinematicBuildOptions {
   cues?: Record<string, number>;
   fadeIn?: number;
   fadeOut?: number;
+  /** Shared captions (same spec.captions, same CaptionLook). */
+  captions?: Array<{ text: string; sub?: string; from: number; to: number; keyword?: string[]; style?: string }>;
+  /** Resolved caption look. */
+  captionLook?: { position: string; offsetPct: number; font: string; weight: number; italic: boolean; size: number; uppercase: boolean; color: string; highlight: string; shadow: boolean; background: string; backgroundColor: string; backgroundOpacity: number; animation: string };
 }
 
 export interface CinematicBuildResult {
@@ -57,15 +66,32 @@ function scriptFiles(dir: string): string[] {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** The concatenated kit + stage, in the only order that works. */
-export function cinematicScript(): string {
+/**
+ * The one stage file each scene id draws with. Bundling every file in
+ * scene/ used to concatenate both stages, and because 20_coast.js registers
+ * its shots first, a "deep" film rendered the straw-hat coast demo. Only the
+ * selected stage is bundled now.
+ */
+const STAGE_FILES: Record<CinematicStage, string> = {
+  coast: "20_coast.js",
+  deep: "21_deep.js",
+};
+
+/** The concatenated kit + the selected stage, in the only order that works. */
+export function cinematicScript(scene: CinematicStage): string {
   const vendor = scriptFiles(VENDOR);
   if (!vendor.includes(MAIN)) {
     throw new Error(`build: vendor/${MAIN} is missing (found ${vendor.join(", ")})`);
   }
-  const before = vendor.filter((f) => f !== MAIN);
-  const scene = scriptFiles(SCENE);
-  const files = [...before, ...scene, MAIN];
+  const before = vendor.filter((f) => f !== MAIN && (scene === "coast" || f !== "90_design.js"));
+  const stage = STAGE_FILES[scene];
+  if (!stage) {
+    throw new Error(`build: unknown cinematic stage "${scene}" (have ${Object.keys(STAGE_FILES).join(", ")})`);
+  }
+  if (!existsSync(join(SCENE, stage))) {
+    throw new Error(`build: scene/${stage} is missing for stage "${scene}"`);
+  }
+  const files = [...before, stage, MAIN];
 
   const body = files
     .map((f) => {
@@ -101,9 +127,21 @@ export function composeCinematicHtml(o: CinematicBuildOptions): string {
     `window.VIDEO=${JSON.stringify(video)};` +
       `window.BEATS=${JSON.stringify(beats)};` +
       `window.SHOTS=${JSON.stringify(o.shots)};` +
+      `window.CAPTIONS=${JSON.stringify(o.captions ?? [])};` +
+      `window.CAPTION_LOOK=${JSON.stringify(o.captionLook ?? null)};` +
+      // The gauge is deep-stage geometry only. It must stay before FRAME:
+      // build.test.ts slices the FRAME JSON to the next `;</script>`.
+      (o.scene === "deep" ? `window.DEEP_GAUGE=${JSON.stringify(deepGauge(o.width, o.height))};` : "") +
       `window.FRAME=${JSON.stringify(frame)};`,
   );
-  const kit = escape(cinematicScript());
+  const kit = escape(cinematicScript(o.scene));
+  const overlay = captionOverlayScript(
+    JSON.stringify(o.captions ?? []),
+    JSON.stringify(o.captionLook ?? null),
+    o.width,
+    o.height,
+  );
+  const fontCss = captionFontFaceCss("./");
 
   const canvasW = Math.round(o.width);
   const canvasH = Math.round(o.height);
@@ -113,10 +151,12 @@ export function composeCinematicHtml(o: CinematicBuildOptions): string {
 <link rel="icon" href="data:,">
 <style>html,body{margin:0;height:100%;background:#07060a;overflow:hidden}
 canvas{display:block;width:100vw;height:100vh;object-fit:contain;cursor:pointer}
-#ui{position:fixed;left:12px;bottom:10px;font:12px/1.4 system-ui,sans-serif;color:#bbb;text-shadow:0 1px 2px #000;user-select:none}</style></head>
+#ui{position:fixed;left:12px;bottom:10px;font:12px/1.4 system-ui,sans-serif;color:#bbb;text-shadow:0 1px 2px #000;user-select:none}</style>
+<style>${fontCss}</style></head>
 <body><canvas id="c" width="${canvasW}" height="${canvasH}"></canvas><div id="ui"></div>
 <script>${data}</script>
-<script>${kit}</script></body></html>`;
+<script>${kit}</script>
+<script>${escape(overlay)}</script></body></html>`;
 }
 
 /** Compose and write `<outDir>/film.html`. */
@@ -125,5 +165,14 @@ export function buildCinematic(o: CinematicBuildOptions): CinematicBuildResult {
   mkdirSync(o.outDir, { recursive: true });
   const path = join(o.outDir, "film.html");
   writeFileSync(path, html);
+  // Caption fonts travel with the bundle so the overlay draws in the right face.
+  const srcFonts = join(process.cwd(), "public", "fonts");
+  const dstFonts = join(o.outDir, "fonts");
+  if (existsSync(srcFonts)) {
+    mkdirSync(dstFonts, { recursive: true });
+    for (const name of readdirSync(srcFonts)) {
+      copyFileSync(join(srcFonts, name), join(dstFonts, name));
+    }
+  }
   return { path, html, frame: frameFor(o.width, o.height) };
 }

@@ -19,6 +19,7 @@ import { resolveCaptionStyle } from "../../generator/caption-style";
 import type { ShotSpec } from "../../generator/spec.schema";
 import { frameFor, type Frame } from "./frame";
 import { coastBlock } from "./scene/coast-shots";
+import { deepBlock } from "./scene/deep-shots";
 import type { CinematicBlock } from "./spec";
 
 /** The beats object the page gets as window.BEATS (the kit's `B`). */
@@ -53,7 +54,8 @@ export interface CinematicData {
 
 /**
  * The film's direction. `block` lets the demo and tests pass a hand-written
- * shot list; the product path derives the v1 coast block from the duration.
+ * shot list; the product path derives the v1 coast block from the duration,
+ * or the `deep` block when the spec carries `data.kind === "depth"`.
  */
 export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): CinematicData {
   const fps = spec.fps ?? 30;
@@ -61,7 +63,9 @@ export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): Cinema
   const duration = frames / fps;
   const width = Math.round(spec.width ?? 1080);
   const height = Math.round(spec.height ?? 1920);
-  const direction = block ?? coastBlock(duration, spec.title);
+  const direction = block ?? (spec.data?.kind === "depth"
+    ? deepBlock(spec.data.items, duration, spec.title)
+    : coastBlock(duration, spec.title));
   const cues = direction.cues ?? {};
   return {
     title: spec.title,
