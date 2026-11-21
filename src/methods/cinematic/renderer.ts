@@ -133,6 +133,15 @@ async function openPage(browser: Browser, url: string): Promise<Page> {
     if (m.type() === "error") console.error("[cinematic] console:", m.text());
   });
   await page.goto(`${url}film.html?render=1`);
+  // Canvas text silently falls back to Georgia/Inter while a face is still
+  // loading, so the first frame that draws text changes between runs. Load
+  // every declared face before any frame is grabbed.
+  await page.evaluate(async () => {
+    await Promise.all(
+      Array.from(document.fonts).map((f) => f.load().catch(() => undefined)),
+    );
+    await document.fonts.ready;
+  });
   await page.waitForFunction(() => (window as unknown as { __ready?: boolean }).__ready === true, null, {
     timeout: 120_000,
   });
