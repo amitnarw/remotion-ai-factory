@@ -103,6 +103,12 @@ commands and numbers below are the record.
 |---|---|---|
 | Depth axis + surface marker | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,5 --out build/proof-d7-1` | One spine from `G.top` to `G.bottom` with a top cap; `0 m` rides the surface end under `SEA LEVEL`, `40 m` keeps its own row. `t=1.50s` sha256 `c8d8f5a86fb06f8374a796b38906804e746f66a231aae6781e3a9bdbab858be2` |
 | Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-a --determinism` | Two independent renders, byte-identical: `t=1.50s` `c8d8f5a86fb06f83…858be2`, `t=13.00s` `f58c4ac7ce0f9894…2004f7` (full hashes in `probes.json`) |
+| Multi-aspect stills | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --width W --height H --at 1.5,13,28.5` | 1920×1080, 1080×1080, 1080×1350 and 3840×2160 all PASS; every still `edgeBlack 0.00%`, all four bar sides `0.00%`. Gauge stays in the left band, subject centre, caption clear at each aspect |
+
+Composition check on the 16:9 frame (the only aspect that shows the full 1920 art
+width): the gauge, subject and caption never collide. It also makes one open art
+item obvious — the Burj silhouette reads as a tapered wedge instead of stepped
+setbacks. That is a drawing fix, not a framing or probe failure.
 
 ## Stages
 
