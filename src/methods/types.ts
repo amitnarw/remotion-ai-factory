@@ -60,8 +60,7 @@ export const METHOD_INFO: Record<MethodId, MethodInfo> = {
     id: "cinematic",
     label: "Cinematic",
     summary: "Hand-drawn ink, cel shading and painted plates.",
-    available: false,
-    note: "Port in progress — docs/factory/26-cinematic.md.",
+    available: true,
   },
 };
 

@@ -20,12 +20,12 @@ test("a spec with settings that predate this field resolves to factory", () => {
   assert.equal(methodIdOf({}), "factory");
 });
 
-test("factory is available; the others say so honestly", () => {
+test("factory and cinematic are available; animation and lemo say so honestly", () => {
   const byId = Object.fromEntries(listMethods().map((m) => [m.id, m]));
   assert.equal(byId.factory.available, true);
   assert.equal(byId.animation.available, false);
   assert.equal(byId.lemo.available, false);
-  assert.equal(byId.cinematic.available, false);
+  assert.equal(byId.cinematic.available, true);
 });
 
 test("the catalogue (UI) and the implementations agree", () => {
@@ -42,10 +42,10 @@ test("lemo has a renderer but is not yet selectable in the product", () => {
   assert.equal(m.available, false, "flip this only after Phase 5 renderers + Phase 6 router are done");
 });
 
-test("cinematic has a renderer but is not yet selectable in the product", () => {
+test("cinematic has a renderer and is selectable in the product", () => {
   const m = resolveMethod({ settings: { method: "cinematic" } } as never);
   assert.equal(typeof m.render, "function");
-  assert.equal(m.available, false, "flip this only after the stills gate in docs/factory/26-cinematic.md");
+  assert.equal(m.available, true, "gate evidence: docs/factory/26-cinematic.md § Evidence");
 });
 
 test("animation has a renderer but is not yet selectable in the product", () => {

@@ -1,6 +1,6 @@
 # Method D — `cinematic` (hand-drawn ink, cel, painted plates)
 
-**Status:** port in progress — `METHOD_INFO.cinematic.available` is `false`.
+**Status:** available — the deep stage passed the gate below (2026-11-22).
 **Source:** `C:\Users\Narwal\Downloads\cinematic\cinematic`, ported with the user's written
 permission (2026-11-21). Provenance: `src/methods/cinematic/NOTICE.md`.
 
@@ -23,7 +23,7 @@ silent H.264 MP4. The shared audio spine muxes and masters sound later.
 | File | Role |
 |---|---|
 | `NOTICE.md` | Source, permission, what was vendored, what was changed |
-| `index.ts` | `MethodImpl` stub — throws "not built yet" until available is flipped |
+| `index.ts` | `MethodImpl` — resolves the spec to cinematic data and calls `renderCinematic` |
 | `renderer.ts` | Chrome → PNG → ffmpeg chain; `renderCinematic`, `stillsCinematic`, `probeCanvas` |
 | `build.ts` | Concatenates vendor + stage JS into `film.html`, injects `window.VIDEO/BEATS/SHOTS/FRAME` |
 | `frame.ts` | Cover-crop math: `frameFor(W, H, focus)`, `safeBoxVisible`, `artToScreen` |
@@ -139,9 +139,9 @@ grab; two separate processes then produce the same `t=1.50s` hash
 
 ## What's left
 
-- `METHOD_INFO.cinematic.available` stays `false` until the depth-film stills
-  are signed off.
-- Add more stages (meadow, town, …) by extending `CINEMATIC_STAGES` and adding
-  `scene/NN_*.js` + `scene/NN-shots.ts`.
+- Stage coverage: `coast` and `deep` exist; add more stages (meadow, town, …) by
+  extending `CINEMATIC_STAGES` and adding `scene/NN_*.js` + `scene/NN-shots.ts`.
 - Director integration: AI emits `CinematicBlock` from the spec.
+- Art pass, next round: the diver's limbs, the 8 849 m snow face, the 10 935 m
+  lander, and the 3 800 m silt slab (see the composition section above).
 - This doc grows with measured render times, frame hashes, and a symptom→fix table.

@@ -12,9 +12,8 @@
  * Isolation: this directory imports neither factory, animation nor lemo, and
  * none of them import it. src/methods/isolation.test.ts enforces that.
  *
- * Status: the renderer shell is built (renderer.ts, build.ts, frame.ts,
- * scene/20_coast.js). `available` stays false until the stills gate in
- * docs/factory/26-cinematic.md is signed off.
+ * Status: available. The deep stage passed the stills / determinism / clip gate
+ * in docs/factory/26-cinematic.md § Evidence; the coast stage shares the shell.
  */
 import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
 import { renderCinematic } from "./renderer";
