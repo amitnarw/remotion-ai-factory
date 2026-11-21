@@ -104,6 +104,7 @@ commands and numbers below are the record.
 | Depth axis + surface marker | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,5 --out build/proof-d7-1` | One spine from `G.top` to `G.bottom` with a top cap; `0 m` rides the surface end under `SEA LEVEL`, `40 m` keeps its own row. `t=1.50s` sha256 `c8d8f5a86fb06f8374a796b38906804e746f66a231aae6781e3a9bdbab858be2` |
 | Determinism (deep) | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --at 1.5,13 --out build/cinematic-gate/deep-det-a --determinism` | Two independent renders, byte-identical: `t=1.50s` `c8d8f5a86fb06f83…858be2`, `t=13.00s` `f58c4ac7ce0f9894…2004f7` (full hashes in `probes.json`) |
 | Multi-aspect stills | `tsx scripts/cinematic-stills.ts --run demo-depth-cinematic-v4 --width W --height H --at 1.5,13,28.5` | 1920×1080, 1080×1080, 1080×1350 and 3840×2160 all PASS; every still `edgeBlack 0.00%`, all four bar sides `0.00%`. Gauge stays in the left band, subject centre, caption clear at each aspect |
+| Clip gate | `tsx scripts/cinematic-clip.ts --run demo-depth-cinematic-v4 --width 1920 --height 1080 --from 12 --to 16` (and 1080×1920, 4–8 s) | 120/120 frames at 4.00 s, H.264, no audio stream; 29.99 fps read back as 30; exact 1920×1080 and 1080×1920 |
 
 Composition check on the 16:9 frame (the only aspect that shows the full 1920 art
 width): the gauge, subject and caption never collide. It also makes one open art
