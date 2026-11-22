@@ -288,6 +288,7 @@ export function writeFilm(data: CinematicData, workDir: string, scale = 1): stri
     fadeOut: data.beats.fadeOut,
     captions: data.captions,
     captionLook: data.captionLook,
+    bars: data.bars,
   }).path;
 }
 

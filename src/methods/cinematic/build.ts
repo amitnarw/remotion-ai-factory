@@ -52,6 +52,8 @@ export interface CinematicBuildOptions {
   captions?: Array<{ text: string; sub?: string; from: number; to: number; keyword?: string[]; style?: string }>;
   /** Resolved caption look. */
   captionLook?: { position: string; offsetPct: number; font: string; weight: number; italic: boolean; size: number; uppercase: boolean; color: string; highlight: string; shadow: boolean; background: string; backgroundColor: string; backgroundOpacity: number; animation: string };
+  /** Cited bar values for the `bars` stage; the stage draws only from these. */
+  bars?: Array<{ label: string; value: number }>;
 }
 
 export interface CinematicBuildResult {
@@ -75,6 +77,7 @@ function scriptFiles(dir: string): string[] {
 const STAGE_FILES: Record<CinematicStage, string> = {
   coast: "20_coast.js",
   deep: "21_deep.js",
+  bars: "22_bars.js",
 };
 
 /** The concatenated kit + the selected stage, in the only order that works. */
@@ -132,6 +135,9 @@ export function composeCinematicHtml(o: CinematicBuildOptions): string {
       // The gauge is deep-stage geometry only. It must stay before FRAME:
       // build.test.ts slices the FRAME JSON to the next `;</script>`.
       (o.scene === "deep" ? `window.DEEP_GAUGE=${JSON.stringify(deepGauge(o.width, o.height))};` : "") +
+      // Bar values come only from the spec's data.items (never a literal in
+      // the stage file). Shots carry their own number in `motif: bar:<value>`.
+      (o.scene === "bars" ? `window.BAR_VALUES=${JSON.stringify(o.bars ?? [])};` : "") +
       `window.FRAME=${JSON.stringify(frame)};`,
   );
   const kit = escape(cinematicScript(o.scene));

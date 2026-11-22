@@ -17,6 +17,8 @@ import { buildDepth, type DepthBlock } from "./depth";
 import { mountDepthHud } from "./depth-hud";
 import { mountCaptions, type SceneCaption } from "../../../shared/captions/overlay";
 import { buildSea } from "./sea";
+import { buildBars } from "./bars";
+import type { BarsBlock } from "../bars-plan";
 
 interface SceneData {
   title: string;
@@ -55,8 +57,12 @@ const built = (() => {
     if (!data.data) throw new Error('animation: recipe "depth" needs spec.data (kind "depth") — see docs/factory/23-visual-methods.md Phase 3b');
     return buildDepth(data.duration, data.data);
   }
+  if (data.recipe === "bars") {
+    if (!data.data) throw new Error('animation: recipe "bars" needs spec.data (kind "bars")');
+    return buildBars(data.duration, data.data as BarsBlock);
+  }
   if (data.recipe === "sea") return buildSea(data.duration);
-  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, depth)`);
+  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, depth, bars)`);
 })();
 built.camera.aspect = window.innerWidth / window.innerHeight;
 built.camera.updateProjectionMatrix();

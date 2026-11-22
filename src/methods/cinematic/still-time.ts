@@ -41,6 +41,17 @@ export function cinematicStillTime(
     const mid = (shot.from + shot.to) / 2;
     return { at: mid, note: `${sorted[pick].label} · mid-hold ${mid.toFixed(2)}s` };
   }
+  if (spec.data?.kind === "bars") {
+    const bars = spec.data.items;
+    const pick = item ?? 0;
+    if (!Number.isInteger(pick) || pick < 0 || pick >= bars.length) {
+      return { error: `bar ${pick} is out of range (the film has ${bars.length} bars)` };
+    }
+    const shot = data.block.shots.find((s) => s.name === `bar-${pick + 1}`);
+    if (!shot) return { error: `the bars stage has no shot for bar ${pick}` };
+    const mid = (shot.from + shot.to) / 2;
+    return { at: mid, note: `${bars[pick].label} · mid-hold ${mid.toFixed(2)}s` };
+  }
   if (item !== undefined) return { error: "this video has no depth stops to preview" };
   const shot = data.block.shots[0];
   const mid = (shot.from + shot.to) / 2;

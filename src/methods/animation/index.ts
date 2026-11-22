@@ -23,6 +23,7 @@ import { renderSegmentedFilm } from "./segments";
 function recipeFor(spec: ShotSpec): string {
   // A data film is a composition, not a subject: it wins over keywords.
   if (spec.data?.kind === "depth") return "depth";
+  if (spec.data?.kind === "bars") return "bars";
   const text = `${spec.title} ${(spec.scenes ?? []).map((s) => `${s.scene} ${s.kit ?? ""}`).join(" ")}`.toLowerCase();
   if (/ocean|sea|beach|shore|wave|coast|tide|harbour|harbor|jetty|boat|canoe|pier/.test(text)) return "sea";
   return "sea"; // the only reviewed stage so far; named honestly in the README

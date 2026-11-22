@@ -27,6 +27,7 @@ import { frameFor, type Frame } from "./frame";
 import { beatBlock } from "./scene/beat-shots";
 import { coastBlock } from "./scene/coast-shots";
 import { deepBlock } from "./scene/deep-shots";
+import { barsBlock } from "./scene/bars-shots";
 import { CinematicBlockSchema, coversDuration, type CinematicBlock } from "./spec";
 
 /** The beats object the page gets as window.BEATS (the kit's `B`). */
@@ -59,6 +60,8 @@ export interface CinematicData {
   captionsEnabled: boolean;
   /** Direction candidates that were rejected before the fallback; empty when clean. */
   warnings: string[];
+  /** Cited bar values for the `bars` stage. The stage draws only from these. */
+  bars?: Array<{ label: string; value: number }>;
 }
 
 /**
@@ -112,6 +115,14 @@ export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): Cinema
       warnings,
     );
   }
+  if (!direction && spec.data?.kind === "bars") {
+    direction = validated(
+      () => barsBlock(spec.data!.items, duration, spec.title),
+      duration,
+      "bars block",
+      warnings,
+    );
+  }
   const storyBeats = spec.story?.beats ?? [];
   if (!direction && storyBeats.length > 0) {
     direction = validated(
@@ -152,5 +163,8 @@ export function cinematicDataFor(spec: ShotSpec, block?: CinematicBlock): Cinema
     captionLook: resolveCaptionStyle(spec.settings?.captions),
     captionsEnabled: spec.settings?.captions?.enabled !== false,
     warnings,
+    ...(spec.data?.kind === "bars"
+      ? { bars: spec.data.items.map((it) => ({ label: it.label, value: it.value })) }
+      : {}),
   };
 }

@@ -12,6 +12,7 @@
  */
 import { videoSeconds, type ShotSpec } from "../../generator/spec.schema";
 import { depthPlan } from "./depth-plan";
+import { barsPlan } from "./bars-plan";
 
 export interface StillTime {
   at: number;
@@ -39,6 +40,16 @@ export function stillTimeFor(spec: ShotSpec, item?: number, at?: number): StillT
     const mid = (stop.at + stop.to) / 2;
     return { at: mid, note: `${stop.item.label} · mid-hold ${mid.toFixed(2)}s` };
   }
-  if (item !== undefined) return { error: "this video has no depth stops to preview" };
+  if (spec.data?.kind === "bars") {
+    const plan = barsPlan(spec.data, videoSeconds(spec));
+    const pick = item ?? 0;
+    if (!Number.isInteger(pick) || pick < 0 || pick >= plan.stops.length) {
+      return { error: `bar ${pick} is out of range (the film has ${plan.stops.length} bars)` };
+    }
+    const stop = plan.stops[pick];
+    const mid = (stop.at + stop.to) / 2;
+    return { at: mid, note: `${stop.item.label} · mid-hold ${mid.toFixed(2)}s` };
+  }
+  if (item !== undefined) return { error: "this video has no data items to preview" };
   return { at: 0, note: "not a data film: previewing the first frame" };
 }

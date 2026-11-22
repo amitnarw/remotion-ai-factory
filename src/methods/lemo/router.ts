@@ -14,6 +14,7 @@
  */
 import { findPack, LEMO_PACKS, LemoPack } from "./packs";
 import { resolvePlanOverrides } from "./catalog";
+import { dataContentFor } from "./data-content";
 import type { ShotSpec } from "../../generator/spec.schema";
 import type { LemoSegment } from "./renderer";
 
@@ -193,7 +194,9 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
       to,
       medium: pack.medium,
       style: pack.slug,
-      content: demoContentFor(pack.medium, width, height, 0, to, undefined, spec.title),
+      content:
+        dataContentFor(pack.medium, spec.data, undefined, spec.title) ??
+        demoContentFor(pack.medium, width, height, 0, to, undefined, spec.title),
     });
     return { segments, decisions, styleCount: usedStyles.size };
   }
@@ -226,7 +229,9 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
       to,
       medium,
       style: pack.slug,
-      content: demoContentFor(medium, width, height, from, to, beat, spec.title),
+      content:
+        dataContentFor(medium, spec.data, beat, spec.title) ??
+        demoContentFor(medium, width, height, from, to, beat, spec.title),
     });
 
     prevTo = to;

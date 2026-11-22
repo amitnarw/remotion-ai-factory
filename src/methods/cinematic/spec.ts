@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { ART_H, ART_W } from "./frame";
 
-export const CINEMATIC_STAGES = ["coast", "deep"] as const;
+export const CINEMATIC_STAGES = ["coast", "deep", "bars"] as const;
 export type CinematicStage = (typeof CINEMATIC_STAGES)[number];
 
 /** A point in art space, typed so a typo is a validation error, not a crop bug. */
