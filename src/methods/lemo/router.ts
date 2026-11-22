@@ -363,6 +363,14 @@ export function demoContentFor(
         seed: Math.round(from * 100) + 67,
       };
     }
+    case "light-abstract": {
+      const sayLines = linesOf(say, 30);
+      return {
+        title: sayLines[0] ?? label,
+        line: see ? linesOf(see, 42)[0] : sayLines[1],
+        seed: Math.round(from * 100) + 71,
+      };
+    }
     default:
       return null;
   }

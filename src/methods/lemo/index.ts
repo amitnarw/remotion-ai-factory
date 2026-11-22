@@ -27,6 +27,7 @@ import "./mediums/painting";
 import "./mediums/3d-object";
 import "./mediums/print";
 import "./mediums/sketch";
+import "./mediums/light-abstract";
 
 /** Turn a spec into lemo scene data. Phase 6: the router decides per beat
  *  which medium and style to use; demo content fills each segment. */
