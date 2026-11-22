@@ -313,6 +313,16 @@ export function demoContentFor(
           },
         ],
       };
+    case "film-stock": {
+      const sayLines = linesOf(say, 22);
+      const seeLines = linesOf(see || label, 30);
+      return {
+        title: sayLines[0] ?? label,
+        subtitle: sayLines[1] ?? seeLines[0],
+        strap: (seeLines[0] ?? label).toUpperCase(),
+        seed: Math.round(from * 100) + 17,
+      };
+    }
     default:
       return null;
   }
