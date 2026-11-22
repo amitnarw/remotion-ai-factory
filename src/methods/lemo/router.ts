@@ -344,6 +344,16 @@ export function demoContentFor(
         seed: Math.round(from * 100) + 43,
       };
     }
+    case "print": {
+      const sayLines = linesOf(say, 24);
+      const figure = (say.match(/\d[\d,.]*\s?(?:m|metres|km)?/i) ?? [])[0];
+      return {
+        title: sayLines[0] ?? label,
+        line: sayLines[1] ?? (see ? linesOf(see, 44)[0] : undefined),
+        figure: figure ? figure.trim() : undefined,
+        seed: Math.round(from * 100) + 59,
+      };
+    }
     default:
       return null;
   }
