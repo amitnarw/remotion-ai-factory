@@ -59,8 +59,20 @@ export interface LemoSegment {
 /** A medium renderer draws one 2D frame at time t (seconds within its segment). */
 export interface MediumRenderer {
   id: string;
-  /** Draw frame at time t (0 <= t <= segment duration). Pure in t. */
-  draw(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, content: unknown, style: LemoPack | null): void;
+  /**
+   * Draw frame at time t (0 <= t <= duration). Pure in t: duration is passed
+   * in so the medium can time an entrance, a hold and an exit across the
+   * segment instead of guessing a fixed hold length.
+   */
+  draw(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    w: number,
+    h: number,
+    content: unknown,
+    style: LemoPack | null,
+    duration: number,
+  ): void;
   /** Optional expensive precompute (deterministic, runs once per segment). */
   prep?(content: unknown, duration: number): unknown;
 }
@@ -119,6 +131,12 @@ function ffmpegBin(): string {
   return cachedFfmpeg;
 }
 
+/** The full ffmpeg the renderer uses. Callers that decode MP4s must use it
+ *  too: Remotion's bundled binary has no decoders. */
+export function lemoFfmpeg(): string {
+  return ffmpegBin();
+}
+
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -172,7 +190,6 @@ export function prepare(workDir: string, data: LemoSceneData, sceneJs: string, s
   writeFileSync(join(workDir, "scene.js"), sceneJs);
   const html = HTML.replace("__DATA__", JSON.stringify(scaledData))
     .replace('<canvas id="c"></canvas>', `<canvas id="c" width="${width}" height="${height}"></canvas>`);
-  console.log("[lemo prepare] canvas tag:", html.match(/<canvas[^>]*>/)?.[0] || "NOT FOUND");
   writeFileSync(join(workDir, "film.html"), html);
   return join(workDir, "film.html");
 }
@@ -473,6 +490,20 @@ function buildSceneJs(data: LemoSceneData): string {
   w("  return SEGMENTS[SEGMENTS.length - 1];");
   w("}");
   w("");
+  w("function drawSegment(g, s, t) {");
+  w("  // Every segment draw starts from the same seed, so a frame's texture");
+  w("  // does not depend on whether a transition drew an outgoing segment first.");
+  w("  RNG_STATE = 0x243f6a88;");
+  w("  const renderer = MEDIUMS[s.medium ?? \"type-only\"];");
+  w("  if (!renderer) return;");
+  w("  const style = findPackBySlugInScene(s.style ?? \"art-deco\");");
+  w("  const duration = Math.max(0.001, s.to - s.from);");
+  w("  renderer.draw(g, t, DATA.width, DATA.height, s.content, style ?? null, duration);");
+  w("}");
+  w("");
+  w("const TRANSITION = 0.4; // seconds of designed overlap at every boundary");
+  w("let transCanvas = null;");
+  w("");
   w("function renderAt(t) {");
   w("  const canvas = document.getElementById('c');");
   w("  const g = canvas?.getContext('2d');");
@@ -483,12 +514,39 @@ function buildSceneJs(data: LemoSceneData): string {
   w("  g.fillStyle = '#000';");
   w("  g.fillRect(0, 0, DATA.width, DATA.height);");
   w("");
+  w("  // Every frame starts from the same RNG seed, so renderAt(t) is a pure");
+  w("  // function of t even when the page is scrubbed out of order.");
+  w("  RNG_STATE = 0x243f6a88;");
+  w("");
   w("  const s = segmentAt(t);");
   w("  const localT = t - s.from;");
-  w("  const renderer = MEDIUMS[s.medium ?? \"type-only\"];");
-  w("  if (renderer) {");
-  w("    const style = findPackBySlugInScene(s.style ?? \"art-deco\");");
-  w("    renderer.draw(g, localT, DATA.width, DATA.height, s.content, style ?? null);");
+  w("  const index = SEGMENTS.indexOf(s);");
+  w("  if (index > 0 && localT < TRANSITION) {");
+  w("    // Cross-dissolve with a small directional drift. The outgoing segment");
+  w("    // is drawn at the end of its own life; the incoming one is painted to");
+  w("    // an offscreen canvas so the dissolve alpha survives a medium's own");
+  w("    // globalAlpha changes. Two segment draws at most, never a black frame.");
+  w("    const p = easeInOutCubic(clamp(localT / TRANSITION, 0, 1));");
+  w("    const prev = SEGMENTS[index - 1];");
+  w("    drawSegment(g, prev, prev.to - prev.from);");
+  w("    if (!transCanvas) {");
+  w("      transCanvas = document.createElement('canvas');");
+  w("      transCanvas.width = DATA.width;");
+  w("      transCanvas.height = DATA.height;");
+  w("    }");
+  w("    const tg = transCanvas.getContext('2d');");
+  w("    tg.setTransform(1, 0, 0, 1, 0, 0);");
+  w("    tg.globalAlpha = 1;");
+  w("    tg.globalCompositeOperation = 'source-over';");
+  w("    tg.clearRect(0, 0, DATA.width, DATA.height);");
+  w("    drawSegment(tg, s, localT);");
+  w("    g.save();");
+  w("    g.globalAlpha = p;");
+  w("    g.translate((1 - p) * (index % 2 === 0 ? -1 : 1) * DATA.width * 0.018, 0);");
+  w("    g.drawImage(transCanvas, 0, 0);");
+  w("    g.restore();");
+  w("  } else {");
+  w("    drawSegment(g, s, localT);");
   w("  }");
   w("");
   w("  updateCaptions(t);");
@@ -566,6 +624,154 @@ export async function stillsLemo(opts: StillsOptions): Promise<StillsResult> {
       );
     }
     return { width, height, files, probes };
+  } finally {
+    await browser.close();
+    await site.close();
+  }
+}
+
+/** One pairwise motion reading between two rendered moments. */
+export interface MotionPair {
+  from: number;
+  to: number;
+  /** Share of pixels whose luma changed by at least 10 (0..1). */
+  changedShare: number;
+  /** Bounding box of those pixels as a percentage of the frame. */
+  bboxAreaPct: number;
+  /** Euclidean shift of the luma-weighted centroid, in pixels. */
+  centroidShiftPx: number;
+  /** Mean absolute luma difference over every pixel. */
+  meanAbsLuma: number;
+}
+
+export interface MotionOptions {
+  data: LemoSceneData;
+  workDir: string;
+  /** Points in time to compare, in ascending order. */
+  times: number[];
+  /** Moments to save as PNG evidence. */
+  sampleTimes?: number[];
+  scale?: number;
+  log?: (line: string) => void;
+}
+
+export interface MotionResult {
+  width: number;
+  height: number;
+  pairs: MotionPair[];
+  samples: string[];
+}
+
+/**
+ * Render the scene at each time and measure change between consecutive
+ * frames in-page with getImageData. This is the motion gate's evidence, not a
+ * visual judgement: every number comes from the same canvas the clip renders.
+ */
+export async function motionLemo(opts: MotionOptions): Promise<MotionResult> {
+  const log = opts.log ?? ((l: string) => console.log(l));
+  const scale = opts.scale ?? 1;
+  const { data } = opts;
+  const width = Math.round(data.width * scale);
+  const height = Math.round(data.height * scale);
+  const scaledData = { ...data, width, height };
+
+  const workDir = opts.workDir;
+  mkdirSync(workDir, { recursive: true });
+  const sceneJs = buildSceneJs(scaledData);
+  prepare(workDir, scaledData, sceneJs, 1);
+  const site = await serve(workDir);
+  const browser = await chromium.launch({ channel: "chrome", args: [] });
+  try {
+    const page = await openPage(browser, site.url, width, height);
+    // Evaluated as a string: esbuild's keepNames would wrap a callback's local
+    // helpers in __name(), which the page does not define (same constraint as
+    // the inlined draws).
+    const pairs = (await page.evaluate(`(() => {
+      const times = ${JSON.stringify(opts.times)};
+      const canvas = document.getElementById("c");
+      const g = canvas.getContext("2d");
+      if (!g) return [];
+      const w = canvas.width;
+      const h = canvas.height;
+      const frames = [];
+      for (const t of times) {
+        window.renderAt(t);
+        frames.push(g.getImageData(0, 0, w, h).data);
+      }
+      const luma = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      const centroids = [];
+      for (const frame of frames) {
+        let sx = 0;
+        let sy = 0;
+        let sw = 0;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const v = luma(frame, (y * w + x) * 4);
+            sx += x * v;
+            sy += y * v;
+            sw += v;
+          }
+        }
+        centroids.push([sx / Math.max(1, sw), sy / Math.max(1, sw)]);
+      }
+      const out = [];
+      for (let k = 1; k < frames.length; k++) {
+        const a = frames[k - 1];
+        const b = frames[k];
+        let changed = 0;
+        let sum = 0;
+        let minX = w;
+        let minY = h;
+        let maxX = -1;
+        let maxY = -1;
+        for (let p = 0; p < w * h; p++) {
+          const i = p * 4;
+          const d = Math.abs(luma(a, i) - luma(b, i));
+          sum += d;
+          if (d >= 10) {
+            changed++;
+            const x = p % w;
+            const y = (p - x) / w;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+        const c0 = centroids[k - 1];
+        const c1 = centroids[k];
+        const bbox = maxX < 0 ? 0 : (maxX - minX + 1) * (maxY - minY + 1);
+        out.push({
+          from: times[k - 1],
+          to: times[k],
+          changedShare: changed / (w * h),
+          bboxAreaPct: (bbox / (w * h)) * 100,
+          centroidShiftPx: Math.hypot(c1[0] - c0[0], c1[1] - c0[1]),
+          meanAbsLuma: sum / (w * h),
+        });
+      }
+      return out;
+    })()`)) as MotionPair[];
+
+    const outDir = join(workDir, "samples");
+    rmSync(outDir, { recursive: true, force: true });
+    mkdirSync(outDir, { recursive: true });
+    const samples: string[] = [];
+    for (const [i, t] of (opts.sampleTimes ?? []).entries()) {
+      await page.evaluate(`window.renderAt(${t})`);
+      const png = await page.screenshot({ type: "png" });
+      const file = join(outDir, `sample${i}_${t.toFixed(2)}s.png`);
+      writeFileSync(file, png);
+      samples.push(file);
+    }
+    for (const p of pairs) {
+      log(
+        `[lemo] motion ${p.from.toFixed(1)}->${p.to.toFixed(1)}s ` +
+          `changed ${(p.changedShare * 100).toFixed(1)}% bbox ${p.bboxAreaPct.toFixed(1)}% ` +
+          `centroid ${p.centroidShiftPx.toFixed(1)}px mean ${p.meanAbsLuma.toFixed(1)}`,
+      );
+    }
+    return { width, height, pairs, samples };
   } finally {
     await browser.close();
     await site.close();
@@ -652,8 +858,12 @@ export function probePasses(p: FrameProbe, width: number, height: number): boole
 }
 
 /** Look up a pack by slug from the TS-side registry (for the injected PACKS list). */
-function findPackBySlug(slug: string): { slug: string; name: string; category: string } | null {
+function findPackBySlug(
+  slug: string,
+): { slug: string; name: string; category: string; medium: string; num: number } | null {
   const p = LEMO_PACKS.find((x) => x.slug === slug);
   if (!p) return null;
-  return { slug: p.slug, name: p.name, category: p.category };
+  // num and medium are structural hints for the renderers (layout, arrangement,
+  // topology). They are catalogue integers, not protected pack copy.
+  return { slug: p.slug, name: p.name, category: p.category, medium: p.medium, num: p.num };
 }

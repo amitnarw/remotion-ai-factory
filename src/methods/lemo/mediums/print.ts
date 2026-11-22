@@ -1,16 +1,20 @@
 /**
  * src/methods/lemo/mediums/print.ts - medium "print".
  *
- * A printed poster: cream stock, a full-width ink plate in the middle of the
- * page, a paper-coloured disc punched out of it, registration mark, edition
- * line and press grain. Pack style picks the process: engraving (fine
- * hatching), woodcut (bold gouged cuts), halftone (dot screen), risograph
+ * A printed poster: cream stock, an ink plate, a punched disc, registration
+ * mark, edition line and press grain. Pack style picks the process: engraving
+ * (fine hatching), woodcut (bold gouged cuts), halftone (dot screen), risograph
  * (offset misregistration), silkscreen (flat spot colour), pop art (Ben-Day
- * dots and hard outline), vintage collage (torn paper), printed-long-take
+ * dots and hard outline), vintage collage (torn paper) and printed-long-take
  * (a proof strip of four frames).
  *
+ * Structure comes from the pack number: the plate footprint (full band, tall
+ * column, split blocks), where the disc sits and where the headline runs. So
+ * the eight print styles are eight different sheets, not eight inks.
+ *
  * Full-bleed 9:16; the stock runs to all four sides, so no bars and the edge
- * band is always paper. Every size scales with w / 1080; pure in t and slug.
+ * band is always paper. A slow camera push and a wide ink sweep keep every
+ * span of the hold moving. Every size scales with w / 1080; pure in t and slug.
  *
  * Inlined via Function.toString(): no local functions or arrows - scene.js
  * globals only (RNG, hash, stylePalette, housePalette, clamp, lerp).
@@ -36,6 +40,7 @@ function draw(
   h: number,
   content: unknown,
   style: LemoPack | null,
+  duration: number,
 ): void {
   const c = content as PrintContent | undefined;
   if (!c) return;
@@ -45,6 +50,19 @@ function draw(
   const slug = style ? style.slug : "";
   const h1 = style ? hash(slug) : 0.4;
   const seed = (c.seed ?? 1) >>> 0;
+  const num = style ? style.num : 28;
+
+  const IN = clamp(0.44 + duration * 0.03, 0.4, 0.7);
+  const OUT = clamp(0.26 + duration * 0.02, 0.25, 0.45);
+  const enter = easeInOutCubic(clamp(t / IN, 0, 1));
+  const exit = easeInOutCubic(clamp((duration - t) / OUT, 0, 1));
+  const plateP = easeInOutCubic(clamp((t - 0.04) / 0.58, 0, 1));
+
+  // Structural traits: plate footprint, disc placement, headline anchor.
+  const layout = num % 3;
+  const discMode = Math.floor(num / 3) % 3;
+  const headMode = Math.floor(num / 2) % 3;
+  const sideBlock = Math.floor(num / 4) % 2;
 
   const isEngraving = /engraving/.test(slug);
   const isWoodcut = /woodcut/.test(slug);
@@ -75,13 +93,36 @@ function draw(
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // The plate: a full-width band of ink across the middle of the page.
-  const bx = w * 0.05;
-  const bw = w * 0.9;
-  const by = h * 0.245;
-  const bh = h * 0.375;
+  // Camera: a slow push for the whole hold. The page grows under the press,
+  // which moves every edge and survives the gate's 270x480 decode.
+  const cam = 1.006 + 0.034 * clamp(t / Math.max(0.5, duration), 0, 1);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(cam, cam);
+  ctx.translate(-w / 2, -h / 2);
+
+  // The plate footprint depends on the pack number.
+  const bx = layout === 1 ? w * 0.18 : layout === 2 ? w * 0.06 : w * 0.05;
+  const bw = layout === 1 ? w * 0.64 : layout === 2 ? w * 0.88 : w * 0.9;
+  const by = layout === 1 ? h * 0.18 : layout === 2 ? h * 0.3 : h * 0.245;
+  const bh = layout === 1 ? h * 0.62 : layout === 2 ? h * 0.26 : h * 0.375;
   const dy = by + bh / 2;
-  const dr = w * 0.155;
+
+  // Side block: a second printed panel, either a tall margin rule or a
+  // low strip under the main plate. One more composition axis.
+  if (layout === 2 && sideBlock > 0) {
+    ctx.fillStyle = isPop ? "#f7d34a" : isSilk ? spot : ink;
+    ctx.fillRect(w * 0.06, h * 0.61, w * 0.4, h * 0.1);
+    ctx.fillStyle = "rgba(239,230,210,0.9)";
+    ctx.fillRect(w * 0.4, h * 0.63, w * 0.34, h * 0.06);
+  }
+
+  // The ink plate rolls on from the left: a clip grows across the band so the
+  // press lays ink down instead of popping a finished poster on screen.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bx - 8 * S, by - 8 * S, (bw + 16 * S) * plateP, bh + 16 * S);
+  ctx.clip();
 
   if (isStrip) {
     // Proof strip: four frames with a sprocket margin, printed on the band.
@@ -196,38 +237,54 @@ function draw(
       }
     }
 
-    // Paper disc on the plate, ringed in ink.
-    ctx.fillStyle = paper;
-    ctx.beginPath();
-    ctx.arc(w * 0.5, dy, dr, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = isPop ? ink : "rgba(28,26,22,0.75)";
-    ctx.lineWidth = 5 * S;
-    ctx.beginPath();
-    ctx.arc(w * 0.5, dy, dr + 3 * S, 0, Math.PI * 2);
-    ctx.stroke();
+    // Disc: centred on the plate, offset to the right shoulder, or omitted
+    // entirely so the figure prints straight onto the ink.
+    const discOn = discMode < 2;
+    const discX = discMode === 0 ? w * 0.5 : bx + bw * 0.7;
+    const discY = discMode === 0 ? dy : by + bh * 0.3;
+    const dr = Math.min(w * 0.155, bh * 0.42);
 
-    // Inside the disc: the figure if we have one, else engraved rings.
-    if (c.figure) {
-      ctx.fillStyle = isPop ? "#e0443c" : ink;
-      ctx.font = `bold ${Math.min(120 * S, dr * 0.92)}px Georgia, serif`;
+    if (discOn) {
+      // Paper disc on the plate, ringed in ink.
+      ctx.fillStyle = paper;
+      ctx.beginPath();
+      ctx.arc(discX, discY, dr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isPop ? ink : "rgba(28,26,22,0.75)";
+      ctx.lineWidth = 5 * S;
+      ctx.beginPath();
+      ctx.arc(discX, discY, dr + 3 * S, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inside the disc: the figure if we have one, else engraved rings.
+      if (c.figure) {
+        ctx.fillStyle = isPop ? "#e0443c" : ink;
+        ctx.font = `bold ${Math.min(120 * S, dr * 0.92)}px Georgia, serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(c.figure.slice(0, 6), discX, discY + 4 * S);
+      } else {
+        ctx.strokeStyle = ink;
+        for (let i = 0; i < 5; i++) {
+          ctx.lineWidth = (1.5 + i * 0.4) * S;
+          ctx.globalAlpha = 0.5 - i * 0.07;
+          ctx.beginPath();
+          ctx.arc(discX, discY, dr * (0.2 + i * 0.16), Math.PI * 1.08, Math.PI * 1.92);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = ink;
+        ctx.beginPath();
+        ctx.arc(discX, discY - dr * 0.18, dr * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (c.figure) {
+      // No disc: the figure is reversed out of the ink plate.
+      ctx.fillStyle = paper;
+      ctx.font = `bold ${Math.min(96 * S, bw * 0.22)}px Georgia, serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(c.figure.slice(0, 6), w * 0.5, dy + 4 * S);
-    } else {
-      ctx.strokeStyle = isPop ? ink : ink;
-      for (let i = 0; i < 5; i++) {
-        ctx.lineWidth = (1.5 + i * 0.4) * S;
-        ctx.globalAlpha = 0.5 - i * 0.07;
-        ctx.beginPath();
-        ctx.arc(w * 0.5, dy, dr * (0.2 + i * 0.16), Math.PI * 1.08, Math.PI * 1.92);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = ink;
-      ctx.beginPath();
-      ctx.arc(w * 0.5, dy - dr * 0.18, dr * 0.14, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillText(c.figure.slice(0, 6), bx + bw * 0.5, by + bh * 0.5);
     }
 
     // Ink wear on the plate: a few paper specks where the screen clogged.
@@ -240,21 +297,88 @@ function draw(
     }
   }
 
-  // Registration mark and edition line, on the paper below the plate.
-  ctx.strokeStyle = "rgba(28,26,22,0.55)";
-  ctx.lineWidth = 1.4 * S;
-  ctx.beginPath();
-  ctx.arc(w * 0.1, h * 0.75, 12 * S, 0, Math.PI * 2);
-  ctx.moveTo(w * 0.1 - 21 * S, h * 0.75);
-  ctx.lineTo(w * 0.1 + 21 * S, h * 0.75);
-  ctx.moveTo(w * 0.1, h * 0.75 - 21 * S);
-  ctx.lineTo(w * 0.1, h * 0.75 + 21 * S);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(28,26,22,0.55)";
-  ctx.font = `${14 * S}px monospace`;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.fillText(`ED. ${String(1 + (seed % 90)).padStart(2, "0")}/90  ·  ${String(Math.floor(h1 * 9) + 1)}-COLOUR`, w * 0.92, h * 0.75);
+  // Press sweep: a wide ink-dark band crosses the plate for the whole hold,
+  // like a roller shadow moving over wet ink. This is the sustained, frame-
+  // wide motion the gate needs: it darkens a broad area instead of a 1 px
+  // shimmer, so it clears the per-channel difference floor at 270x480.
+  const sweepP = (t * 0.34) % 1.35 - 0.18;
+  const sheenX = bx + sweepP * bw;
+  const sheenW = bw * 0.52;
+  const sheen = ctx.createLinearGradient(sheenX - sheenW / 2, 0, sheenX + sheenW / 2, 0);
+  sheen.addColorStop(0, "rgba(60,45,25,0)");
+  sheen.addColorStop(0.5, "rgba(60,45,25,0.22)");
+  sheen.addColorStop(1, "rgba(60,45,25,0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(sheenX - sheenW / 2, by - 6 * S, sheenW, bh + 12 * S);
+  ctx.restore();
+
+  // Registration mark: it settles on the stock, then keeps ticking with the
+  // press through the hold. Small but alive.
+  const regP = easeInOutCubic(clamp((t - 0.5) / 0.55, 0, 1));
+  if (regP > 0) {
+    ctx.save();
+    ctx.globalAlpha = regP * (0.55 + 0.45 * exit);
+    ctx.translate(w * 0.1, h * 0.75);
+    ctx.rotate((1 - regP) * -0.55 + Math.sin(t * 2.1) * 0.02);
+    const jack = 1 + Math.sin(t * 3.1) * 0.08;
+    ctx.scale((0.55 + 0.45 * regP) * jack, (0.55 + 0.45 * regP) * jack);
+    ctx.strokeStyle = "rgba(28,26,22,0.55)";
+    ctx.lineWidth = 1.4 * S;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12 * S, 0, Math.PI * 2);
+    ctx.moveTo(-21 * S, 0);
+    ctx.lineTo(21 * S, 0);
+    ctx.moveTo(0, -21 * S);
+    ctx.lineTo(0, 21 * S);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const edition = `ED. ${String(1 + (seed % 90)).padStart(2, "0")}/90  ·  ${String(Math.floor(h1 * 9) + 1)}-COLOUR`;
+  const typed = Math.floor(edition.length * easeInOutCubic(clamp((t - 0.75) / 0.8, 0, 1)));
+  if (typed > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.55 + 0.45 * exit;
+    ctx.fillStyle = "rgba(28,26,22,0.55)";
+    ctx.font = `${14 * S}px monospace`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(edition.slice(0, typed), w * 0.92, h * 0.75);
+    if (typed < edition.length) {
+      ctx.fillText("|", w * 0.92, h * 0.75);
+    }
+    ctx.restore();
+  }
+
+  // Headline anchor: top-left, centred over the plate, or a lower band. The
+  // type block is a composition axis, not just a hue.
+  const typeP = easeInOutCubic(clamp((t - 0.3) / 0.55, 0, 1));
+  const titleY = headMode === 2 ? h * 0.845 : headMode === 1 ? h * 0.072 : h * 0.085;
+  const titleX = headMode === 1 ? w * 0.5 : w * 0.08;
+  const titleAlign = headMode === 1 ? "center" : "left";
+  ctx.save();
+  ctx.globalAlpha = typeP * (0.55 + 0.45 * exit);
+  ctx.translate((1 - typeP) * -20 * S, (1 - enter) * 16 * S);
+  ctx.textAlign = titleAlign;
+  ctx.textBaseline = "top";
+  ctx.fillStyle = ink;
+  ctx.font = `bold ${(headMode === 2 ? 48 : 56) * S}px Georgia, serif`;
+  const title = c.title.length > 24 ? c.title.slice(0, 23) + "…" : c.title;
+  ctx.fillText(title, titleX, titleY);
+  if (c.line) {
+    ctx.fillStyle = "rgba(28,26,22,0.72)";
+    ctx.font = `${22 * S}px Georgia, serif`;
+    const line = c.line.length > 44 ? c.line.slice(0, 43) + "…" : c.line;
+    ctx.fillText(line, titleX, titleY + 62 * S);
+  }
+  ctx.fillStyle = isSilk ? spot : "rgba(28,26,22,0.65)";
+  ctx.fillRect(
+    titleX - (headMode === 1 ? w * 0.08 : 0),
+    titleY - 7 * S,
+    w * 0.16 * typeP,
+    3 * S,
+  );
+  ctx.restore();
+  ctx.restore();
 
   // Press grain and the odd ink speck, changing at print speed (12 fps).
   const grain = RNG(seed ^ (Math.floor(t * 12) % 9967));
@@ -268,22 +392,6 @@ function draw(
     ctx.arc(grain() * w, grain() * h, (0.8 + grain() * 2) * S, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // Headline and standfirst in the top third, on clean stock.
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = ink;
-  ctx.font = `bold ${56 * S}px Georgia, serif`;
-  const title = c.title.length > 24 ? c.title.slice(0, 23) + "…" : c.title;
-  ctx.fillText(title, w * 0.08, h * 0.085);
-  if (c.line) {
-    ctx.fillStyle = "rgba(28,26,22,0.72)";
-    ctx.font = `${22 * S}px Georgia, serif`;
-    const line = c.line.length > 44 ? c.line.slice(0, 43) + "…" : c.line;
-    ctx.fillText(line, w * 0.08, h * 0.085 + 72 * S);
-  }
-  ctx.fillStyle = isSilk ? spot : "rgba(28,26,22,0.65)";
-  ctx.fillRect(w * 0.08, h * 0.085 + 62 * S, w * 0.16, 3 * S);
 
   // A faint press vignette: ink sits a little heavier at the edges.
   const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.35, w * 0.5, h * 0.5, w * 1.05);

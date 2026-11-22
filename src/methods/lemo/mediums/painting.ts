@@ -32,6 +32,7 @@ function draw(
   h: number,
   content: unknown,
   style: LemoPack | null,
+  duration: number,
 ): void {
   const c = content as PaintingContent | undefined;
   if (!c) return;
@@ -39,9 +40,24 @@ function draw(
   const S = w / 1080;
   const pal = style ? stylePalette(style.slug) : housePalette();
   const slug = style ? style.slug : "";
-  const h1 = style ? hash(slug) : 0.45;
-  const h2 = style ? hash(slug, 7) : 0.6;
   const seed = (c.seed ?? 1) >>> 0;
+  const num = style ? style.num : 9;
+
+  // Composition traits: horizon band, sun presence/placement, ridge count,
+  // paper tone, vignette and title anchor. Material still comes from the slug.
+  const horizonMode = num % 4;
+  const sunMode = Math.floor(num / 2) % 3;
+  const ridgeCount = 2 + (Math.floor(num / 3) % 3);
+  const ridgeAmp = 0.022 + hash(slug, 5) * 0.045;
+  const paperTone = num % 5;
+  const vigMode = Math.floor(num / 4) % 2;
+  const titleMode = num % 3;
+
+  const IN = clamp(0.44 + duration * 0.03, 0.4, 0.7);
+  const OUT = clamp(0.26 + duration * 0.02, 0.25, 0.45);
+  const enter = easeInOutCubic(clamp(t / IN, 0, 1));
+  const exit = easeInOutCubic(clamp((duration - t) / OUT, 0, 1));
+  const artAlpha = enter * (0.55 + 0.45 * exit);
 
   const isDark = /ink-wash|shadow|stained|lantern/.test(slug);
   const isStained = /stained/.test(slug);
@@ -54,7 +70,9 @@ function draw(
   const isCrayon = /crayon|colored-pencil/.test(slug);
   const isImpasto = /impasto/.test(slug);
 
-  const paper = isDark ? "#1a1512" : isCrayon ? "#f2e8d8" : "#ece0c6";
+  const paperLight =
+    paperTone === 1 ? "#e7ddc9" : paperTone === 2 ? "#f0e6cf" : paperTone === 3 ? "#e9e2d2" : paperTone === 4 ? "#efe2c8" : "#ece0c6";
+  const paper = isDark ? "#1a1512" : isCrayon ? "#f2e8d8" : paperLight;
   const ink = isDark ? pal.text : pal.ink;
   const accent = pal.accent;
 
@@ -77,13 +95,28 @@ function draw(
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Washes: three soft colour fields, placed by the slug.
+  // Camera: the painted sheet pushes in and drifts for the whole segment, so
+  // the hold is a moving artwork rather than a finished still. Everything from
+  // the washes to the last brush stroke lives inside this transform.
+  const push = 1 + 0.012 * enter + 0.08 * clamp((t - IN) / Math.max(0.8, duration - IN), 0, 1);
+  ctx.save();
+  ctx.globalAlpha = artAlpha;
+  ctx.translate(
+    w / 2 + Math.sin(t * 0.45) * 9 * S,
+    h / 2 + Math.cos(t * 0.33) * 6 * S + (1 - exit) * -h * 0.02,
+  );
+  ctx.scale(push, push);
+  ctx.translate(-w / 2, -h / 2);
+
+  // Washes: three soft colour fields, placed by the slug. They bloom open
+  // through the entrance and breathe slowly on the hold.
   for (let i = 0; i < 3; i++) {
-    const x = w * (0.15 + hash(`${slug}:w${i}`, 3) * 0.7);
-    const y = h * (0.18 + hash(`${slug}:w${i}`, 9) * 0.42);
-    const r = w * (0.26 + hash(`${slug}:w${i}`, 13) * 0.22);
+    const bloom = 0.8 + 0.2 * enter + 0.04 * Math.sin(t * 0.8 + i);
+    const x = w * (0.15 + hash(`${slug}:w${i}`, 3) * 0.7) + Math.sin(t * 0.5 + i) * 12 * S;
+    const y = h * (0.18 + hash(`${slug}:w${i}`, 9) * 0.42) + Math.cos(t * 0.4 + i) * 8 * S;
+    const r = w * (0.26 + hash(`${slug}:w${i}`, 13) * 0.22) * bloom;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    ctx.globalAlpha = isDark ? 0.10 : 0.16;
+    ctx.globalAlpha = (isDark ? 0.10 : 0.16) * (0.45 + 0.55 * enter) * (0.9 + 0.1 * Math.sin(t * 1.1 + i));
     g.addColorStop(0, i === 0 ? accent : i === 1 ? pal.text : pal.ink);
     g.addColorStop(0.65, i === 0 ? accent : pal.text);
     g.addColorStop(1, "rgba(0,0,0,0)");
@@ -92,42 +125,58 @@ function draw(
     ctx.globalAlpha = 1;
   }
 
-  // Hills: three layered ridges with a slow parallax drift.
-  const horizon = h * (0.54 + h1 * 0.06);
-  for (let layer = 0; layer < 3; layer++) {
-    const y0 = horizon + layer * h * 0.075;
+  // Hills: 2-4 layered ridges, horizon set by the pack, slow parallax.
+  const horizon = h * (0.36 + horizonMode * 0.12);
+  const ridgeStep = h * 0.22 / ridgeCount;
+  for (let layer = 0; layer < ridgeCount; layer++) {
+    ctx.save();
+    ctx.translate(
+      Math.sin(t * 1.15 + layer * 0.7) * (14 + layer * 12) * S,
+      (1 - enter) * h * 0.09 + (1 - exit) * -h * 0.025,
+    );
+    const y0 = horizon + layer * ridgeStep;
     ctx.beginPath();
-    ctx.moveTo(0, h);
-    ctx.lineTo(0, y0);
+    ctx.moveTo(-8 * S, h + 8 * S);
+    ctx.lineTo(-8 * S, y0);
     for (let x = 0; x <= w; x += w / 24) {
       const n =
-        Math.sin(x / w * 5.5 + layer * 1.7 + t * 0.05) * h * (0.055 - layer * 0.01) +
+        Math.sin(x / w * 5.5 + layer * 1.7 + t * 0.05) * h * ridgeAmp +
         Math.sin(x / w * 11 + layer) * h * 0.018;
       ctx.lineTo(x, y0 + n);
     }
-    ctx.lineTo(w, h);
+    ctx.lineTo(w + 8 * S, h + 8 * S);
     ctx.closePath();
-    ctx.globalAlpha = isDark ? 0.5 : 0.22 + layer * 0.14;
-    ctx.fillStyle = layer === 0 ? accent : layer === 1 ? pal.text : pal.ink;
-    if (isDark) ctx.fillStyle = ["#241d18", "#2f241b", "#3a2b1f"][layer]!;
+    const layerAlpha = (0.22 + layer * 0.14) * (1 + 0.18 * Math.sin(t * 1.3 + layer * 1.7));
+    ctx.globalAlpha = isDark ? 0.5 : clamp(layerAlpha, 0.08, 0.8);
+    const darkTones = ["#241d18", "#2f241b", "#3a2b1f", "#453322"];
+    ctx.fillStyle = layer === 0 ? accent : layer === ridgeCount - 1 ? pal.ink : pal.text;
+    if (isDark) ctx.fillStyle = darkTones[layer % 4]!;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // The sun: present on two of three packs, small-high or large-low, with a
+  // wet pigment edge. Its absence is a composition axis of its own.
+  const sunP = easeInOutCubic(clamp((t - 0.12) / 0.6, 0, 1));
+  const sx = w * (0.18 + hash(slug, 11) * 0.64) + Math.sin(t * 0.85) * 15 * S;
+  const sy =
+    sunMode === 2
+      ? horizon - h * 0.055
+      : h * (0.27 + hash(slug, 17) * 0.09) + Math.cos(t * 0.7) * 10 * S;
+  const sr = (sunMode === 2 ? w * 0.13 : w * 0.07) * (0.5 + 0.5 * sunP);
+  if (sunMode > 0) {
+    ctx.globalAlpha = (isDark ? 0.85 : 0.7) * sunP;
+    ctx.fillStyle = isUkiyoe ? "#e8d9b8" : accent;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.18 * sunP;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 1.12, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-
-  // The sun: a disc of pigment with a wet edge.
-  const sx = w * (0.26 + h2 * 0.48);
-  const sy = horizon - h * (0.16 + h1 * 0.08);
-  const sr = w * (0.09 + h2 * 0.035);
-  ctx.globalAlpha = isDark ? 0.85 : 0.7;
-  ctx.fillStyle = isUkiyoe ? "#e8d9b8" : accent;
-  ctx.beginPath();
-  ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 0.18;
-  ctx.beginPath();
-  ctx.arc(sx, sy, sr * 1.12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
 
   if (isStained) {
     // Leading: dark curves, bright arches.
@@ -284,15 +333,39 @@ function draw(
     }
   }
 
-  // Brush strokes: short, opaque marks along the ridge line.
+  // Cloud shadow and a light break: two broad bands drift across the sheet
+  // through the hold. One reads on light paper, the other on dark grounds, so
+  // the painting keeps a large-scale movement after the entrance.
+  const cloudX = w * (((t * 0.14) % 1.4) - 0.2);
+  const cloudW = w * 0.5;
+  const cloudG = ctx.createLinearGradient(cloudX - cloudW / 2, 0, cloudX + cloudW / 2, 0);
+  cloudG.addColorStop(0, "rgba(40,28,18,0)");
+  cloudG.addColorStop(0.5, "rgba(40,28,18,0.10)");
+  cloudG.addColorStop(1, "rgba(40,28,18,0)");
+  ctx.fillStyle = cloudG;
+  ctx.fillRect(cloudX - cloudW / 2, 0, cloudW, h);
+  const breakX = cloudX - w * 0.32;
+  const breakG = ctx.createLinearGradient(breakX - cloudW / 2, 0, breakX + cloudW / 2, 0);
+  breakG.addColorStop(0, "rgba(255,240,210,0)");
+  breakG.addColorStop(0.5, "rgba(255,240,210,0.09)");
+  breakG.addColorStop(1, "rgba(255,240,210,0)");
+  ctx.fillStyle = breakG;
+  ctx.fillRect(breakX - cloudW / 2, 0, cloudW, h);
+
+  // Brush strokes: short, opaque marks along the ridge line. They draw on
+  // progressively, in reading order, so the surface is painted rather than
+  // revealed.
+  const drawP = easeInOutCubic(clamp((t - 0.18) / Math.max(0.9, duration * 0.4), 0, 1));
   const strokes = isImpasto ? 130 : isCrayon ? 110 : isSketch ? 60 : 78;
   const brush = RNG(seed ^ 0x2b7e);
   for (let i = 0; i < strokes; i++) {
     const x = brush() * w;
     const y = horizon - h * 0.12 + brush() * h * 0.34;
-    const len = (8 + brush() * 34) * S;
+    const sp = clamp((drawP - (i / Math.max(1, strokes)) * 0.75) / 0.3, 0, 1);
+    if (sp <= 0) continue;
+    const len = (8 + brush() * 34) * S * sp;
     const ang = -0.5 + brush() * 1.0;
-    ctx.globalAlpha = 0.08 + brush() * (isImpasto ? 0.34 : 0.2);
+    ctx.globalAlpha = (0.08 + brush() * (isImpasto ? 0.34 : 0.2)) * sp;
     ctx.strokeStyle = i % 5 === 0 ? ink : i % 3 === 0 ? pal.text : accent;
     ctx.lineWidth = (isImpasto ? 5 : isCrayon ? 3.2 : 2.2) * S * (0.6 + brush() * 0.9);
     ctx.lineCap = "round";
@@ -300,13 +373,13 @@ function draw(
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(
       x + Math.cos(ang) * len * 0.5,
-      y + Math.sin(ang) * len * 0.5 - 2 * S,
+      y + Math.sin(ang) * len * 0.5 - 2 * S * sp,
       x + Math.cos(ang) * len,
       y + Math.sin(ang) * len,
     );
     ctx.stroke();
     if (isImpasto) {
-      ctx.globalAlpha = 0.18;
+      ctx.globalAlpha = 0.18 * sp;
       ctx.strokeStyle = "rgba(255,255,255,0.7)";
       ctx.lineWidth = 1.2 * S;
       ctx.beginPath();
@@ -317,6 +390,7 @@ function draw(
   }
   ctx.globalAlpha = 1;
   ctx.lineCap = "butt";
+  ctx.restore();
 
   // Paper tooth: fine grain and a few fibres.
   const grain = RNG(seed ^ (Math.floor(t * 10) % 9973));
@@ -341,24 +415,32 @@ function draw(
   // Very soft vignette; the edge stays paper-bright.
   const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.4, w * 0.5, h * 0.48, w * 1.1);
   vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, isDark ? "rgba(0,0,0,0.16)" : "rgba(60,40,20,0.10)");
+  vig.addColorStop(1, isDark ? `rgba(0,0,0,${vigMode ? 0.2 : 0.1})` : `rgba(60,40,20,${vigMode ? 0.14 : 0.06})`);
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
 
-  // Type, top third: a small serif title and a hairline rule.
-  ctx.textAlign = "left";
+  // Type: top-left, top-right, or bottom-left, with a hairline rule.
+  const typeP = easeInOutCubic(clamp((t - 0.5) / 0.55, 0, 1));
+  const titleX = titleMode === 1 ? w * 0.9 : w * 0.1;
+  const titleY = titleMode === 2 ? h * 0.86 : h * 0.1;
+  const titleInk = isDark || isGilded || isShadow ? "#f4ead6" : "#231a12";
+  ctx.save();
+  ctx.globalAlpha = artAlpha * typeP;
+  ctx.translate((1 - typeP) * -14 * S, (1 - exit) * -12 * S);
+  ctx.textAlign = titleMode === 1 ? "right" : "left";
   ctx.textBaseline = "top";
-  ctx.fillStyle = isDark || isGilded || isShadow ? "#f4ead6" : "#231a12";
+  ctx.fillStyle = titleInk;
   ctx.font = `italic ${46 * S}px Georgia, serif`;
   const title = c.title.length > 28 ? c.title.slice(0, 27) + "…" : c.title;
-  ctx.fillText(title, w * 0.1, h * 0.1);
+  ctx.fillText(title, titleX, titleY);
   ctx.fillStyle = isDark || isGilded || isShadow ? "rgba(244,234,214,0.65)" : "rgba(35,26,18,0.65)";
-  ctx.fillRect(w * 0.1, h * 0.1 + 58 * S, w * 0.2, 1.5 * S);
+  ctx.fillRect(titleX - (titleMode === 1 ? w * 0.2 : 0), titleY + 58 * S, w * 0.2 * typeP, 1.5 * S);
   if (c.line) {
     ctx.font = `${20 * S}px Georgia, serif`;
     const line = c.line.length > 46 ? c.line.slice(0, 45) + "…" : c.line;
-    ctx.fillText(line, w * 0.1, h * 0.1 + 70 * S);
+    ctx.fillText(line, titleX, titleY + 70 * S);
   }
+  ctx.restore();
 }
 
 registerMedium({

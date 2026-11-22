@@ -18,6 +18,17 @@ test("every medium draw inlines cleanly (no local functions, no __name)", () => 
   }
 });
 
+/**
+ * Duration is part of the draw contract, not a scene global: the renderer
+ * passes the segment's own length so entrance, hold and exit fit every beat.
+ * A draw that drops the parameter would silently fall back to a fixed hold.
+ */
+test("every medium draws with the segment duration as its 7th argument", () => {
+  for (const m of Object.values(MEDIUMS)) {
+    assert.equal(m.draw.length, 7, `${m.id} does not accept the segment duration`);
+  }
+});
+
 test("the library is still 99 packs over 10 mediums, 96 usable", () => {
   assert.equal(LEMO_PACKS.length, 99);
   assert.equal(LEMO_USABLE.length, 96);
