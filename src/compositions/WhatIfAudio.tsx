@@ -12,16 +12,16 @@
 import * as React from "react";
 import { Sequence } from "remotion";
 import type { ShotSpec } from "../generator/spec.schema";
-import { CompositionAudio } from "./WhatIfVideo/audio";
+import { CompositionAudio, type AudioLayer } from "./WhatIfVideo/audio";
 import { introFrames, storyFrames } from "./brand/length";
 
-export const WhatIfAudio: React.FC<{ spec: ShotSpec }> = ({ spec }) => {
+export const WhatIfAudio: React.FC<{ spec: ShotSpec; layer?: AudioLayer }> = ({ spec, layer }) => {
   const fps = spec.fps ?? 30;
   const intro = introFrames(spec, fps);
-  if (intro === 0) return <CompositionAudio spec={spec} fps={fps} />;
+  if (intro === 0) return <CompositionAudio spec={spec} fps={fps} layer={layer} />;
   return (
     <Sequence from={intro} durationInFrames={storyFrames(spec, fps)} name="Video sound">
-      <CompositionAudio spec={spec} fps={fps} />
+      <CompositionAudio spec={spec} fps={fps} layer={layer} />
     </Sequence>
   );
 };

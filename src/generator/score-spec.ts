@@ -9,6 +9,7 @@
  */
 /* eslint-disable @remotion/non-pure-animation */
 import { z } from "zod";
+import { videoSeconds, type ShotSpec } from "./spec.schema";
 
 /** One section of the score. */
 export const ScoreSectionSchema = z.object({
@@ -45,6 +46,98 @@ export const ScoreSchema = z.object({
   soundEffects: z.boolean().default(true),
 });
 export type ScoreSpec = z.infer<typeof ScoreSchema>;
+
+/** The moods a score climbs through. Each maps to library tags in audio-resolve. */
+export const SCORE_MOODS = ["wonder", "twilight", "pressure", "wreck", "hadal", "resolve"] as const;
+export type ScoreMood = (typeof SCORE_MOODS)[number];
+
+/** Transition cue per section change, in a fixed order (impact on a heavy low point). */
+const TRANSITION_CYCLE = ["whoosh", "riser", "impact", "sub-drop"] as const;
+
+/** What a score needs from a spec: its length, its cues, and whether it dives. */
+export interface ScoreSource {
+  /** Film length in seconds. */
+  duration: number;
+  /** Story/voice cue starts in seconds, ascending, > 0. */
+  cues: number[];
+  /** A depth film (the dive's bed and arc). */
+  depth?: boolean;
+}
+
+/**
+ * Build a cinematic score from a film's own structure.
+ *
+ * Sections begin at the film's real cues (timed story beats, else caption
+ * starts, else scene cuts), so every transition lands on a beat rather than on
+ * a guessed bar line. The mood and gain follow a fixed arc: open bright, cool
+ * through the surface, darken with depth, release at the close. A film with no
+ * usable cues becomes one section — honest, not invented.
+ */
+export function scoreFrom(source: ScoreSource): ScoreSpec {
+  const duration = Math.max(0.5, source.duration);
+  const sorted = [...new Set(source.cues.filter((t) => Number.isFinite(t) && t > 0.15 && t < duration - 0.15))].sort(
+    (a, b) => a - b,
+  );
+  // At most one section every ~2 s: more music changes than that is noise.
+  // Compare with the last cue kept, so a run of close cues cannot slip one in.
+  const cuts: number[] = [];
+  for (const t of sorted) {
+    if (t < 2) continue;
+    if (cuts.length && t - cuts[cuts.length - 1]! < 2) continue;
+    cuts.push(t);
+  }
+  const bounds = [0, ...cuts, duration];
+  const count = bounds.length - 1;
+
+  const sections: ScoreSection[] = [];
+  for (let i = 0; i < count; i++) {
+    const from = bounds[i]!;
+    const to = bounds[i + 1]!;
+    const frac = count > 1 ? i / (count - 1) : 0;
+    const mood = SCORE_MOODS[Math.min(SCORE_MOODS.length - 1, Math.round(frac * (SCORE_MOODS.length - 1)))];
+    // Bright and present at the surface, thinning by about 6 dB with depth, a
+    // soft release at the close. The library pick already sits at the music
+    // target, so these are a musical arc, not a second attenuation.
+    const gain = count === 1 ? 0.9 : i === count - 1 ? 0.5 : Number((0.95 - 0.5 * frac).toFixed(2));
+    sections.push({
+      from,
+      to,
+      mood,
+      gain,
+      duckUnderVoice: true,
+      transition: i === 0 ? "none" : TRANSITION_CYCLE[(i - 1) % TRANSITION_CYCLE.length]!,
+      transitionAt: 0,
+    });
+  }
+
+  return {
+    sections,
+    bed: { mood: "ocean_waves", gain: source.depth ? 0.35 : 0.3 },
+    voiceDuck: 0.5,
+    soundEffects: true,
+  };
+}
+
+/** The cue starts a spec offers: timed story beats, else caption starts, else scene cuts. */
+export function scoreCues(spec: {
+  story?: { beats?: Array<{ from?: number }> };
+  captions?: Array<{ from: number }>;
+  scenes?: Array<{ from: number }>;
+}): number[] {
+  const timed = (spec.story?.beats ?? []).map((b) => b.from).filter((t): t is number => typeof t === "number" && t > 0.15);
+  const source = timed.length >= 2 ? timed : (spec.captions ?? []).map((c) => c.from).filter((t) => t > 0.15);
+  const cuts = source.length >= 2 ? source : (spec.scenes ?? []).map((s) => s.from).filter((t) => t > 0.15);
+  return [...new Set(cuts)].sort((a, b) => a - b);
+}
+
+/** The score for a real spec: its length, its cues, and whether it dives. */
+export function scoreFromSpec(spec: ShotSpec): ScoreSpec {
+  return scoreFrom({
+    duration: videoSeconds(spec),
+    cues: scoreCues(spec),
+    depth: spec.data?.kind === "depth",
+  });
+}
 
 /** One placed audio event: a cue at a specific time. */
 export interface AudioEvent {
@@ -85,6 +178,21 @@ export function transitionEvents(
     });
   }
   return events;
+}
+
+/** The music cues a score asks for: one per section, at the section's own gain. */
+export function scoreMusic(score: ScoreSpec): Array<{ mood: string; from: number; to: number; gain: number }> {
+  return score.sections.map((s) => ({ mood: s.mood, from: s.from, to: s.to, gain: s.gain }));
+}
+
+/**
+ * The score's transition one-shots, one at each section start (the section's
+ * own cue). The beats handed to `transitionEvents` are the section starts
+ * themselves, so a transition can never drift off its cue.
+ */
+export function scoreTransitionEvents(score: ScoreSpec): AudioEvent[] {
+  const beats = score.sections.map((s, i) => ({ id: `section-${i}`, at: s.from, say: s.mood }));
+  return transitionEvents(score, beats);
 }
 
 /** The dive's cinematic score: continuous depth-aware bed + building music.

@@ -806,13 +806,23 @@ User goal: move the Burj Khalifa right / Everest left without regenerating the w
 
 The target (< 60 s per composition edit) is met at 18.7 s. The audio stream is not touched because this stage writes silent picture; the mix is muxed later from the soundtrack cache keyed by the audio hash.
 
-### 16.2 Sound (Phase S)
+### 16.2 Sound (Phase S) — built and measured (2026-11-22)
 
-User feedback: ocean waves + rumble deep is not a film soundtrack. Plan:
+User feedback: ocean waves + rumble deep is not a film soundtrack.
 
-- Curate ~15–20 recorded music tracks + ~40 SFX (FreePD, Pixabay, Mixkit, Scott Buckley, Kevin MacLeod — CC0 / CC-BY with credit). Licence + credit metadata per file; credits generated for the publish pack.
-- Score spec: sections, an arc that builds to the final stop, ducking under voice. Risers / impacts / whooshes / sub-drops auto-placed on beats.
-- Stems: music / ambience / SFX / voice, each measured separately, one master at −14 LUFS / −1 dBTP.
-- Re-cut the dive with a continuous depth-aware bed (surface → pressure → wreck creaks → near-silence) and user listening sign-off.
+- **Score spec** (`src/generator/score-spec.ts`): `scoreFromSpec` builds sections from the film's own cues — timed story beats, else caption starts, else scene cuts — so every change lands on a beat. The arc runs `wonder → twilight → pressure → wreck → hadal → resolve`, thinning about 6 dB with depth and releasing at the close. `audio.scored: true` opts a film in; absent, the old single music pick and scene-cut whooshes are byte-for-byte unchanged.
+- **A real transition per cue:** each section change maps its cue (`whoosh`, `riser`, `impact`, `sub-drop`) to a library sound and, with no library hit, its own synthesized fallback (`whoosh_dissolve`, `rise_short`, `impact_soft_bodies`, `rumble_deep`). Before this, a transition with no file fell back to a whoosh, so a riser could sound like a whoosh.
+- **Stems** (`src/generator/render/stems.ts`): the same resolved spec is rendered once per layer through `WhatIfAudio`'s `layer` prop. Each stem keeps the full mix's gains and ducking, is brought to its design loudness (`audio-stems.ts`), and is verified within 3 LU. The stems are a measurement artifact; the master is still the one full mix.
+- A section change no longer restarts the track that is already playing: while the mood has another usable track, the resolver takes it.
 
-**Owner:** main session (crosses method B + shared audio files).---
+**Measured** (`npx tsx scripts/cinematic-check.ts --run demo-depth-cinematic-v5`, 30 s, 1080×1920):
+
+| Check | Result |
+|---|---|
+| Score sections | 8, covering 0–30 s with no gap |
+| Designed transitions | **7**, all **7** on a cue: whoosh@3.0 riser@7.0 impact@11.0 sub-drop@15.0 whoosh@19.0 riser@23.0 impact@27.0 |
+| Stems | music **−23.1**/−23 · ambience **−27.5**/−26 · sfx **−20.2**/−20 · voice **−15.2**/−16 LUFS · all four present and within 3 LU |
+| Final master | **−14.0 LUFS**, **−1.0 dBTP** |
+| Picture / stills | 8/8 stills PASS; 1080×1920 H.264, 30.02 s, audio stream present |
+
+The gate is measurement-only; no one has listened to the new mix yet, so the listening sign-off is still open. The four stems are in `output/demo-depth-cinematic-v5/stems/`.

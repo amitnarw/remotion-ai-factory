@@ -60,11 +60,25 @@ The existing `audio-resolve.ts` already:
 - Adds whooshes at scene cuts
 - Measures voice lines
 
-Phase S adds on top:
-- **Score spec** (`src/generator/score-spec.ts`): sections with mood/gain/transition, auto-placed on beats
-- **Stems** (`src/generator/audio-stems.ts`): separate music/ambience/SFX/voice files, measurable independently
-- **Dive-specific bed**: continuous `ocean_bed` that evolves surface → pressure → wreck → hadal
-- **Dive SFX**: bubbles at surface, creaks at 100–1000 m, impacts below 1000 m, rumble at 3800 m
+Phase S adds on top, and is now wired (2026-11-22):
+- **Score spec** (`src/generator/score-spec.ts`): `scoreFromSpec` places sections on the film's own cues (timed story beats → caption starts → scene cuts), with a `wonder → twilight → pressure → wreck → hadal → resolve` arc and a designed transition per cue. `audio.scored: true` opts in; absent, the old pick is unchanged.
+- **Transitions:** `whoosh` → `whoosh_dissolve`, `riser` → `rise_short`, `impact` → `impact_soft_bodies`, `sub-drop` → `rumble_deep`. A library match wins; otherwise the sound's own synthesized file plays (never a silent or wrong cue).
+- **Stems** (`src/generator/render/stems.ts`): music / ambience / SFX / voice are each rendered from the same resolved spec through `WhatIfAudio` + `CompositionAudio`'s `layer` prop, so gains and ducking are identical to the mix. Each is brought to its target (music −23, ambience −26, SFX −20, voice −16 LUFS) and `verifyStems` requires all four within 3 LU. They are diagnostic: the master is still the one full mix.
+- **Bed:** the score's bed joins only when the film has no bed with that tag; a curated surface/deep pair is not doubled.
+
+## Measured (30 s depth film, 1080×1920, `demo-depth-cinematic-v5`)
+
+| Check | Result |
+|---|---|
+| Sections / transitions | 8 sections, 7 transitions, all 7 on a cue |
+| Stems | music −23.1/−23 · ambience −27.5/−26 · sfx −20.2/−20 · voice −15.2/−16 LUFS |
+| Final master | −14.0 LUFS, −1.0 dBTP |
+| SFX / beds / music | 8/8 cues resolved (3 library, 5 synth) · 2/2 beds playable · 8/8 music sections have a file |
+| Picture | 8/8 stills PASS, 1080×1920 H.264, 30.02 s |
+
+The score's music sits low in the lossless mix (raw music stem −35.8 LUFS, raised by the master) because the library picks are quiet and `gainFor` caps its boost; that is a library-mastering limit, unchanged from before this phase. A listening sign-off on the mix is still the user's to give.
+
+`DIVE_SCORE` / `diveSfxEvents` remain hand-written 30 s alternatives; nothing imports them. The generated score (`scoreFromSpec`) is what the film uses, so a different cut gets its own score instead of the dive's fixed one.
 
 ## Publish pack credits
 

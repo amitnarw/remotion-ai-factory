@@ -128,6 +128,7 @@ async function main() {
     const mux = await muxSoundtrack(mixSpec, id, out, {
       quality: mixSpec.settings?.quality,
       log: (line) => console.log(line),
+      stems: true,
     });
     console.log(`[mux] ${mux.reused ? "reused" : "rendered"} in ${mux.seconds.toFixed(1)}s`);
     writeFileSync(join(videoDir, "spec.resolved.json"), JSON.stringify(mixSpec, null, 2));
@@ -187,6 +188,27 @@ async function main() {
       ok: mixMusic.length > 0 && mixMusicResolved === mixMusic.length,
     });
 
+    // The score: sections and a designed transition, each on the film's own cue.
+    const designed = ar.score?.transitions ?? [];
+    const onBeat = designed.filter((t) => t.onBeat).length;
+    rows.push({
+      check: "score transitions",
+      value: ar.score
+        ? `${ar.score.sections} sections · ${designed.length} designed · ${onBeat} on a cue · ${designed.map((t) => `${t.cue}@${t.t.toFixed(1)}`).join(" ")}`
+        : "no score (audio.scored is not set)",
+      ok: !!ar.score && designed.length >= 4 && onBeat === designed.length,
+    });
+
+    // The four stem layers, each brought to its design loudness and measured.
+    const stems = mux.stems;
+    rows.push({
+      check: "stems",
+      value: stems
+        ? stems.layers.map((l) => `${l.layer} ${l.lufs === null ? "SILENT" : l.lufs.toFixed(1)}/${l.target}${l.within ? "" : " OFF"}`).join(" · ")
+        : "not rendered",
+      ok: !!stems?.ok,
+    });
+
     // Voice: every non-hook line ends inside its caption window and inside the
     // film. The hook voice plays without a caption (matches the animation
     // film's pattern: hook text is spoken, not captioned).
@@ -232,6 +254,7 @@ async function main() {
         music: (mixSpec.audio?.music ?? []).map((m) => ({ mood: m.mood, file: m.file ?? null, gain: m.gain ?? null })),
       },
       master: { before: master.before, after: master.after },
+      stems: mux.stems ?? null,
     };
     writeFileSync(join(videoDir, "audio-report.json"), JSON.stringify(audioReport, null, 2));
 

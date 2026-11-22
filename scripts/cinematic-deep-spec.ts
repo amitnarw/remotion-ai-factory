@@ -129,6 +129,9 @@ const spec = {
   captions,
   audio: {
     narration: { enabled: true, engine: "voxcpm2", voice: "narrator-calm" },
+    // The film's own cues drive the score: one music section per stop, a bed,
+    // and a designed transition on each stop (audio-resolve.ts).
+    scored: true,
     music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
     ambient: [
       { tag: "ocean_waves", from: 0, to: 4.5, vol: 0.5, fadeOut: 2.5 },

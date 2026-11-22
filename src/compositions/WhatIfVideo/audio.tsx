@@ -12,9 +12,13 @@ import { Audio, Sequence, interpolate, staticFile } from "remotion";
 import { secToFrame } from "../../generator/timing";
 import { ShotSpec } from "../../generator/spec.schema";
 
+export type AudioLayer = "music" | "ambience" | "sfx" | "voice";
+
 interface CompositionAudioProps {
   spec: ShotSpec;
   fps: number;
+  /** Render only this stem (stems.ts). Absent: the full mix, as always. */
+  layer?: AudioLayer;
 }
 
 const DUCK_DEPTH = 0.6; // 1 - 0.6 = 0.4 of the level, about -8 dB under speech
@@ -71,7 +75,7 @@ function warmUp(volume: number | ((f: number) => number)): (f: number) => number
   };
 }
 
-export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps }) => {
+export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps, layer }) => {
   const events = spec.events ?? [];
   const audio = spec.audio ?? {};
   const soundEffects = audio.soundEffects ?? true;
@@ -81,10 +85,12 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps })
   const transitions = soundEffects ? audio.transitions ?? [] : [];
   const duration = Math.max(...spec.scenes.map((s) => s.to));
   const duck = duckFactor(voiceFiles);
+  // A stem render plays one layer; the full mix plays all of them.
+  const on = (l: AudioLayer) => layer === undefined || layer === l;
 
   return (
     <>
-      {soundEffects ? events.flatMap((ev, ei) =>
+      {on("sfx") && soundEffects ? events.flatMap((ev, ei) =>
         (ev.sfx ?? []).map((cue, i) => {
           const at = secToFrame((cue.at ?? ev.t) as number, fps);
           const to = cue.to ? secToFrame(cue.to as number, fps) : undefined;
@@ -106,13 +112,13 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps })
         }),
       ) : null}
 
-      {transitions.map((tr, i) => (
+      {on("sfx") ? transitions.map((tr, i) => (
         <Sequence key={`cut-${i}`} from={Math.max(0, secToFrame(tr.t, fps))}>
           <Audio src={tr.file ? staticFile(tr.file) : staticFile("sfx/whoosh_dissolve.wav")} volume={tr.gain ?? 1} />
         </Sequence>
-      ))}
+      )) : null}
 
-      {ambient.map((bed, i) => {
+      {on("ambience") ? ambient.map((bed, i) => {
         const fromFrame = secToFrame(bed.from, fps);
         const toFrame = bed.to ? secToFrame(bed.to, fps) : undefined;
         // A library bed is already at its target loudness (gain), so `vol` is a
@@ -144,9 +150,9 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps })
             />
           </Sequence>
         );
-      })}
+      }) : null}
 
-      {music.map((m, i) => {
+      {on("music") ? music.map((m, i) => {
         if (!m.file) return null;
         const fromFrame = secToFrame(m.from, fps);
         const end = m.to ?? duration;
@@ -171,16 +177,16 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps })
             />
           </Sequence>
         );
-      })}
+      }) : null}
 
-      {voiceFiles.map((vf, i) => {
+      {on("voice") ? voiceFiles.map((vf, i) => {
         const at = secToFrame(vf.at ?? 0, fps);
         return (
           <Sequence key={`voice-${i}`} from={Math.max(0, at)}>
             <Audio src={staticFile(vf.file)} volume={warmUp(vf.gain ?? VOICE_DEFAULT_GAIN)} />
           </Sequence>
         );
-      })}
+      }) : null}
     </>
   );
 };

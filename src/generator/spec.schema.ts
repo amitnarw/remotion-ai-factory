@@ -701,6 +701,11 @@ export const ShotSpecSchema = z.object({
        *  one-shot SFX cue (hook pop, counter pops, world hits, ...), leaving
        *  music, beds and voice untouched. */
       soundEffects: z.boolean().optional(),
+      /** Use the cinematic score derived from the film's own cues
+       *  (score-spec.ts scoreFromSpec): music sections, an ambience bed and a
+       *  transition one-shot on each cue. Absent/false keeps the old single
+       *  music pick and scene-cut whooshes, byte for byte. */
+      scored: z.boolean().optional(),
     })
     .optional(),
 });

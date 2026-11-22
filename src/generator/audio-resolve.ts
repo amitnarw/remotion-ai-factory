@@ -21,6 +21,7 @@ import type { ShotSpec } from "./spec.schema";
 import { isFlightCut } from "./pipeline/transitions";
 import { isDeviceTag, warpAudio, type WarpReport } from "./audio-warp";
 import { roomAudio, roomEnabled, type RoomReport } from "./audio-room";
+import { scoreCues, scoreFromSpec, scoreMusic, scoreTransitionEvents } from "./score-spec";
 
 const ROOT = process.cwd();
 
@@ -200,6 +201,29 @@ export const MOOD_TAGS: Record<string, string[]> = {
   scifi: ["sci-fi", "tech", "electronic"],
 };
 
+/**
+ * Moods only a cinematic score asks for (score-spec.ts SCORE_MOODS). Kept
+ * apart from MOOD_TAGS so the writer's vocabulary, the registry's moods and
+ * the prompts do not grow when the score gains a mood. Every word here is a
+ * word the library already uses, so a score can never pick a mood with no track.
+ */
+export const SCORE_MOOD_TAGS: Record<string, string[]> = {
+  wonder: ["uplifting", "epic"],
+  twilight: ["ambient", "mysterious"],
+  pressure: ["tense", "suspense"],
+  wreck: ["emotional", "sad"],
+  hadal: ["ambient", "mysterious"],
+  resolve: ["emotional", "uplifting"],
+};
+
+/** A score transition names a sound the library or a synth fallback can play. */
+const SCORE_TRANSITION_SOUND: Record<string, { cue: string; synth: string }> = {
+  whoosh: { cue: "whoosh_dissolve", synth: "sfx/whoosh_dissolve.wav" },
+  riser: { cue: "rise_short", synth: "sfx/rise_short.wav" },
+  impact: { cue: "impact_soft_bodies", synth: "sfx/impact_soft_bodies.wav" },
+  "sub-drop": { cue: "rumble_deep", synth: "sfx/rumble_deep.wav" },
+};
+
 export interface AudioReport {
   sfxLibrary: number;
   sfxSynth: number;
@@ -218,6 +242,14 @@ export interface AudioReport {
   bulletTime?: WarpReport;
   /** Room and distance (audio-room.ts): each world sound's space and distance. Absent when the switch is off. */
   room?: RoomReport;
+  /** The cinematic score this film opted into (audio.scored): its sections,
+   *  bed, and the designed transition at each cue. Absent on the old path. */
+  score?: {
+    sections: number;
+    moods: string[];
+    bed: string | null;
+    transitions: Array<{ t: number; cue: string; onBeat: boolean }>;
+  };
 }
 
 /** Gain (linear) that brings an entry to its target loudness without clipping. */
@@ -297,9 +329,20 @@ export function resolveAudio(input: ShotSpec, seed: string, opts: { room?: boole
   }
 
   const audio: SpecAudio = spec.audio ?? {};
+  const duration = Math.max(...spec.scenes.map((s) => s.to));
+  const soundOff = spec.audio?.soundEffects === false;
+  // An opt-in cinematic score: sections from the film's own cues (beats, else
+  // captions, else cuts), a bed, and a transition at each cue. Absent, every
+  // line below takes its old path.
+  const score = audio.scored === true ? scoreFromSpec(spec) : null;
 
   // Beds (ambience). Every bed loops; the composition handles the synth fallback too.
   const beds = (audio.ambient ?? []) as Array<NonNullable<SpecAudio["ambient"]>[number] & { fadeIn?: number; fadeOut?: number }>;
+  // The score's own bed joins only when the film did not already carry a bed
+  // with that tag: a curated surface/deep pair is not doubled.
+  if (score?.bed && !beds.some((b) => b.tag === score.bed!.mood)) {
+    beds.push({ tag: score.bed.mood, from: 0, to: duration, vol: score.bed.gain });
+  }
   audio.ambient = beds.filter((bed, i) => {
     const q = queryFor(bed.tag);
     // A bed that crossfades in from the same sound (a time-lapse's level
@@ -331,22 +374,32 @@ export function resolveAudio(input: ShotSpec, seed: string, opts: { room?: boole
     return false;
   });
 
-  // Music: the spec's own cues, or one bed for the whole story from its mood
-  const duration = Math.max(...spec.scenes.map((s) => s.to));
+  // Music: the score's sections, else the spec's own cues, else one bed for
+  // the whole story from its mood.
   const given = Array.isArray(audio.music) ? audio.music : [];
-  const cues = given.length
-    ? given.map((m) => ({ mood: m.mood ?? autoMood(spec), from: m.from ?? 0, to: m.to ?? duration, gain: m.gain }))
-    : [{ mood: autoMood(spec), from: 0, to: duration, gain: undefined as number | undefined }];
+  const cues = score
+    ? scoreMusic(score)
+    : given.length
+      ? given.map((m) => ({ mood: m.mood ?? autoMood(spec), from: m.from ?? 0, to: m.to ?? duration, gain: m.gain }))
+      : [{ mood: autoMood(spec), from: 0, to: duration, gain: undefined as number | undefined }];
   audio.music = cues.map((m, i): MusicCue => {
     // A track whose opening is far quieter than itself gives way to the next
     // track of its mood (audio-library.ts quietOpening, measured from the
     // file): at the music level its first seconds were all but silent under
     // the hook. A seeded pick that opens fine is the pick it always was.
-    const sets = (MOOD_TAGS[m.mood] ?? [m.mood]).map((w) => [w]);
+    const sets = ((score ? SCORE_MOOD_TAGS : MOOD_TAGS)[m.mood] ?? [m.mood]).map((w) => [w]);
     const musicSeed = `${seed}|music|${m.mood}|${i}`;
-    const hit = pickEntry(library, ["music"], sets, musicSeed, (e) => !quietOpening(e));
+    const pick = (s: string) => pickEntry(library, ["music"], sets, s, (e) => !quietOpening(e));
+    let hit = pick(musicSeed);
+    // A section change should not restart the track that was just playing:
+    // while the mood has another track that opens well, take it. A mood with
+    // one track keeps it (the same file, a real repeat).
+    for (let k = 1; score && hit && report.music[i - 1]?.file === hit.file && k <= 4; k++) {
+      hit = pick(`${musicSeed}|alt${k}`);
+    }
     const seeded = pickEntry(library, ["music"], sets, musicSeed);
-    report.music.push({ mood: m.mood, file: hit?.file ?? null, ...(seeded && seeded !== hit ? { passedOver: seeded.file } : {}) });
+    const passedOver = seeded && seeded !== hit && quietOpening(seeded) ? { passedOver: seeded.file } : {};
+    report.music.push({ mood: m.mood, file: hit?.file ?? null, ...passedOver });
     return {
       mood: m.mood,
       file: hit?.file,
@@ -359,20 +412,43 @@ export function resolveAudio(input: ShotSpec, seed: string, opts: { room?: boole
     };
   });
 
-  // Whoosh at each scene cut (not at t=0). No library match -> the synthesized whoosh.
-  // A change of world place is filmed as a flight, and the flight is the
-  // transition: no cut whoosh under it (its other sounds stay).
-  // When sound effects are off, no cut whoosh plays: transitions stay for the
-  // composition's visual timing but produce no audio.
-  const soundOff = spec.audio?.soundEffects === false;
+  // Transitions. A scored film places one designed cue at each section start
+  // (the score's own beat); an unscored film keeps the scene-cut whoosh. A
+  // change of world place is filmed as a flight, and the flight is the
+  // transition: no cut whoosh under it (its other sounds stay). When sound
+  // effects are off, no transition plays.
   const transitions: Transition[] = [];
-  spec.scenes.forEach((s, i) => {
-    if (i === 0 || isFlightCut(s, spec.flights)) return;
-    if (soundOff) return;
-    const q = SOUND_QUERY.whoosh_dissolve;
-    const hit = pickEntry(library, q.kinds, q.sets, `${seed}|cut|${i}`);
-    transitions.push({ t: s.from, file: hit?.file, gain: hit ? gainFor(hit) : undefined });
-  });
+  if (score) {
+    const designed = scoreTransitionEvents(score);
+    const onCue = scoreCues(spec);
+    if (score.soundEffects && !soundOff) {
+      designed.forEach((ev, i) => {
+        const m = SCORE_TRANSITION_SOUND[ev.cue] ?? SCORE_TRANSITION_SOUND.whoosh!;
+        const q = queryFor(m.cue);
+        const hit = pickEntry(library, q.kinds, q.sets, `${seed}|score-transition|${i}|${m.cue}`);
+        const synth = existsSync(join(ROOT, "public", m.synth)) ? m.synth : undefined;
+        transitions.push({ t: ev.at, file: hit?.file ?? synth, gain: hit ? gainFor(hit) * ev.gain : ev.gain });
+      });
+    }
+    report.score = {
+      sections: score.sections.length,
+      moods: score.sections.map((s) => s.mood),
+      bed: score.bed?.mood ?? null,
+      transitions: designed.map((ev) => ({
+        t: ev.at,
+        cue: ev.cue,
+        onBeat: onCue.some((c) => Math.abs(c - ev.at) < 0.02),
+      })),
+    };
+  } else {
+    spec.scenes.forEach((s, i) => {
+      if (i === 0 || isFlightCut(s, spec.flights)) return;
+      if (soundOff) return;
+      const q = SOUND_QUERY.whoosh_dissolve;
+      const hit = pickEntry(library, q.kinds, q.sets, `${seed}|cut|${i}`);
+      transitions.push({ t: s.from, file: hit?.file, gain: hit ? gainFor(hit) : undefined });
+    });
+  }
   audio.transitions = transitions;
   report.transitions = transitions.length;
 

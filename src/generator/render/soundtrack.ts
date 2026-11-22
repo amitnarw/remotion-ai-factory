@@ -26,6 +26,7 @@ import { ensureBundle } from "./bundle";
 import { PublicHasher } from "./hash";
 import { audioKey } from "./plan";
 import { renderAudioTrack } from "./audio";
+import { renderStems, type StemsResult } from "./stems";
 import { audioDuration, countFrames } from "./join";
 import { encoderFor, type EncoderSettings } from "./chunks";
 
@@ -55,6 +56,8 @@ export interface MuxResult {
   frames: number;
   reused: boolean;
   seconds: number;
+  /** The four measured layers, when the caller asked for stems. */
+  stems?: StemsResult;
 }
 
 /**
@@ -66,7 +69,7 @@ export async function muxSoundtrack(
   spec: ShotSpec,
   id: string,
   silentVideo: string,
-  opts: { quality?: string; log?: (line: string) => void } = {},
+  opts: { quality?: string; log?: (line: string) => void; stems?: boolean } = {},
 ): Promise<MuxResult> {
   const t0 = Date.now();
   const log = opts.log ?? ((line: string) => console.log(line));
@@ -102,6 +105,21 @@ export async function muxSoundtrack(
       log,
     });
     hasher.save();
+
+    // The four layers, when the gate asks for them. Same resolved spec, same
+    // gains and ducking, one layer at a time (stems.ts).
+    let stems: StemsResult | undefined;
+    if (opts.stems) {
+      stems = await renderStems({
+        spec,
+        id,
+        serveUrl: bundleInfo.dir,
+        pool,
+        durationInFrames,
+        baseKey: key,
+        log,
+      });
+    }
 
     // Mux to a sibling temp file, check it, then replace the silent video.
     const tmp = join(dirname(silentVideo), `${basename(silentVideo, ".mp4")}.muxing.mp4`);
@@ -141,6 +159,7 @@ export async function muxSoundtrack(
       frames: durationInFrames,
       reused: audio.reused,
       seconds: (Date.now() - t0) / 1000,
+      stems,
     };
   } finally {
     await pool.close();

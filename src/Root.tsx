@@ -32,8 +32,12 @@ const WhatIfGravityDemo = () => <LegacyWhatIfVideo spec={gravityDemoSpec} />;
 
 /**
  * Schema for the entire props object of WhatIfVideo: { spec: ShotSpec }.
+ * `layer` is only for WhatIfAudio's stem renders; the picture ignores it.
  */
-const WhatIfVideoPropsSchema = z.object({ spec: ShotSpecSchema });
+const WhatIfVideoPropsSchema = z.object({
+  spec: ShotSpecSchema,
+  layer: z.enum(["music", "ambience", "sfx", "voice"]).optional(),
+});
 
 /** Size and length come from the spec, so a 16:9 plan opens as a 16:9 composition. The length holds a channel brand's bumpers. */
 const specMetadata = ({ props }: { props: { spec: ShotSpec } }) => {
