@@ -354,6 +354,15 @@ export function demoContentFor(
         seed: Math.round(from * 100) + 59,
       };
     }
+    case "sketch": {
+      const sayLines = linesOf(say, 26);
+      return {
+        title: sayLines[0] ?? label,
+        line: sayLines[1] ?? (see ? linesOf(see, 44)[0] : undefined),
+        note: see ? linesOf(see, 22)[0] : undefined,
+        seed: Math.round(from * 100) + 67,
+      };
+    }
     default:
       return null;
   }
