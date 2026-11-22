@@ -323,6 +323,14 @@ export function demoContentFor(
         seed: Math.round(from * 100) + 17,
       };
     }
+    case "painting": {
+      const sayLines = linesOf(say, 26);
+      return {
+        title: sayLines[0] ?? label,
+        line: sayLines[1] ?? (see ? linesOf(see, 46)[0] : undefined),
+        seed: Math.round(from * 100) + 31,
+      };
+    }
     default:
       return null;
   }

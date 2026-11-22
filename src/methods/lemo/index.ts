@@ -23,6 +23,7 @@ import "./mediums/chart";
 import "./mediums/diagram";
 import "./mediums/document";
 import "./mediums/film-stock";
+import "./mediums/painting";
 
 /** Turn a spec into lemo scene data. Phase 6: the router decides per beat
  *  which medium and style to use; demo content fills each segment. */
