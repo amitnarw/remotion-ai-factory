@@ -359,11 +359,12 @@ export function demoContentFor(
     }
     case "print": {
       const sayLines = linesOf(say, 24);
-      const figure = (say.match(/\d[\d,.]*\s?(?:m|metres|km)?/i) ?? [])[0];
+      const fig = say.match(/(\d[\d,.]*)\s*(m|metres|meters|km)\b/i);
+      const figure = fig ? `${fig[1]} ${/^km/i.test(fig[2] ?? "") ? "km" : "m"}` : undefined;
       return {
         title: sayLines[0] ?? label,
         line: sayLines[1] ?? (see ? linesOf(see, 44)[0] : undefined),
-        figure: figure ? figure.trim() : undefined,
+        figure,
         seed: Math.round(from * 100) + 59,
       };
     }
@@ -371,8 +372,8 @@ export function demoContentFor(
       const sayLines = linesOf(say, 26);
       return {
         title: sayLines[0] ?? label,
-        line: sayLines[1] ?? (see ? linesOf(see, 44)[0] : undefined),
-        note: see ? linesOf(see, 22)[0] : undefined,
+        line: sayLines[1],
+        note: see ? linesOf(see, 24)[0] : undefined,
         seed: Math.round(from * 100) + 67,
       };
     }
