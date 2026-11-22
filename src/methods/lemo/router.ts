@@ -331,6 +331,19 @@ export function demoContentFor(
         seed: Math.round(from * 100) + 31,
       };
     }
+    case "3d-object": {
+      const sayLines = linesOf(say, 24);
+      return {
+        title: sayLines[0] ?? label,
+        label: see ? linesOf(see, 34)[0] : label,
+        blocks: [
+          { x: -0.5, y: -0.45, z: 0.5, w: 0.5, h: 0.3, d: 0.5, tone: 0 },
+          { x: 0, y: -0.25, z: 0, w: 0.5, h: 0.7, d: 0.5, tone: 1 },
+          { x: 0.5, y: -0.05, z: -0.5, w: 0.5, h: 1.1, d: 0.5, tone: 2 },
+        ],
+        seed: Math.round(from * 100) + 43,
+      };
+    }
     default:
       return null;
   }
