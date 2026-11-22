@@ -28,6 +28,7 @@ import {
   Eye,
   Loader2,
   MessageSquareText,
+  Palette,
   Play,
   RefreshCw,
   Settings2,
@@ -61,6 +62,7 @@ import { ErrorBanner, InfoRow, ProgressBar, SegmentedControl } from "../../compo
 import { InfoTip } from "../../components/InfoTip";
 import { StorySection } from "../../components/StorySection";
 import { ProducerChat } from "../../components/ProducerChat";
+import { LemoPlanBoard } from "../../components/LemoPlanBoard";
 import { PRESET_LABELS } from "../../../../src/generator/caption-style";
 import { ENGINE_LABELS, FORMATS, formatSeconds, isSetupProblem, prettyVoice, type VideoFormat } from "../../lib/format";
 import { navigate, setQuery } from "../../lib/navigation";
@@ -176,13 +178,28 @@ const pretty = (v: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
-type ReviewView = "story" | "scenes" | "sound" | "settings";
+type ReviewView = "story" | "style" | "scenes" | "sound" | "settings";
 const VIEWS: Array<{ value: ReviewView; label: string; icon: ReactNode }> = [
   { value: "story", label: "Story", icon: <BookOpen /> },
   { value: "scenes", label: "Scenes and shots", icon: <Camera /> },
   { value: "sound", label: "Sound", icon: <Volume2 /> },
   { value: "settings", label: "Settings", icon: <Settings2 /> },
 ];
+/** lemo's storyboard comes first: it is the plan people actually check. */
+const LEMO_VIEW: { value: ReviewView; label: string; icon: ReactNode } = {
+  value: "style",
+  label: "Style and scenes",
+  icon: <Palette />,
+};
+function viewsFor(spec: ShotSpec): Array<{ value: ReviewView; label: string; icon: ReactNode }> {
+  return spec.settings?.method === "lemo" ? [LEMO_VIEW, ...VIEWS] : VIEWS;
+}
+/** The review tab to show: a known one, else the lemo storyboard, else Story. */
+function initialView(spec: ShotSpec, view: string | null): ReviewView {
+  const views = viewsFor(spec);
+  if (view && views.some((v) => v.value === view)) return view as ReviewView;
+  return spec.settings?.method === "lemo" ? "style" : "story";
+}
 
 /* ------------------------------------------------------------------ */
 /*  The step                                                           */
@@ -388,7 +405,7 @@ export function PlanStep({
       needs={needs}
       modelInfo={modelInfo}
       planJobId={planJobId}
-      view={(VIEWS.some((v) => v.value === view) ? view : "story") as ReviewView}
+      view={initialView(spec, view)}
       onChanged={reload}
     />
   );
@@ -957,6 +974,7 @@ function Review({
   const [error, setError] = useState<string | null>(null);
   const length = Math.round(spec.scenes.reduce((a, s) => Math.max(a, s.to), 0));
   const format = (spec.settings?.format ?? "9:16") as VideoFormat;
+  const views = viewsFor(spec);
 
   const approve = async () => {
     if (!specId) return;
@@ -1002,11 +1020,12 @@ function Review({
         className="grid grid-cols-2 sm:flex"
         value={view}
         onChange={(v) => setQuery({ view: v === "story" ? undefined : v })}
-        options={VIEWS}
+        options={views}
       />
 
-      <Card className="p-5 sm:p-6" role="tabpanel" aria-label={VIEWS.find((v) => v.value === view)?.label}>
+      <Card className="p-5 sm:p-6" role="tabpanel" aria-label={views.find((v) => v.value === view)?.label}>
         {view === "story" ? <StoryView spec={spec} specId={specId} onSpec={onSpec} notes={notes} needs={needs} /> : null}
+        {view === "style" ? <LemoPlanBoard specId={specId} onSpec={onSpec} /> : null}
         {view === "scenes" ? <ScenesView spec={spec} /> : null}
         {view === "sound" ? <SoundView spec={spec} specId={specId} onSpec={onSpec} /> : null}
         {view === "settings" ? <SettingsView spec={spec} modelInfo={modelInfo} length={length} /> : null}

@@ -11,13 +11,14 @@
  *   ?tab=assets                      the sources, the build requests, what was acquired
  *   ?tab=settings&section=models|channels|voice|checklist  (&view=providers|roles, &provider=<name>; &channel=<id>)
  *   ?tab=help
+ *   ?tab=styles                      the lemo style sheet (browse only)
  *   ?tab=editor&film=<id>&from=library|plan(&plan=<jobId>)
  *
  * Old links keep working: ?tab=generate&step=1|review|3, ?tab=videos&selected=,
  * ?tab=providers&provider=, ?tab=setup are mapped onto the new screens.
  */
 
-export type Section = "create" | "library" | "assets" | "settings" | "help" | "activity" | "editor";
+export type Section = "create" | "library" | "assets" | "settings" | "help" | "activity" | "styles" | "editor";
 
 export const SETUP_STEPS = ["idea", "format", "voice", "captions", "summary"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -102,6 +103,9 @@ export function normalizeQuery(q: URLSearchParams): Params | null {
     case "help":
       next = { tab: "help" };
       break;
+    case "styles":
+      next = { tab: "styles" };
+      break;
     case "activity": {
       const job = q.get("job") ?? undefined;
       next = { tab: "activity", job };
@@ -118,7 +122,9 @@ export function normalizeQuery(q: URLSearchParams): Params | null {
 
 export function sectionOf(q: URLSearchParams): Section {
   const tab = q.get("tab");
-  return tab === "library" || tab === "assets" || tab === "settings" || tab === "help" || tab === "editor" ? tab : "create";
+  return tab === "library" || tab === "assets" || tab === "settings" || tab === "help" || tab === "styles" || tab === "editor"
+    ? tab
+    : "create";
 }
 
 /** The step the wizard is on (already normalized). */

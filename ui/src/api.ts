@@ -922,3 +922,95 @@ export async function auditionVoiceReference(id: string, body: { engine?: string
   }
   return r.blob();
 }
+
+/* ---------- lemo style sheet ---------- */
+
+/** Display-safe catalogue entry (catalog.ts) plus whether its preview exists. */
+export interface LemoStyleRow {
+  slug: string;
+  name: string;
+  category: string;
+  medium: string;
+  supported: boolean;
+  stillUrl: string;
+  loopUrl: string | null;
+  hasStill: boolean;
+  hasLoop: boolean;
+}
+
+export interface LemoStyleData {
+  styles: LemoStyleRow[];
+  groups: Array<{ medium: string; label: string; count: number; styles: LemoStyleRow[] }>;
+  counts: { styles: number; mediums: number; byMedium: Record<string, number>; stills: number; loops: number };
+  preview: { width: number; height: number; loopSeconds: number };
+  generatedAt: string | null;
+}
+
+/** The 96 usable styles, grouped by medium, with their preview URLs. */
+export async function getLemoStyles(): Promise<LemoStyleData> {
+  return json(await fetch(`${BASE}/lemo/styles`));
+}
+
+/** One storyboard row (src/methods/lemo/plan.ts). */
+export interface LemoPlanScene {
+  beatId: string;
+  from: number;
+  to: number;
+  text: string;
+  medium: string;
+  style: string;
+  name: string;
+  reason: string;
+  motion: string;
+  overridden: boolean;
+  folded: boolean;
+}
+
+export interface LemoScenePlan {
+  scenes: LemoPlanScene[];
+  styleCount: number;
+  autoK: number;
+  aboveAutoK: boolean;
+  forced: boolean;
+  duration: number;
+  overridesApplied: number;
+}
+
+export interface LemoStyleOptionGroup {
+  medium: string;
+  label: string;
+  styles: Array<{ slug: string; name: string; category: string }>;
+}
+
+export interface LemoPlanResponse {
+  specId: string;
+  plan: LemoScenePlan;
+  /** The same plan with settings.lemoPlan removed, for the "Automatic" state. */
+  autoPlan: LemoScenePlan;
+  styles: LemoStyleOptionGroup[];
+}
+
+export interface LemoPlanOverride {
+  beatId: string;
+  medium?: string;
+  style?: string;
+}
+
+/** The storyboard for a saved lemo plan, derived from its spec. */
+export async function getLemoPlan(specId: string): Promise<LemoPlanResponse> {
+  return json(await fetch(`${BASE}/lemo/plan/${encodeURIComponent(specId)}`));
+}
+
+/** Save per-beat choices into the plan's spec.json; returns the fresh plan. */
+export async function saveLemoPlan(
+  specId: string,
+  overrides: LemoPlanOverride[],
+): Promise<LemoPlanResponse & { ok: true; spec: unknown }> {
+  return json(
+    await fetch(`${BASE}/lemo/plan/${encodeURIComponent(specId)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ overrides }),
+    }),
+  );
+}

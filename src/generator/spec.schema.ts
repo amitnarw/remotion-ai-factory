@@ -399,6 +399,23 @@ export type MethodId = (typeof METHODS)[number];
 export const LEMO_STYLE_MODES = ["auto", "forced"] as const;
 export type LemoStyleMode = (typeof LEMO_STYLE_MODES)[number];
 
+/**
+ * One per-beat style override from the storyboard (lemo only).
+ *
+ * Why this shape: the beat id is the stable handle the story already uses, so
+ * an override survives a re-render without any positional guesswork. A style
+ * names its own medium; a medium alone is enough, and then the first usable
+ * style of that medium is used. Absent means "keep the router's automatic
+ * choice for this beat". Validation is in catalog.ts/resolvePlanOverrides,
+ * where the usable-style list lives.
+ */
+export const LemoPlanOverrideSchema = z.object({
+  beatId: z.string().min(1),
+  medium: z.string().optional(),
+  style: z.string().optional(),
+});
+export type LemoPlanOverride = z.infer<typeof LemoPlanOverrideSchema>;
+
 export const SettingsSchema = z
   .object({
     format: z.enum(FORMATS).default("9:16"),
@@ -422,6 +439,9 @@ export const SettingsSchema = z
     /** lemo only: the forced style id (e.g. "risograph"). Required when
      *  lemoStyleMode is "forced". */
     lemoStyle: z.string().optional(),
+    /** lemo only: per-beat medium/style choices from the storyboard. Applied
+     *  after auto routing and ignored in forced mode (forced wins). */
+    lemoPlan: z.array(LemoPlanOverrideSchema).max(32).optional(),
   })
   .superRefine((s, ctx) => {
     if (s.method === "lemo" && s.lemoStyleMode === "forced" && !s.lemoStyle?.trim()) {

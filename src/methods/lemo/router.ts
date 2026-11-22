@@ -13,6 +13,7 @@
  *   - Every style change carries a written reason
  */
 import { findPack, LEMO_PACKS, LemoPack } from "./packs";
+import { resolvePlanOverrides } from "./catalog";
 import type { ShotSpec } from "../../generator/spec.schema";
 import type { LemoSegment } from "./renderer";
 
@@ -153,6 +154,9 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
   const height = Math.round(spec.height ?? 1920);
   const k = maxStylesFor(duration);
   const forced = forcedPack(spec);
+  // Explicit choices from the storyboard. Empty in forced mode: forced wins.
+  // Overrides are not capped by K — K limits automatic variety, not a person.
+  const overrides = resolvePlanOverrides(spec);
 
   const beats: TimedBeat[] = (spec.story?.beats ?? [])
     .map((b) => ({
@@ -201,15 +205,20 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
     const from = beat.from > prevTo ? prevTo : beat.from;
     const to = beat.to;
 
-    const medium = forced ? forced.medium : mediumForBeat(beat);
-    const pack = forced ?? styleForMedium(medium, styleIndex, usedStyles, k);
+    const override = overrides.get(beat.id);
+    const medium = forced ? forced.medium : (override?.medium ?? mediumForBeat(beat));
+    const pack = forced ?? (override ? findPack(override.style) : styleForMedium(medium, styleIndex, usedStyles, k));
     if (!pack) throw new Error(`lemo: no usable style for medium "${medium}"`);
     usedStyles.add(pack.slug);
+    // Advance the auto picker even on an overridden beat, so one override
+    // cannot shift the automatic choices of later beats.
     if (!forced) styleIndex++;
 
     const reason = forced
       ? `forced style "${pack.slug}" -> ${medium} (beat "${beat.say ?? beat.id}")`
-      : `beat "${beat.say ?? beat.id}" -> ${medium} + ${pack.slug} (pace ${beat.pace ?? "normal"})`;
+      : override
+        ? `chosen for beat "${beat.say ?? beat.id}" -> ${medium} + ${pack.slug}`
+        : `beat "${beat.say ?? beat.id}" -> ${medium} + ${pack.slug} (pace ${beat.pace ?? "normal"})`;
     decisions.push({ beatId: beat.id, medium, style: pack.slug, reason });
 
     segments.push({

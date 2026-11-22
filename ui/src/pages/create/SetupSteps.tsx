@@ -14,6 +14,7 @@ import {
   Mic,
   MicOff,
   Minus,
+  Palette,
   Pencil,
   Plus,
   Ratio,
@@ -30,6 +31,7 @@ import { Input, Textarea } from "../../components/ui/input";
 import { Switch } from "../../components/ui/switch";
 // (Select removed - voices now shown as an auditionable gallery)
 import { ChoiceCard, ErrorBanner } from "../../components/shared";
+import { LemoStylePicker } from "../../components/LemoStyleSheet";
 import { InfoTip } from "../../components/InfoTip";
 import { CaptionPanel } from "../../components/CaptionPanel";
 import { POSITION_LABELS, PRESET_LABELS } from "../../../../src/generator/caption-style";
@@ -341,21 +343,34 @@ export function FormatStep() {
           </p>
           <div role="radiogroup" aria-label="Method" className="grid gap-2 sm:grid-cols-3">
             {Object.values(METHOD_INFO).map((m) => (
-              <ChoiceCard
-                key={m.id}
-                selected={video.method === m.id}
-                disabled={!m.available}
-                onSelect={() => set({ method: m.id })}
-                title={
-                  <span className="block">
-                    {m.label}
-                    {!m.available ? (
-                      <span className="block text-sm font-medium text-muted-foreground">coming soon</span>
-                    ) : null}
-                  </span>
-                }
-                description={<span className="text-sm text-muted-foreground">{m.note ?? m.summary}</span>}
-              />
+              <div key={m.id} className="flex min-w-0 flex-col">
+                <ChoiceCard
+                  selected={video.method === m.id}
+                  disabled={!m.available}
+                  onSelect={() => set({ method: m.id })}
+                  title={
+                    <span className="block">
+                      {m.label}
+                      {!m.available ? (
+                        <span className="block text-sm font-medium text-muted-foreground">coming soon</span>
+                      ) : null}
+                    </span>
+                  }
+                  description={<span className="text-sm text-muted-foreground">{m.note ?? m.summary}</span>}
+                />
+                {m.id === "lemo" ? (
+                  // The card itself stays disabled while the method is
+                  // unavailable; browsing its styles works today.
+                  <Button
+                    variant="soft"
+                    size="sm"
+                    className="mt-2 w-full"
+                    onClick={() => navigate({ tab: "styles" })}
+                  >
+                    <Palette className="h-4 w-4" /> Browse the 96 styles
+                  </Button>
+                ) : null}
+              </div>
             ))}
           </div>
           {video.method === "lemo" ? (
@@ -369,11 +384,9 @@ export function FormatStep() {
                 </Chip>
               </div>
               {video.lemoStyleMode === "forced" ? (
-                <Input
+                <LemoStylePicker
                   value={video.lemoStyle}
-                  onChange={(e) => set({ lemoStyle: e.target.value })}
-                  placeholder="style id, e.g. risograph"
-                  aria-label="Style id"
+                  onChange={(slug) => set({ lemoStyle: slug })}
                 />
               ) : null}
             </div>

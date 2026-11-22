@@ -1,4 +1,4 @@
-import express, { type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import cors from "cors";
 import { spawn, spawnSync } from "child_process";
 import { join, basename } from "path";
@@ -39,6 +39,16 @@ import { registerPublishRoutes } from "./publish";
 import { checkRecast } from "../src/generator/film/recast";
 import { captionOverrides } from "../src/generator/film/store";
 import { applyCaptionOverrides } from "../src/generator/film/diff";
+import { LEMO_CATALOG, resolveStyleParam } from "../src/methods/lemo/catalog";
+import { buildScenePlan } from "../src/methods/lemo/plan";
+import { putLemoPlan } from "../src/methods/lemo/plan-store";
+import { routeBeats } from "../src/methods/lemo/router";
+import {
+  STYLE_MANIFEST_PATH,
+  STYLE_PREVIEW,
+  styleAssetPath,
+  type StyleManifest,
+} from "../src/methods/lemo/preview";
 
 const app = express();
 app.use(cors());
@@ -1626,6 +1636,168 @@ app.delete("/api/videos/:id", (req, res) => {
     return res.status(404).json({ error: `nothing found for "${id}"` });
   }
   res.json({ ok: true, deleted, errors: errors.length ? errors : undefined });
+});
+
+// ---------- lemo style sheet ----------
+// The browse sheet reads the committed catalogue, not the build: a style is
+// listed the moment the server starts, and hasStill/hasLoop say whether its
+// preview assets exist yet. Display-safe fields only (catalog.ts).
+function readStyleManifest(): StyleManifest | null {
+  try {
+    if (!fs.existsSync(STYLE_MANIFEST_PATH)) return null;
+    const parsed = JSON.parse(fs.readFileSync(STYLE_MANIFEST_PATH, "utf8")) as StyleManifest;
+    return parsed?.version === 1 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The preview URLs plus what has actually been rendered. */
+function styleSheet() {
+  const manifest = readStyleManifest();
+  const loops = new Set(Object.keys(manifest?.loops ?? {}));
+  const styles = LEMO_CATALOG.styles.map((s) => {
+    const stillPath = join(ROOT, styleAssetPath("still", s.slug));
+    const loopPath = join(ROOT, styleAssetPath("loop", s.slug));
+    const hasStill = fs.existsSync(stillPath);
+    const hasLoop = loops.has(s.slug) && fs.existsSync(loopPath);
+    return {
+      ...s,
+      stillUrl: `/api/lemo/styles/${s.slug}/still.png`,
+      loopUrl: hasLoop ? `/api/lemo/styles/${s.slug}/loop.mp4` : null,
+      hasStill,
+      hasLoop,
+    };
+  });
+  const bySlug = new Map(styles.map((s) => [s.slug, s]));
+  return {
+    styles,
+    groups: LEMO_CATALOG.groups.map((g) => ({
+      medium: g.medium,
+      label: g.label,
+      count: g.styles.length,
+      styles: g.styles.map((s) => bySlug.get(s.slug)).filter(Boolean),
+    })),
+    counts: {
+      ...LEMO_CATALOG.counts,
+      stills: styles.filter((s) => s.hasStill).length,
+      loops: styles.filter((s) => s.hasLoop).length,
+    },
+    preview: {
+      width: STYLE_PREVIEW.width,
+      height: STYLE_PREVIEW.height,
+      loopSeconds: STYLE_PREVIEW.loopSeconds,
+    },
+    generatedAt: manifest?.generatedAt ?? null,
+  };
+}
+
+app.get("/api/lemo/styles", (_req, res) => {
+  res.json(styleSheet());
+});
+
+/** Resolve a :slug asset request, or answer with a JSON 400/404. */
+function styleAsset(req: Request, res: Response, kind: "still" | "loop"): Response | null {
+  const param = resolveStyleParam(String(req.params.slug ?? ""));
+  if (!param.ok) {
+    const fix = param.status === 400 ? "Style ids are lower-case slugs." : "Pick a style from the catalogue.";
+    return res.status(param.status).json({ error: param.error, fix });
+  }
+  const rel = styleAssetPath(kind, param.style.slug);
+  const file = join(ROOT, rel);
+  if (!fs.existsSync(file)) {
+    const flag = kind === "still" ? `--slug ${param.style.slug}` : `--slug ${param.style.slug} --loop`;
+    return res.status(404).json({
+      error: `no ${kind} preview for style "${param.style.slug}"`,
+      fix: `render it: npx tsx scripts/lemo-styles.ts ${flag}`,
+    });
+  }
+  res.setHeader("Cache-Control", "public, max-age=60");
+  res.sendFile(file);
+  return null;
+}
+
+app.get("/api/lemo/styles/:slug/still.png", (req, res) => {
+  styleAsset(req, res, "still");
+});
+
+app.get("/api/lemo/styles/:slug/loop.mp4", (req, res) => {
+  styleAsset(req, res, "loop");
+});
+
+// ---------- lemo scene plan (storyboard) ----------
+// The plan is derived from the saved spec through the same routeBeats the
+// renderer uses, so what the storyboard shows is what will be drawn. Saving
+// writes settings.lemoPlan back into output/<run>/spec.json — the renderer
+// reads that file, so there is no second render path.
+function lemoSpecPath(specId: string): string {
+  return join(ROOT, "output", specId, "spec.json");
+}
+
+function readLemoSpec(specId: string): { spec: Record<string, unknown> } | { error: string; status: number } {
+  const file = lemoSpecPath(specId);
+  if (!fs.existsSync(file)) {
+    return { error: `no saved plan "${specId}"`, status: 404 };
+  }
+  try {
+    const spec = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+    const settings = spec.settings as { method?: string } | undefined;
+    if (settings?.method !== "lemo") {
+      return { error: `plan "${specId}" does not use the lemo method`, status: 400 };
+    }
+    return { spec };
+  } catch {
+    return { error: `the plan file for "${specId}" is not readable`, status: 500 };
+  }
+}
+
+/** Media + styles for the storyboard's two dropdowns. */
+function lemoStyleOptions() {
+  return LEMO_CATALOG.groups.map((g) => ({
+    medium: g.medium,
+    label: g.label,
+    styles: g.styles.map((s) => ({ slug: s.slug, name: s.name, category: s.category })),
+  }));
+}
+
+/** The current plan plus the same plan with no overrides, so the UI can show "auto". */
+function lemoPlans(spec: Parameters<typeof routeBeats>[0]) {
+  const plan = buildScenePlan(spec, routeBeats(spec));
+  const settings = { ...((spec.settings as Record<string, unknown> | undefined) ?? {}) };
+  delete settings.lemoPlan;
+  const autoSpec = { ...spec, settings } as Parameters<typeof routeBeats>[0];
+  const autoPlan = buildScenePlan(autoSpec, routeBeats(autoSpec));
+  return { plan, autoPlan };
+}
+
+app.get("/api/lemo/plan/:specId", (req, res) => {
+  const specId = String(req.params.specId ?? "");
+  if (!/^[a-z0-9-]+$/.test(specId)) return res.status(400).json({ error: "bad plan id" });
+  const read = readLemoSpec(specId);
+  if ("error" in read) return res.status(read.status).json({ error: read.error });
+  try {
+    const spec = read.spec as unknown as Parameters<typeof routeBeats>[0];
+    res.json({ specId, ...lemoPlans(spec), styles: lemoStyleOptions() });
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+app.put("/api/lemo/plan/:specId", (req, res) => {
+  const specId = String(req.params.specId ?? "");
+  if (!/^[a-z0-9-]+$/.test(specId)) return res.status(400).json({ error: "bad plan id" });
+
+  // putLemoPlan validates the body shape, applies overrides, re-parses the
+  // whole spec through ShotSpecSchema, and asks routeBeats to accept every
+  // beat/style — all before it writes output/<run>/spec.json atomically.
+  const result = putLemoPlan(lemoSpecPath(specId), req.body);
+  if (!result.ok) return res.status(result.status).json({ error: result.error });
+
+  try {
+    res.json({ ok: true, specId, ...lemoPlans(result.spec), spec: result.spec });
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : String(e) });
+  }
 });
 
 // ---------- Media ----------

@@ -19,6 +19,7 @@ import Assets from "./pages/assets/Assets";
 import Settings from "./pages/settings/Settings";
 import Help from "./pages/Help";
 import Activity from "./pages/activity/Activity";
+import Styles from "./pages/Styles";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 // The editor pulls in the 3D composition; load it only when it is opened.
@@ -58,6 +59,7 @@ export default function App() {
     else if (section === "settings") page = <Settings />;
     else if (section === "help") page = <Help />;
     else if (section === "activity") page = <Activity />;
+    else if (section === "styles") page = <Styles />;
   }
 
   React.useEffect(() => {
@@ -68,6 +70,7 @@ export default function App() {
       settings: "Settings",
       help: "Help",
       activity: "Activity",
+      styles: "Styles",
       editor: "Editor",
     };
     document.title = `${titles[section]} | Video Factory`;
