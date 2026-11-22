@@ -54,7 +54,7 @@ export const METHOD_INFO: Record<MethodId, MethodInfo> = {
     label: "Lemo",
     summary: "99 library styles, chosen per part of the story.",
     available: false,
-    note: "Built and gated — awaiting the user's frame sign-off before it becomes selectable. docs/factory/25-lemo.md.",
+    note: "Animated with a 96-style picker and per-scene storyboard; awaiting your look before it becomes selectable. docs/factory/25-lemo.md.",
   },
   cinematic: {
     id: "cinematic",

@@ -12,7 +12,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
 | **B** | `animation` | hand-coded 3D film (WebGL) | built, awaiting stills sign-off |
-| **C** | `lemo` | 99 library styles, auto-chosen per segment | built and gated, awaiting sign-off (`25-lemo.md`) |
+| **C** | `lemo` | 99 library styles, auto-chosen per segment | animated + browsable, awaiting sign-off (`25-lemo.md`) |
 | **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
 - No video is ever made by two methods.
@@ -197,7 +197,7 @@ src/shared/
 
 **Total ≈ 16 working days with two agents.** Phases 3–5 (B built, C partial) are independent of phases B1–B4 (cinematic, done). Sound work (Phase S) runs after A–C phases complete.
 
-**Status (2026-11-22):** Phases 0–3 done; method D (B1–B4) built and available; lemo's ten mediums, router and 30 s showcase are built and gated, awaiting the user's frame sign-off (`25-lemo.md`); method B is built and awaits stills sign-off.
+**Status (2026-11-22):** Phases 0–3 done; method D (B1–B4) built and available; lemo's ten mediums now animate with structural per-style traits (motion gate 10/10), and the 96-style sheet, forced picker and per-scene storyboard are browsable while the method stays unavailable; awaiting sign-off (`25-lemo.md`); method B is built and awaits stills sign-off.
 
 ---
 
@@ -272,7 +272,7 @@ src/shared/
 1. **Animation method (B):** stills gate not yet signed off by the user → `METHOD_INFO.animation.available` stays `false`. Flip to `true` on sign-off, then update `src/methods/index.test.ts`.
 2. **Editor smart re-render for method B:** per-stop `pose` field (side/scale/overflow) is in the schema; the Inspector panel and still-preview endpoint are in progress (Agent C). Segmented re-render (only the affected stop re-renders) not yet built.
 3. **Cinematic (D):** built and available (2026-11-22). The deep stage passed the stills / determinism / clip / full-film gate; see `26-cinematic.md` § Evidence. A planned story is timed by its beats but still drawn by the coast stage; a story-specific stage is future work.
-4. **Lemo (C):** built and gated, awaiting the user's frame sign-off — `available` stays `false` until then. Ten mediums (61 new styles in Phase 4), all cue-routed, 10/10 medium matrix green and a 7-medium 30 s depth showcase green; see `25-lemo.md`.
+4. **Lemo (C):** animated and browsable, awaiting the user's sign-off — `available` stays `false`. Ten mediums with sustained motion, structural per-style traits (96 styles), a sheet at `?tab=styles`, 2 s loops and an editable per-scene storyboard; motion gate 10/10, determinism 10/10. The A2 30 s showcase was rejected 0/10 and stays on disk as the wrong take; see `25-lemo.md`.
 5. **Sound (Phase S):** curated music + SFX, score block, stems, depth-aware bed — starts after A–C phases complete.
 
 ---
@@ -341,7 +341,9 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
-| 7 — lemo render + showcase | **done, gated** | 7-medium 30 s depth film: 7/7 stills PASS, −14.1 LUFS / −1.2 dBTP, one audio stream, `verify` PASS (`25-lemo.md` § Gate B) |
+| 7 — lemo render + showcase | **A2 done, rejected 0/10** | 7-medium 30 s depth film: 7/7 stills PASS, −14.1 LUFS / −1.2 dBTP, one audio stream, `verify` PASS (`25-lemo.md` § Gate B). Kept as the labelled wrong take. |
+| A3 — motion + traits | **done, gated** | all ten mediums animate; frozen motion gate 10/10 (3 spans each); determinism 10/10; `65fb61d` |
+| A3 — picker + storyboard | **done, awaiting look** | 96 stills + 10 loops, sheet at `?tab=styles`, per-scene overrides via `plan-store`; `a51bdd3` |
 | 8 — options, comparison, verification | not started | — |
 | B1–B4 — cinematic method (D) | **done** | deep film gate green, `available: true`; story specs timed by beats and validated with fallback (15.11) |
 

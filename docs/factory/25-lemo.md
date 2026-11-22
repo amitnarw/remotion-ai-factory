@@ -1,8 +1,8 @@
 # Method C — `lemo` (99-style library, ten mediums)
 
-**Status:** built and gated — awaiting the user's frame sign-off.
-`METHOD_INFO.lemo.available` stays `false` until that sign-off (the same rule
-as method B). The picture, the router and the shared sound spine are done.
+**Status:** rebuilt with motion and a style picker — awaiting the user's frame
+sign-off. `METHOD_INFO.lemo.available` stays `false` until that sign-off (same
+rule as method B). The picture, the router and the shared sound spine are done.
 
 ## What it is
 
@@ -15,8 +15,15 @@ in settings. The 96 usable packs only exist here and never leak into A, B or D.
 The f0 fidelity rule, agreed for Phase 4: a style is the slug's own palette plus
 the house grain/tempo plus **a real drawing of the medium** — not a bespoke
 illustration per style. Two packs on the same medium differ by deterministic
-traits derived from the slug, so the library reads as 96 treatments while the
-drawing stays honest. Bespoke per-style recipes are f1/f2, later.
+traits derived from `style.num` and `hash(style.slug, seed)` — composition form,
+layout, type treatment, texture and camera — so the library reads as 96
+treatments while the drawing stays honest. Bespoke per-style recipes are
+f1/f2, later.
+
+Every segment has a 0.4–0.7 s entrance, continuous movement through the hold,
+and a 0.25–0.45 s exit; the renderer cross-dissolves 0.4 s at each boundary.
+A still alone is not the gate — `scripts/lemo-motion-gate.ts` samples 4 s clips
+at 0.5/1.5/2.5/3.5 s and requires material pixel change in all three spans.
 
 ## Files
 
@@ -121,6 +128,43 @@ Result: **all checks passed**.
 The encoded file was opened again at the seven segment midpoints; the frames
 match the gate stills. Sound is judged by measurement only.
 
+## Round 2 — motion, style picker, storyboard (A3)
+
+The A2 showcase was rejected **0/10**: static poster compositions with a
+voiceover, styles chosen by array index. Three things changed.
+
+**Motion.** Every draw takes the segment length and animates an entrance, a
+held, continuous move and an exit. `renderAt` cross-dissolves 0.4 s at each
+boundary. `scripts/lemo-motion-gate.ts` freezes the bar at diff 24 / ≥0.4%
+changed pixels / ≥1% bbox / ≥0.4% centroid, three 1 s spans per 4 s clip;
+the old static showcase is the negative control and fails it. Result: **10/10
+PASS**, weakest span painting 1.00% changed; chart 7.7–7.9% and print 6.2–6.7%
+in every span (they had been 0.013% and 0.006%). Report:
+`build/lemo-motion-gate/report.json`.
+
+**Composition.** The first trait pass still produced recolours within a medium
+(`dataviz`/`data-physical` were the same chart in two hues). Every medium now
+derives ≥3 structural axes from `style.num` and `hash(style.slug, seed)` —
+chart form/orientation/grid/annotation, all eight print processes, type
+layout/face/device, diagram topology/node/edge, document layout/panels/ground,
+nine film-stock scene families, painting horizon/sun/ridges, 3d
+arrangement/camera/light, seven sketch layouts, five light motifs. Contact
+strips: `build/lemo-traits/<medium>.png`.
+
+**Control.** `catalog.ts` lists all 96 usable styles, grouped by medium, with
+display-safe fields only. `scripts/lemo-styles.ts` renders one 540×960 still
+per style and optional 2 s loops; the browse sheet is at `?tab=styles`,
+reachable from the lemo card while the method stays unavailable. `plan.ts`
+derives a per-beat storyboard from the same `routeBeats` the renderer uses;
+`settings.lemoPlan` overrides a scene's medium/style, forced mode wins, and
+`plan-store.ts` validates before atomically saving into `output/<run>/spec.json`.
+`build/lemo-styles/{sheet,sheet-full,sheet-mobile}.png` are the reviewed sheet.
+
+**Verification after round 2:** determinism matrix 10/10 (stills and clips
+hash-identical twice), all ten 3-still probes pass at 0.00% black, mediums test
+3/3, catalog 8/8, plan 16/16, router 16/16, tsc clean, UI build success, full
+suite 1178 pass with the one pre-existing world-catalog failure.
+
 ## Commits
 
 | Step | Hash | What |
@@ -136,7 +180,9 @@ match the gate stills. Sound is judged by measurement only.
 | 4.5 | `5c5ce63` | sketch |
 | 4.6 | `0321a77` | light-abstract |
 | routing + matrix | `0a15b9e` | all ten mediums reachable; whole-medium gate |
-| showcase | `f03043c` | 30 s depth film + full method-C gate |
+| showcase | `f03043c` | 30 s depth film + full method-C gate (A2, rejected 0/10 — kept as the wrong take) |
+| motion + traits | `65fb61d` | ten animated mediums, frozen motion gate 10/10, structural style traits |
+| picker + storyboard | `a51bdd3` | 96-style catalogue, browse sheet, per-scene plan, plan-store |
 
 ## Reproduce
 
@@ -144,6 +190,8 @@ match the gate stills. Sound is judged by measurement only.
 npx tsx scripts/lemo-stills.ts --medium <medium> --at 1,3,5 --scale 1
 npx tsx scripts/lemo-clip.ts   --medium <medium> --seconds 4 --scale 0.5 --workers 3
 npx tsx scripts/lemo-mediums.ts
+npx tsx scripts/lemo-motion-gate.ts
+npx tsx scripts/lemo-styles.ts --all --force
 npx tsx scripts/lemo-deep-spec.ts
 npx tsx scripts/lemo-check.ts --run demo-depth-lemo
 npm run verify -- output/demo-depth-lemo/video.mp4
@@ -170,8 +218,10 @@ to the frame.
 
 ## Next
 
-1. User looks at the seven showcase stills and the film; a listening sign-off
-   on the mix is still outstanding.
-2. On sign-off, flip `METHOD_INFO.lemo.available` to `true`, update
+1. User looks at the 96-style sheet (`?tab=styles`), the contact strips and a
+   2 s loop; picks one style or approves a per-scene storyboard. A listening
+   sign-off on the Phase 3 mix is still outstanding.
+2. On that sign-off, flip `METHOD_INFO.lemo.available` to `true`, update
    `src/methods/index.test.ts` and the status lines in `23-visual-methods.md`.
-3. Phase 5 is the animation method's sign-off; lemo does not change it.
+3. Build the 15 s depth pilot from the approved storyboard, then the 30 s film.
+   Phase 5 (animation) is unchanged.
