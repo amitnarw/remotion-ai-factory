@@ -52,17 +52,15 @@ function draw(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, co
     ctx.fillRect(x + 1, y + 1, 1, 1);
   }
 
-  // Each text block fades in on a beat-aligned schedule.
-  const hold = houseTempo();
-  for (const block of c.blocks) {
-    const phase = t % hold;
-    const enter = clamp(phase / 0.3, 0, 1);
-    const dwell = clamp(1 - (phase - 0.3) / 0.3, 0, 1);
-    const alpha = enter * dwell;
-    if (alpha <= 0) continue;
+  // Each text block fades in once and stays for the rest of the segment.
+  // (The old version re-faded every house tempo, leaving the screen blank for
+  // most of each cycle - a still taken at t=1 s or t=3 s showed only grain.)
+  for (const [i, block] of c.blocks.entries()) {
+    const enter = clamp((t - i * 0.25) / 0.45, 0, 1);
+    if (enter <= 0) continue;
 
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = enter;
     ctx.translate(block.x, block.y);
     if (block.align === "center") ctx.textAlign = "center";
     else if (block.align === "right") ctx.textAlign = "right";

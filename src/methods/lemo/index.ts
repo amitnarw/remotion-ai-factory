@@ -13,8 +13,8 @@ import { videoFrames } from "../../compositions/brand/length";
 import { resolveCaptionStyle } from "../../generator/caption-style";
 import type { ShotSpec } from "../../generator/spec.schema";
 import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
-import { renderLemo, type LemoSceneData, type LemoSegment } from "./renderer";
-import { routeBeats, demoContentFor } from "./router";
+import { getMedium, renderLemo, type LemoSceneData, type LemoSegment } from "./renderer";
+import { routeBeats } from "./router";
 
 // Import every medium so its registerMedium() call runs and it lands in
 // MEDIUMS. Order doesn't matter; the registry is a flat map.
@@ -33,13 +33,18 @@ function lemoDataFor(spec: ShotSpec): LemoSceneData {
   const height = Math.round(spec.height ?? 1920);
 
   const plan = routeBeats(spec);
+  for (const s of plan.segments) {
+    if (!getMedium(s.medium)) {
+      throw new Error(
+        `lemo: no renderer for medium "${s.medium}" (style "${s.style}") - ` +
+          `docs/factory/23-visual-methods.md Phase 5 lists the mediums this method can draw`,
+      );
+    }
+  }
 
-  // Fill medium-specific demo content per segment (router only decides
-  // medium + style; content is demo placeholder until Phase 7 showcase).
-  const segments: LemoSegment[] = plan.segments.map((s) => ({
-    ...s,
-    content: demoContentFor(s.medium, width, height, s.from, s.to),
-  }));
+  // The router decides medium + style + beat-aware content. Phase 7 replaces
+  // the demo content with story-specific art; the segments are already real.
+  const segments: LemoSegment[] = plan.segments;
 
   return {
     title: spec.title,

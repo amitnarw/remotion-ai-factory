@@ -8,6 +8,7 @@ function makeSpec(overrides: {
   width?: number;
   height?: number;
   title?: string;
+  settings?: Record<string, unknown>;
 }): ShotSpec {
   return {
     id: "lemo-test",
@@ -15,7 +16,12 @@ function makeSpec(overrides: {
     fps: 30,
     width: overrides.width ?? 1080,
     height: overrides.height ?? 1920,
-    settings: { format: "9:16", method: "lemo", quality: "final" },
+    settings: {
+      format: "9:16",
+      method: "lemo",
+      quality: "final",
+      ...(overrides.settings ?? {}),
+    },
     story: {
       characters: [],
       beats: (overrides.beats ?? []).map((b) => ({
@@ -44,7 +50,7 @@ test("routeBeats with no beats → single segment", () => {
   assert.equal(plan.segments[0].from, 0);
   assert.equal(plan.styleCount, 1);
   assert.equal(plan.decisions.length, 1);
-  assert.equal(plan.decisions[0].reason, "no story beats — single house segment");
+  assert.equal(plan.decisions[0].reason, "no story beats - single house segment");
 });
 
 test("routeBeats: each beat becomes a segment, style change on beat boundary", () => {
@@ -124,4 +130,87 @@ test("routeBeats: beats sorted by from time even if unsorted in spec", () => {
   assert.equal(plan.segments[0].from, 0);
   assert.equal(plan.segments[1].from, 5);
   assert.equal(plan.segments[2].from, 10);
+});
+
+/* ---------------------------------------------------------------------------
+ * Phase 4: a forced style wins for every beat, and a bad slug is loud.
+ * ------------------------------------------------------------------------- */
+
+test("forced style wins on every beat, one medium and one style", () => {
+  const plan = routeBeats(
+    makeSpec({
+      beats: [
+        { id: "b1", from: 0, to: 5, say: "revenue grew 40%" },
+        { id: "b2", from: 5, to: 10, say: "connect the source" },
+        { id: "b3", from: 10, to: 15, say: "the evidence" },
+      ],
+      settings: { lemoStyleMode: "forced", lemoStyle: "chalkboard" },
+    }),
+  );
+  assert.equal(plan.segments.length, 3);
+  for (const s of plan.segments) {
+    assert.equal(s.medium, "sketch");
+    assert.equal(s.style, "chalkboard");
+  }
+  assert.equal(plan.styleCount, 1, "a forced video has exactly one style");
+  assert.ok(plan.decisions.every((d) => d.reason.includes("forced style")));
+});
+
+test("forced style also applies to a video with no beats", () => {
+  const plan = routeBeats(
+    makeSpec({ settings: { lemoStyleMode: "forced", lemoStyle: "chalkboard" } }),
+  );
+  assert.equal(plan.segments.length, 1);
+  assert.equal(plan.segments[0].medium, "sketch");
+  assert.equal(plan.segments[0].style, "chalkboard");
+});
+
+test("an unknown forced slug fails readably instead of falling back", () => {
+  assert.throws(
+    () =>
+      routeBeats(
+        makeSpec({
+          beats: [{ id: "b1", from: 0, to: 5, say: "hello" }],
+          settings: { lemoStyleMode: "forced", lemoStyle: "no-such-style" },
+        }),
+      ),
+    /unknown style "no-such-style"/,
+  );
+});
+
+test("an unsupported forced slug fails with the offline reason", () => {
+  assert.throws(
+    () =>
+      routeBeats(
+        makeSpec({
+          beats: [{ id: "b1", from: 0, to: 5, say: "hello" }],
+          settings: { lemoStyleMode: "forced", lemoStyle: "comic-history" },
+        }),
+      ),
+    /cannot render offline/,
+  );
+});
+
+test("forced mode ignores an empty slug and says so", () => {
+  assert.throws(
+    () =>
+      routeBeats(
+        makeSpec({
+          settings: { lemoStyleMode: "forced", lemoStyle: "   " },
+        }),
+      ),
+    /lemoStyle is empty/,
+  );
+});
+
+test("demo content carries the beat's own words, not a segment label", () => {
+  const plan = routeBeats(
+    makeSpec({
+      beats: [{ id: "b1", from: 0, to: 5, say: "The Titanic rests at 3,800 m." }],
+      settings: { lemoStyleMode: "forced", lemoStyle: "data-physical" },
+    }),
+  );
+  const json = JSON.stringify(plan.segments[0]!.content);
+  assert.ok(json.includes("Titanic"), json);
+  assert.ok(json.includes("rests"), json);
 });

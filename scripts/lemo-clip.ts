@@ -16,11 +16,7 @@ import { join } from "node:path";
 import { lemoDataFor } from "../src/methods/lemo";
 import { renderLemo } from "../src/methods/lemo/renderer";
 import type { ShotSpec } from "../src/generator/spec.schema";
-
-function arg(name: string, fallback?: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i < 0 ? fallback : process.argv[i + 1];
-}
+import { arg, lemoGateSpec } from "./lemo-demo";
 
 const run = arg("run");
 let spec: ShotSpec;
@@ -32,26 +28,27 @@ if (run) {
   }
   spec = JSON.parse(readFileSync(file, "utf8")) as ShotSpec;
 } else {
-  // Demo spec: 10 seconds, 9:16, method lemo.
-  spec = {
-    id: "lemo-demo",
-    title: "Lemo Demo",
-    fps: 30,
-    width: 1080,
-    height: 1920,
-    settings: { format: "9:16", method: "lemo", quality: "final" },
-    story: { characters: [], beats: [] },
-    scenes: [{ scene: "demo", from: 0, to: 10 }],
-  } as unknown as ShotSpec;
+  // Phase 4: force one medium or style so the clip proves that renderer.
+  spec = lemoGateSpec({ style: arg("style"), medium: arg("medium") });
 }
 
 const data = lemoDataFor(spec);
 const seconds = Math.max(1, Number(arg("seconds", "4")) || 4);
 const scale = Number(arg("scale", "1")) || 1;
 const workers = Number(arg("workers", "3")) || 3;
-const slug = spec.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+const slug = (
+  arg("style") ??
+  data.segments[0]?.style ??
+  spec.title
+)
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-")
+  .replace(/(^-|-$)/g, "");
 
 const out = join("build", "lemo-clip", `${slug}.mp4`);
+for (const s of data.segments) {
+  console.log(`[clip] ${s.from.toFixed(2)}-${s.to.toFixed(2)}s · ${s.medium} · ${s.style}`);
+}
 
 async function main() {
   const result = await renderLemo({

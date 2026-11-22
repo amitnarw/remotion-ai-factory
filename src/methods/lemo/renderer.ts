@@ -23,6 +23,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import type { CaptionLook } from "../../generator/caption-style";
+import { captionCentrePct, captionScale, centredTextMargin } from "../../generator/layout";
 import type { SceneCaption } from "../../shared/captions/overlay";
 import type { LemoPack } from "./packs";
 import { LEMO_PACKS } from "./packs";
@@ -289,7 +290,19 @@ function buildSceneJs(data: LemoSceneData): string {
   const packsJson = JSON.stringify(usedSlugs.map((slug) => findPackBySlug(slug)));
   const segmentsJson = JSON.stringify(data.segments);
   const captionsJson = JSON.stringify(data.captions ?? []);
-  const captionLookJson = JSON.stringify(data.captionLook ?? null);
+  const look = data.captionLook
+    ? {
+        ...data.captionLook,
+        // Same placement and size as the shared overlay (captionLayout):
+        // the position is a name, not a number, so resolve it here in Node.
+        centerPct:
+          captionCentrePct(data.captionLook.position, data.width, data.height) +
+          data.captionLook.offsetPct,
+        scale: captionScale(data.width, data.height),
+        marginPct: centredTextMargin(data.width, data.height) * 100,
+      }
+    : null;
+  const captionLookJson = JSON.stringify(look);
 
   // Inline each medium's drawing code as a string, then register it.
   // Each draw function gets a unique name (draw_<mediumId>) so they don't
@@ -370,6 +383,7 @@ function buildSceneJs(data: LemoSceneData): string {
   w("");
   w("// ===== captions (shared overlay, same as factory/B/D) =====");
   w("let captionRoot = null;");
+  w("let captionOuter = null;");
   w("let captionBlock = null;");
   w("let captionActive = -1;");
   w("");
@@ -385,6 +399,7 @@ function buildSceneJs(data: LemoSceneData): string {
   w("  root.appendChild(outer);");
   w("  document.body.appendChild(root);");
   w("  captionRoot = root;");
+  w("  captionOuter = outer;");
   w("  captionBlock = block;");
   w("}");
   w("");
@@ -415,19 +430,20 @@ function buildSceneJs(data: LemoSceneData): string {
   w("    captionBlock.appendChild(span);");
   w("  }");
   w("  const l = CAPTION_LOOK;");
-  w("  const scale = 1;");
-  w("  const margin = 4;");
   w("  Object.assign(captionBlock.style, {");
   w("    fontFamily: 'Georgia, serif',");
   w("    fontWeight: String(l?.weight ?? 400),");
   w("    fontStyle: l?.italic ? 'italic' : 'normal',");
-  w("    fontSize: (l?.size ?? 32) * scale + 'px',");
+  w("    textTransform: l?.uppercase ? 'uppercase' : 'none',");
+  w("    fontSize: (l?.size ?? 38) * (l?.scale ?? 1) + 'px',");
   w("    lineHeight: '1.2',");
   w("    color: l?.color ?? '#ffffff',");
   w("    textShadow: l?.shadow ? '0 1px 3px rgba(0,0,0,0.7)' : 'none',");
-  w("    top: 'calc(' + ((l?.position ?? 67) + (l?.offsetPct ?? 0)) + '%)',");
-  w("    left: margin + '%',");
-  w("    right: margin + '%',");
+  w("  });");
+  w("  Object.assign(captionOuter.style, {");
+  w("    top: (l?.centerPct ?? 67) + '%',");
+  w("    left: (l?.marginPct ?? 4) + '%',");
+  w("    right: (l?.marginPct ?? 4) + '%',");
   w("  });");
   w("  const local = Math.max(0, t - c.from);");
   w("  const enter = Math.min(1, local / 0.25);");

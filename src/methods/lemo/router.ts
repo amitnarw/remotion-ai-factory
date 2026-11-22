@@ -12,7 +12,7 @@
  *   - Never select an unsupported style (needsImageGen → unsupported)
  *   - Every style change carries a written reason
  */
-import { LEMO_PACKS, LemoPack } from "./packs";
+import { findPack, LEMO_PACKS, LemoPack } from "./packs";
 import type { ShotSpec } from "../../generator/spec.schema";
 import type { LemoSegment } from "./renderer";
 
@@ -58,6 +58,32 @@ function mediumForBeat(beat: TimedBeat): string {
   if (/connect|link|source|process|sink|overview|system/.test(text)) return "diagram";
   if (/note|observation|evidence|record|document/.test(text)) return "document";
   return "type-only";
+}
+
+/**
+ * A forced style from settings (Phase 4): every beat uses this one pack's
+ * medium and treatment. An unknown or unsupported slug fails loudly - an
+ * explicit choice must never silently become a different style.
+ *
+ * The error names the slug only. Pack display names, poster text and style
+ * notes are never exposed here (legal rule, doc §12).
+ */
+function forcedPack(spec: ShotSpec): LemoPack | null {
+  if (spec.settings?.lemoStyleMode !== "forced") return null;
+  const slug = (spec.settings.lemoStyle ?? "").trim();
+  if (!slug) {
+    throw new Error('lemo: settings.lemoStyleMode is "forced" but settings.lemoStyle is empty');
+  }
+  const pack = findPack(slug);
+  if (!pack) {
+    throw new Error(`lemo: unknown style "${slug}" - run npm run method:list to see the usable style ids`);
+  }
+  if (!pack.supported) {
+    throw new Error(
+      `lemo: style "${slug}" cannot render offline (${pack.unsupportedReason ?? "unsupported"})`,
+    );
+  }
+  return pack;
 }
 
 /** Pick a style pack for a medium, deterministically. Prefers a style not
@@ -113,6 +139,7 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
   const width = Math.round(spec.width ?? 1080);
   const height = Math.round(spec.height ?? 1920);
   const k = maxStylesFor(duration);
+  const forced = forcedPack(spec);
 
   const beats: TimedBeat[] = (spec.story?.beats ?? [])
     .map((b) => ({
@@ -131,22 +158,25 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
   const usedStyles = new Set<string>();
 
   if (beats.length === 0) {
-    // No beats: one segment for the whole video, house style.
-    const pack = styleForMedium("type-only", 0, usedStyles, k);
+    // No beats: one segment for the whole video, house style (or the forced one).
+    const pack = forced ?? styleForMedium("type-only", 0, usedStyles, k);
     if (!pack) throw new Error("lemo: no usable style packs available");
     usedStyles.add(pack.slug);
     decisions.push({
       beatId: "whole-video",
-      medium: "type-only",
+      medium: pack.medium,
       style: pack.slug,
-      reason: "no story beats — single house segment",
+      reason: forced
+        ? `forced style "${pack.slug}" -> ${pack.medium} (whole video)`
+        : "no story beats - single house segment",
     });
+    const to = duration > 0 ? duration : 10;
     segments.push({
       from: 0,
-      to: duration > 0 ? duration : 10,
-      medium: "type-only",
+      to,
+      medium: pack.medium,
       style: pack.slug,
-      content: { blocks: [{ text: spec.title, x: width * 0.1, y: height * 0.4, size: 64, align: "left" }] },
+      content: demoContentFor(pack.medium, width, height, 0, to, undefined, spec.title),
     });
     return { segments, decisions, styleCount: usedStyles.size };
   }
@@ -158,13 +188,15 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
     const from = beat.from > prevTo ? prevTo : beat.from;
     const to = beat.to;
 
-    const medium = mediumForBeat(beat);
-    const pack = styleForMedium(medium, styleIndex, usedStyles, k);
+    const medium = forced ? forced.medium : mediumForBeat(beat);
+    const pack = forced ?? styleForMedium(medium, styleIndex, usedStyles, k);
     if (!pack) throw new Error(`lemo: no usable style for medium "${medium}"`);
     usedStyles.add(pack.slug);
-    styleIndex++;
+    if (!forced) styleIndex++;
 
-    const reason = `beat "${beat.say ?? beat.id}" → ${medium} + ${pack.slug} (pace ${beat.pace ?? "normal"})`;
+    const reason = forced
+      ? `forced style "${pack.slug}" -> ${medium} (beat "${beat.say ?? beat.id}")`
+      : `beat "${beat.say ?? beat.id}" -> ${medium} + ${pack.slug} (pace ${beat.pace ?? "normal"})`;
     decisions.push({ beatId: beat.id, medium, style: pack.slug, reason });
 
     segments.push({
@@ -172,7 +204,7 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
       to,
       medium,
       style: pack.slug,
-      content: demoContentFor(medium, width, height, from, to),
+      content: demoContentFor(medium, width, height, from, to, beat, spec.title),
     });
 
     prevTo = to;
@@ -189,22 +221,63 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
   return { segments: merged, decisions, styleCount: usedStyles.size };
 }
 
+/** Break a sentence into short lines so a canvas renderer can set it without measuring. */
+function linesOf(text: string, max = 26): string[] {
+  const words = text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    if (!cur) cur = word;
+    else if (`${cur} ${word}`.length <= max) cur += ` ${word}`;
+    else {
+      lines.push(cur);
+      cur = word;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 4);
+}
+
 /** Build medium-specific demo content for a segment. */
-export function demoContentFor(medium: string, w: number, h: number, from: number, to: number): unknown {
+export function demoContentFor(
+  medium: string,
+  w: number,
+  h: number,
+  from: number,
+  to: number,
+  beat?: { say?: string; see?: string },
+  title?: string,
+): unknown {
   const m = medium || "type-only";
-  const label = `segment ${from.toFixed(1)}–${to.toFixed(1)}s`;
+  const label = `segment ${from.toFixed(1)}-${to.toFixed(1)}s`;
+  const say = (beat?.say ?? title ?? label).trim();
+  const see = (beat?.see ?? "").trim();
   switch (m) {
-    case "type-only":
+    case "type-only": {
+      const lines = linesOf(say, 24);
       return {
         blocks: [
-          { text: label, x: w * 0.1, y: h * 0.42, size: 56, align: "left" },
-          { text: "Lemo · type-only", x: w * 0.1, y: h * 0.54, size: 24, align: "left" },
+          ...lines.map((text, i) => ({
+            text,
+            x: w * 0.1,
+            y: h * 0.32 + i * 72,
+            size: 56,
+            align: "left",
+          })),
+          {
+            text: see ? linesOf(see, 34)[0] : label,
+            x: w * 0.1,
+            y: h * 0.32 + lines.length * 72 + 48,
+            size: 24,
+            align: "left",
+          },
         ],
       };
+    }
     case "chart":
       return {
         type: "line",
-        title: label,
+        title: linesOf(say, 22)[0] ?? label,
         points: [
           { x: 0, y: 0, value: 10 },
           { x: 1, y: 0, value: 18 },
@@ -215,7 +288,7 @@ export function demoContentFor(medium: string, w: number, h: number, from: numbe
       };
     case "diagram":
       return {
-        title: label,
+        title: linesOf(say, 22)[0] ?? label,
         nodes: [
           { id: "a", x: 0.2, y: 0.3, label: "Source" },
           { id: "b", x: 0.5, y: 0.3, label: "Process" },
@@ -228,11 +301,11 @@ export function demoContentFor(medium: string, w: number, h: number, from: numbe
       };
     case "document":
       return {
-        title: label,
+        title: linesOf(say, 22)[0] ?? label,
         items: [
           {
             title: "Observation",
-            body: "The router placed this beat in the document medium.",
+            body: see || say,
             x: 0.1,
             y: 0.3,
             w: 0.35,
