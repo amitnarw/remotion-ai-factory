@@ -165,6 +165,25 @@ hash-identical twice), all ten 3-still probes pass at 0.00% black, mediums test
 3/3, catalog 8/8, plan 16/16, router 16/16, tsc clean, UI build success, full
 suite 1178 pass with the one pre-existing world-catalog failure.
 
+## Round 3 — data spine (Phase 5)
+
+Lemo never read `spec.data`: the chart, diagram and document mediums drew
+invented numbers (10, 18, 14, 26, 32 / "Source → Process → Sink") under captions
+about real ones. `data-content.ts` now derives those three mediums from
+`spec.data.items` — one point per cited value, the value in both the plotted
+height and its on-screen label. A spec without data keeps the demo content, so
+the sheet, loops and determinism matrix are byte-identical.
+
+`kind: "bars"` also had no renderer in any method: B fell to `sea`, D to `coast`.
+Phase 5 gave each method its own bars stage (B: `bars-plan.ts` + `scene/bars.ts`;
+D: `scene/bars-shots.ts` + `scene/22_bars.js`, values injected from the spec;
+C: the data spine above). No method imports another's drawing. Values are
+measured, not styled: 40 / 332 / 828 / 3,800 / 8,849 / 10,935 m, with 10,935 m
+the tallest bar in the inspected close. `scripts/bars-gate.ts` checks all three
+plans and the rendered probes: **13/13 PASS**. Frozen gates re-run after the
+router change: motion 10/10, determinism 10/10. Full suite 1195 pass, the same
+one pre-existing world-catalog failure.
+
 ## Commits
 
 | Step | Hash | What |
@@ -183,6 +202,7 @@ suite 1178 pass with the one pre-existing world-catalog failure.
 | showcase | `f03043c` | 30 s depth film + full method-C gate (A2, rejected 0/10 — kept as the wrong take) |
 | motion + traits | `65fb61d` | ten animated mediums, frozen motion gate 10/10, structural style traits |
 | picker + storyboard | `a51bdd3` | 96-style catalogue, browse sheet, per-scene plan, plan-store |
+| data spine + bars | `b9973dd` | Phase 5: real `spec.data` values in C's data mediums; bars stages in B/C/D; bars-gate 13/13 |
 
 ## Reproduce
 
@@ -192,6 +212,7 @@ npx tsx scripts/lemo-clip.ts   --medium <medium> --seconds 4 --scale 0.5 --worke
 npx tsx scripts/lemo-mediums.ts
 npx tsx scripts/lemo-motion-gate.ts
 npx tsx scripts/lemo-styles.ts --all --force
+npx tsx scripts/bars-spec.ts && npx tsx scripts/bars-gate.ts
 npx tsx scripts/lemo-deep-spec.ts
 npx tsx scripts/lemo-check.ts --run demo-depth-lemo
 npm run verify -- output/demo-depth-lemo/video.mp4

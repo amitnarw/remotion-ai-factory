@@ -344,6 +344,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 7 — lemo render + showcase | **A2 done, rejected 0/10** | 7-medium 30 s depth film: 7/7 stills PASS, −14.1 LUFS / −1.2 dBTP, one audio stream, `verify` PASS (`25-lemo.md` § Gate B). Kept as the labelled wrong take. |
 | A3 — motion + traits | **done, gated** | all ten mediums animate; frozen motion gate 10/10 (3 spans each); determinism 10/10; `65fb61d` |
 | A3 — picker + storyboard | **done, awaiting look** | 96 stills + 10 loops, sheet at `?tab=styles`, per-scene overrides via `plan-store`; `a51bdd3` |
+| Phase 5 — data spine + bars | **done, gated** | `spec.data` now feeds lemo's chart/diagram/document; `kind: "bars"` renders a real chart in B/C/D instead of falling through to sea/coast; `bars-gate` 13/13, stills probed and inspected, determinism green; `b9973dd` |
 | 8 — options, comparison, verification | not started | — |
 | B1–B4 — cinematic method (D) | **done** | deep film gate green, `available: true`; story specs timed by beats and validated with fallback (15.11) |
 
@@ -527,8 +528,9 @@ constant from arrival to the end of each stop, and never goes backwards.
 
 **Still missing for this stage**
 
-- The dive is the only data shape. Bars, trends and maps are Phase 5's media
-  renderers; this stage only claims "depth".
+- The dive was the only data shape; Phase 5 added bars (`scene/bars.ts`,
+  `scene/22_bars.js`, lemo's `data-content.ts`). Trends and maps are not built;
+  this stage claims "depth" and "bars" only.
 - The closing card is a static source line, not a sourced footnote per stop.
   Each stop's source is in `note` (on screen) and in the doc above.
 - The stills gate in §9 still has not been signed off, so
@@ -678,7 +680,7 @@ not Remotion's bundled build, which has no `ffprobe`.
   reads as a school, but an individual fish does not read as a species.
 - The trench floor is a lit haze; real hadal footage is near-black with a
   narrow lamp pool and drifting particulates.
-- Only one data shape exists (a dive). Bars, trends and maps are Phase 5.
+- One data shape existed (a dive); Phase 5 added bars. Trends and maps are not built — no film has asked for them yet.
 
 **Everything above is collected as constants and rules in
 [24-animation-cookbook.md](24-animation-cookbook.md)**, together with the

@@ -359,5 +359,6 @@ The stills are the cheap loop — look at them before paying for the clip.
 - Fish are graphic marks, not species. A school reads; an individual does not.
 - The trench floor is a lit haze; real hadal footage is near-black with one
   narrow lamp pool and drifting particulates.
-- Only one data shape exists (a dive). Bars, trends and maps are Phase 5.
+- Two data shapes exist: a dive (`depth-plan.ts`) and bars (`bars-plan.ts`).
+  Trends and maps are not built; add one only when a film asks for it.
 - The stills gate has not been signed off, so method B stays `available: false`.
