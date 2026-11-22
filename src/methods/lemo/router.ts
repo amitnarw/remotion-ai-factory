@@ -57,6 +57,19 @@ function mediumForBeat(beat: TimedBeat): string {
   if (/number|percent|growth|over time|trend|rise|fall/.test(text)) return "chart";
   if (/connect|link|source|process|sink|overview|system/.test(text)) return "diagram";
   if (/note|observation|evidence|record|document/.test(text)) return "document";
+  // Phase 4 mediums. These cues sit after the original four so existing
+  // scripts route exactly as before; each new medium is only reachable once
+  // the older cues have had their turn.
+  if (/\bshot\b|footage|camera|\bfilm\b|\bnews\b|\blive\b|archive|documentary|\bscene\b/.test(text)) {
+    return "film-stock";
+  }
+  if (/paint|portrait|canvas|brush|colour|color|gallery|artwork/.test(text)) return "painting";
+  if (/object|model|block|structure|machine|device|room|isometric/.test(text)) return "3d-object";
+  if (/poster|newspaper|headline|print|edition|stamp|map|leaflet/.test(text)) return "print";
+  if (/draw|sketch|plan|board|explain|arrow|scribble|outline/.test(text)) return "sketch";
+  if (/light|glow|signal|wave|electric|energy|neon|dark|circuit/.test(text)) {
+    return "light-abstract";
+  }
   return "type-only";
 }
 

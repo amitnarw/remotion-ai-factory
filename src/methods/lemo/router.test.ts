@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { routeBeats, maxStylesFor } from "./router";
+import { findPack } from "./packs";
 import type { ShotSpec } from "../../generator/spec.schema";
 
 function makeSpec(overrides: {
@@ -97,6 +98,51 @@ test("routeBeats: unsupported styles never selected", () => {
   for (const d of plan.decisions) {
     // Just verify the style is a real pack slug that exists and is supported
     assert.ok(d.style, "style must be set");
+  }
+});
+
+test("routeBeats: every Phase 4 medium is reachable by its own cue", () => {
+  const cues: Array<[string, string]> = [
+    ["film-stock", "archive footage from the camera crew"],
+    ["painting", "a portrait in oil on canvas"],
+    ["3d-object", "a machine built from stacked blocks"],
+    ["print", "the front page headline of the newspaper"],
+    ["sketch", "a quick sketch with an arrow on the board"],
+    ["light-abstract", "a pulse of light in the dark"],
+  ];
+  for (const [medium, say] of cues) {
+    const plan = routeBeats(makeSpec({ beats: [{ id: "b1", from: 0, to: 10, say }] }));
+    assert.equal(plan.segments[0]!.medium, medium, `${medium} cue routed elsewhere`);
+  }
+});
+
+test("routeBeats: the original four cues still win before the Phase 4 cues", () => {
+  const plan = routeBeats(
+    makeSpec({
+      beats: [{ id: "b1", from: 0, to: 10, say: "the growth is shown in a film clip" }],
+    }),
+  );
+  assert.equal(plan.segments[0]!.medium, "chart");
+});
+
+test("routeBeats: every chosen style is usable and belongs to its routed medium", () => {
+  const plan = routeBeats(
+    makeSpec({
+      beats: [
+        { id: "b1", from: 0, to: 3, say: "archive footage" },
+        { id: "b2", from: 3, to: 6, say: "a painted canvas" },
+        { id: "b3", from: 6, to: 9, say: "a stacked block model" },
+        { id: "b4", from: 9, to: 12, say: "a printed poster" },
+        { id: "b5", from: 12, to: 15, say: "a sketch on the board" },
+        { id: "b6", from: 15, to: 18, say: "a neon light" },
+      ],
+    }),
+  );
+  for (const seg of plan.segments) {
+    const pack = findPack(seg.style);
+    assert.ok(pack, `unknown style ${seg.style}`);
+    assert.equal(pack.supported, true, `${seg.style} is not usable`);
+    assert.equal(pack.medium, seg.medium, `${seg.style} is not a ${seg.medium} pack`);
   }
 });
 
