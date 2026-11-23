@@ -359,8 +359,8 @@ export function FormatStep() {
                   description={<span className="text-sm text-muted-foreground">{m.note ?? m.summary}</span>}
                 />
                 {m.id === "lemo" ? (
-                  // The card itself stays disabled while the method is
-                  // unavailable; browsing its styles works today.
+                  // The style sheet is browsable before a video exists: open it
+                  // from the card, then come back and pick auto or one style.
                   <Button
                     variant="soft"
                     size="sm"

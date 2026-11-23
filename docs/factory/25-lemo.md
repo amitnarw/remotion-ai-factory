@@ -214,13 +214,14 @@ cues fall through to a pictorial medium; a forced style or a per-beat override
 that names a data medium is refused at plan time with a message naming the slug
 or beat ("needs figures … choose a style for other content, or add the figures").
 `settings.lemoSampleContent` is the one documented way past the check, and only
-`scripts/lemo-demo.ts` (gates and the style sheet) sets it — never the product.
+the gate scripts (`scripts/lemo-demo.ts`) set it — never the product.
 
-Verified in this round: `story-look` 3/3, router 22/22 (three new honesty
-tests), plan 19/19, run 8/8 (including a rendered-plan test that asserts the two
-stages are skipped and no shopping files exist), tsc clean, eslint clean on the
-touched files, UI build success. Motion 10/10 and determinism 10/10 are
-unchanged by this round and were re-run for the commit.
+Verified in this round: `story-look` 3/3, router 19/19 (three new honesty
+tests), plan 16/16, run 8/8 (including a plan test that asserts the two stages
+are skipped and no shopping files exist), tsc clean, eslint clean on the touched
+files, UI build success, full suite 1203 pass / 1 pre-existing world-catalog
+failure / 1 skipped. The frozen gates were re-run for the commit: motion 10/10,
+determinism 10/10.
 
 ## Commits
 
