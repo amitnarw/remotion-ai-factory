@@ -97,8 +97,8 @@ export function hasLemoData(spec: ShotSpec): boolean {
  * with no figures. That cannot be drawn honestly, so it is refused here with a
  * message the UI can show: choose another style, or add the data block.
  *
- * Style gates and the style sheet render sample content on purpose; their spec
- * sets settings.lemoSampleContent, which is the only way past this check.
+ * Style gates render sample content on purpose; their spec sets
+ * settings.lemoSampleContent, which is the only way past this check.
  */
 function dataProblem(
   spec: ShotSpec,
