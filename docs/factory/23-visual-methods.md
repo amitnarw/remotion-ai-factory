@@ -1083,6 +1083,40 @@ chambers.
 
 **Commit:** `197a718` (stage files), wired `f5bad47`.
 
+### 15.20 Multi-stage films — a hard cut, never a blend (2026-11-24)
+
+A 30 s method B film may need two environments. The rule is the same as for one
+stage: the plan names what it draws, and anything unnamed is refused.
+
+- **The shape.** `spec.animation.stages` is the ordered sequence,
+  `[{ stage, from, to }]` in seconds. A one-stage film is the same shape with
+  one entry, so the renderer has a single path. `animation.stage` stays as the
+  opening id (the short label); `animation.why` explains the choice.
+- **Who chooses.** A scene may carry `stage`; scenes that do not keep the
+  previous one, and the film opens on the direction's own `stage`. `assemble()`
+  walks the scene spans, merges neighbours that share a stage, and writes the
+  spans — no gaps, no overlaps, the first at 0 s, the last at the last scene.
+- **Who checks.** `stageProblem()` validates *every* span against the closed
+  catalog, and `sceneDataFor()` runs it before a frame is counted: an unknown
+  or missing stage refuses the whole plan, never half a film. A data film is
+  still decided by `spec.data.kind` and carries no spans.
+- **Who draws.** The bundle builds each stage once; `w.renderAt(t)` picks the
+  span that owns `t`, updates that scene with its own local clock
+  (`t - span.from`) and renders it. The switch is a hard cut: no cross-fade, no
+  shared camera, and each stage keeps its own approved art. Captions, voice,
+  music, beds and SFX stay global, so the audio spine is untouched.
+- **Review.** `PlanStep` prints the sequence with labels and seconds
+  (`Sky → City · Sky 0–6s · City 6–12s`) plus the opening stage's summary and
+  the `why`, so a second environment is approved before it is rendered.
+- **Fixture.** `--demo multistage` is the same story cut from `sky` to `city`
+  at 6 s, with a whoosh on the cut.
+- **Gate:** 14/14 — 14.02 s, 1080x1920 @ 30 fps, h264, AAC 48 kHz stereo,
+  −14.2 LUFS, −1.4 dBTP, 4.79 MB, 2/2 cues, 1/1 bed, 4 voice lines, 104.5 s
+  clip (both stages built at load). Frames from the encoded film at 5.90 s and
+  6.10 s show the sky and the city with the caption running across the cut.
+
+**Commit:** `d1c331a`.
+
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 
 Added after v4.0 shipped, driven by user feedback:

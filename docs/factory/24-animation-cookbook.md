@@ -401,6 +401,26 @@ one caption band of rock.
   a featureless floor, an empty upper wall. All four were fixed before the gate;
   the floor's mid-distance and the upper wall are still the weakest areas.
 
+## 9g. A second environment — the hard cut
+
+A longer story may change place. Do not build a new "combined" stage; reuse the
+approved stages and cut.
+
+- **Plan it.** Each scene may name a `stage`; unmarked scenes keep the previous
+  one. The film's opening stage is the direction's `stage`. `assemble()` writes
+  `spec.animation.stages` (`{ stage, from, to }`), merged and gap-free.
+- **Check it.** `stageProblem()` checks every span against the catalog, and
+  `sceneDataFor()` refuses the whole film if one is unknown or missing. Never
+  render the spans that happen to work.
+- **Draw it.** The bundle builds every span's stage once and `renderAt(t)` swaps
+  scene and camera at the boundary with a hard cut — no cross-fade. Each stage
+  animates on its own clock from the span start, so approved motion is kept.
+  Captions and audio are global; put a whoosh on the cut in `events`.
+- **Fixture.** `npm run method:stills -- --demo multistage --at 1.2,5.8,8.5`
+  shows the sky before the cut and the city after it.
+- **Cost.** Every span's stage is built at load, so two stages cost roughly the
+  setup of both (the heaviest is the city). Keep a 30 s film to two.
+
 ---
 
 ## 10. Audio — muxing is not mastering
