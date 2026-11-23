@@ -75,13 +75,21 @@ function nearWallTexture(): THREE.CanvasTexture {
     const px = r() * w;
     const py = r() * h;
     const rr = 20 + r() * 80;
-    const tint = ctx.createRadialGradient(px, py, 0, px, py, rr);
-    tint.addColorStop(0, r() > 0.5 ? "rgba(52,68,86,0.1)" : "rgba(4,7,11,0.3)");
-    tint.addColorStop(1, "rgba(8,12,18,0)");
-    ctx.fillStyle = tint;
-    ctx.beginPath();
-    ctx.arc(px, py, rr, 0, Math.PI * 2);
-    ctx.fill();
+    const light = r() > 0.5;
+    // Draw each tint at the wrapped offsets too, so the 4x repeat has no tile edge.
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const cx = px + ox * w;
+        const cy = py + oy * h;
+        const tint = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+        tint.addColorStop(0, light ? "rgba(52,68,86,0.1)" : "rgba(4,7,11,0.3)");
+        tint.addColorStop(1, "rgba(8,12,18,0)");
+        ctx.fillStyle = tint;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
   // Faint floor seams, so the wall has scale.
   for (let i = 0; i < 5; i++) {
@@ -280,7 +288,7 @@ export function buildCity(duration: number): BuiltCityScene {
   // moving headlights can enter the caption band. Its stone is textured and
   // dark; the parapet catches a little of the city's light.
   const wallTex = nearWallTexture();
-  wallTex.repeat.set(6, 2.2);
+  wallTex.repeat.set(4, 1);
   const roof = new THREE.Mesh(
     new THREE.PlaneGeometry(1000, 400),
     new THREE.MeshBasicMaterial({ map: wallTex, toneMapped: false }),

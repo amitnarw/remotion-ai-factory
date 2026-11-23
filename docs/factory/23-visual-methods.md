@@ -976,6 +976,113 @@ high-ground stories (ice, desert, scale).
 
 **Commits:** `b7978ff` (audio), `a8cda32` (kit), `afdff3a` (the stage).
 
+### 15.17 Phase 4 — the `space` stage (2026-11-24)
+
+`scene/space.ts` answers *What if the Moon disappeared?* and any orbital story.
+One planet, one companion moon, one hard sun, stars behind.
+
+- **Worlds are generated, not painted.** A 2048-wide equirect canvas per body:
+  seeded 3D fbm for continents and dark plains, then craters stamped as a bowl,
+  a raised rim and a skirt of ejecta (2 600 on the planet, 700 on the moon). The
+  same pass writes an 8-bit relief map, normalized across the whole 8-bit range
+  rather than the deepest crater, so the bump map has usable contrast
+  (`bumpScale` 3 on the planet, 2.2 on the moon). Palette lives in
+  `SURFACE_LOOKS`; both bodies share the generator.
+- **The light tells the story.** One `DirectionalLight` (`#fff4e4`, 2.2) sits at
+  azimuth 70° → 96° and elevation 16°, so the terminator moves across the
+  visible limb during the film and the craters light one rim at a time. There is
+  no fill from the camera: the dark side stays dark, with only a faint
+  hemisphere bounce.
+- **Composition.** Planet radius 8 at the origin, moon radius 2.9 on a tilted
+  ring at 15.5; camera FOV 36 orbiting at 82 → 72 → 66 units, azimuth −15° → 13°,
+  elevation 3° → 8° → 6°. The aim point is pushed down (`−0.118 × distance`) so
+  the planet holds the upper two thirds and the lower third is empty sky for the
+  captions. Both bodies spin (`t × 0.035`), the moon drifts on its ring.
+- **Stars.** Three `Points` layers (14 000 / 3 000 / 380, size 3 / 4.4 / 7)
+  distributed with a band bias, tinted warm-to-cool; the sky sphere turns slowly
+  so the field moves without a visible seam.
+- **Catalogued as `space`.** `--demo space` is the Moon premise on the shared
+  narration/score/bed/cue spine; `space_cosmic_wind` is not in the library, so the
+  bed is synthesized (1 synth bed, gate PASS).
+- **Lead review (2026-11-24).** The 12.5 s frame is the strongest: crisp
+  terminator craters, a real phase on the companion, faint maria on the dark
+  side. Accepted. **Known weakness:** the fully lit face is soft and reads
+  slightly cloudy at 1.2 s — the highlands have no crisp small-crater texture
+  beyond the bump map. It is not a blocker; a future pass can add a high-frequency
+  albedo layer.
+- **Gate:** 14/14 in its build worktree — 14.02 s, 1080x1920 @ 30 fps, h264,
+  AAC 48 kHz stereo, −14.3 LUFS, −1.3 dBTP, 2.82 MB, 4 voice lines in window,
+  80.4 s clip render.
+
+**Commit:** `61dafee` (worktree), merged in `197a718`, wired `f5bad47`.
+
+### 15.18 Phase 5 — the `city` stage (2026-11-24)
+
+`scene/city.ts` answers *A city that never sleeps* and other night-city stories.
+
+- **Depth is built in layers.** Four rows of towers at `z −325 … −595`, 16
+  columns at 32-unit pitch; each facade colour is lerped toward a city-haze
+  `#4b5b74` by row (0.05 … 0.35), so distance reads as haze rather than a flat
+  cut-out. Heights 45–100 plus a central Gaussian lift, stepped crowns and
+  occasional aerials.
+- **Windows are one instanced mesh.** Seeded per building; 38 % stay dark. A
+  minority switch state as a pure function of `t` (phase and speed per window),
+  so the skyline is alive without randomness between frames.
+- **Streets and traffic.** Five east–west lanes (`z −280 … −640`) and a north–
+  south grid at 32-unit pitch, an elevated approach at `y 34` for legibility,
+  and long-exposure traffic streaks (a gradient texture on thin planes) moving
+  on the grid.
+- **The caption band is a near building.** A 1000×400 wall at `z −130` whose top
+  edge sits at `y 40`, just below the lowest lit windows: no window and no
+  headlight can enter the lower third. Texture is a single vertical gradient
+  (one repeat vertically) with wrapped radial tints and faint stone courses; the
+  first two attempts showed repeat seams — tile edges at 2.2× vertical and
+  unwrapped tints at 4× horizontal — both fixed by wrapping the tints and using
+  `repeat.set(4, 1)`.
+- **Camera.** `y 100 + 3·sin(πp)`, `z 170 → 125`, `x −8 → +4`, aim `x −12 → 16`,
+  so it is an aerial push and pan, not a zoom.
+- **Catalogued as `city`.** `--demo city` is the never-sleeps premise; the horn
+  cue synthesises when the library lacks `city_horn` (1/1 SFX synth on the gate).
+- **Gate:** 14/14 in its build worktree (33.6 s clip, 5.66 MB), then re-gated in
+  the main tree after the band revision: 14.02 s, −14.1 LUFS, −1.5 dBTP, 6.12 MB,
+  2/2 cues, 1/1 bed, 4 voice lines in window, 62.9 s clip.
+
+**Commit:** `467e54f` (worktree), merged in `197a718`, wired `f5bad47`; band
+revision and re-gate in this tree.
+
+### 15.19 Phase 6 — the `interior` stage (2026-11-24)
+
+`scene/interior.ts` answers *What happens inside a volcano?* and other enclosed
+chambers.
+
+- **One chamber, fixed by numbers.** Ceiling 318, camera at `(30, 150, 215)`
+  moving to `(−14, 132, 186)`, aim `(0, 2, −140)`; FOV 48. The lava lake is a
+  66-radius shore at `z −140`, sitting in the middle third (44–59 % of frame
+  height) with the near floor carrying the caption band.
+- **The lake is cracked lava, not a glow.** A 512² Voronoi field (7×7 cells) with
+  glowing edges: the second-nearest cell distance minus the nearest gives the
+  crack, a heat field per cell varies the seam brightness, and a seamless lookup
+  wraps the warped sample into `[0, n)` (`((w % n) + n) % n`). The unwrapped
+  version produced a hard seam at u=0. The shore is an irregular 96-point ring
+  with a glowing rim; the lava texture scrolls slowly through `update`.
+- **Light.** Two orange point lights at the lake (`#ff7a2a` 2.4, `#ff9a50` 1.05,
+  decay 0 inside a 300-unit cave), a cool hemisphere and a cold rim from the
+  roof. The key light flickers by ±0.16. Light shafts are translucent cones from
+  the ceiling; embers and dust are `Points` layers.
+- **Rock.** A basalt shell plus ridge and stalactite wedges; the near floor is a
+  basalt texture with wide cooling cracks drawn across it (26 polylines, pale
+  veins), so the bottom third reads as rock rather than a brown wash.
+- **Art passes.** Four: the first lake was a flat orange oval (replaced by
+  Voronoi seams), the second had a tile seam (wrapped lookup), the third had a
+  featureless floor (cracked floor texture) and an empty upper wall (darker
+  emissive rock on the stalactites and ridges).
+- **Gate:** 14/14 — 14.02 s, 1080x1920 @ 30 fps, h264, AAC 48 kHz stereo,
+  −14.2 LUFS, −1.4 dBTP, 3.70 MB, 2/2 cues, 1/1 bed, 4 voice lines, 128 s clip.
+- **Known weaknesses:** the near floor is still smooth in the mid-distance and
+  the upper wall is sparse outside the two shafts.
+
+**Commit:** `197a718` (stage files), wired `f5bad47`.
+
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 
 Added after v4.0 shipped, driven by user feedback:

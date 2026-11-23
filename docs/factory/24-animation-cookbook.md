@@ -332,6 +332,77 @@ premises. One heightfield, one peak, one shoulder to stand on.
 
 ---
 
+## 9d. The `space` stage — one orbital view
+
+`scene/space.ts` answers the Moon story and other astronomy premises. One
+planet, one companion, one hard sun.
+
+- **Generate the world, do not paint it.** `surface()` writes an equirect colour
+  map and a matching 8-bit relief map from seeded 3D fbm plus stamped craters
+  (bowl, rim, ejecta). 2 600 craters on the planet, 700 on the moon. The relief
+  is normalized across the whole range, not the deepest crater — otherwise the
+  bump map flattens.
+- **Let one light do the work.** `DirectionalLight` `#fff4e4` at 2.2, azimuth
+  70° → 96°: the terminator moves across the limb during the film, so craters
+  light one rim at a time. No camera fill; the dark side stays dark.
+- **Composition is numbers.** FOV 36, planet radius 8 at the origin, camera
+  orbiting 82 → 66 units, aim pushed down `−0.118 × distance`. The planet holds
+  the upper two thirds; the lower third is empty sky for captions.
+- **Stars.** Three `Points` layers (14 000 / 3 000 / 380) with a band bias; the
+  sky sphere turns slowly. Without the band bias the field reads as uniform
+  noise and the frame loses depth.
+- **Failure modes seen:** relief normalized to the deepest crater (washed-out
+  bump); fill light from the camera (the dark side turns grey and the phase
+  disappears); stars at one size (no depth). The lit face is still soft — known
+  weakness, not a blocker.
+
+---
+
+## 9e. The `city` stage — a skyline after dark
+
+`scene/city.ts` answers the never-sleeps premise. Four tower rows, instanced
+windows, traffic on a grid.
+
+- **Depth is row haze.** Facade colours lerp toward `#4b5b74` by row
+  (0.05 / 0.15 / 0.25 / 0.35). Without it, four rows read as one flat cut-out.
+- **Windows are one instanced mesh.** 38 % dark; a minority switch state as a
+  pure function of `t`. Never use `Math.random()` in `update` — the frame must be
+  reproducible for a given time.
+- **The caption band is a wall.** A 1000×400 plane at `z −130`, top edge `y 40`,
+  below the lowest windows. One vertical gradient, `repeat.set(4, 1)`, and any
+  radial tint must be drawn at wrapped offsets — otherwise tile edges show as
+  rectangles in the band. Both mistakes were made and fixed here.
+- **Camera.** Aerial push `z 170 → 125` with a small lift and pan; aimed at the
+  skyline, not the wall.
+- **Failure modes seen:** repeated vertical texture (band seam at 2.2×);
+  unwrapped tints (a lighter rectangle with hard edges); traffic planes entering
+  the band (they start above `y 40`).
+
+---
+
+## 9f. The `interior` stage — inside the chamber
+
+`scene/interior.ts` answers the volcano/cave premise. One room, one lava lake,
+one caption band of rock.
+
+- **The lake is a Voronoi crack field.** 7×7 cells, 512² texture: the second-
+  nearest minus nearest cell distance gives the seam, per-cell heat varies its
+  brightness. The lookup must wrap into `[0, n)` after the warp — an unwrapped
+  warp leaves a hard line at u=0.
+- **Composition is numbers.** Lake radius 66 at `z −140`, camera `(30,150,215) →
+  (−14,132,186)`, aim `(0,2,−140)`, FOV 48: the lake sits in the middle third and
+  the near floor carries the captions. Keep bright seams out of the lower third.
+- **Lights.** Two orange point lights at the lake with decay 0 (physical falloff
+  in r155+ kills them inside a 300-unit cave), plus a cold rim from the roof.
+  The key flickers ±0.16 for life.
+- **The floor needs its own texture.** A smooth 14×14 basalt with drawn cooling
+  cracks and pale veins; a flat brown material reads as a void under the words.
+- **Failure modes seen:** a flat orange oval (no seams), a tile seam at u=0,
+  a featureless floor, an empty upper wall. All four were fixed before the gate;
+  the floor's mid-distance and the upper wall are still the weakest areas.
+
+---
+
 ## 10. Audio — muxing is not mastering
 
 The method emits silent pictures. `muxSoundtrack()` renders the same cached WAV
