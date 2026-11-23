@@ -929,6 +929,11 @@ answers the incident story directly.
 - Suite: 1217 tests — 1215 pass, 1 pre-existing world-catalog failure,
   1 skipped. `tsc` and eslint clean on the touched files.
 
+**Commit:** `1a4cb90`. While gating this stage, `method:check` was found to
+write its probes and then never exit (results at 4 min, still alive at 30); the
+voice worker's piped stdio keeps node alive. `6eb72a9` disposes it in all three
+`*-check` scripts.
+
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 
 Added after v4.0 shipped, driven by user feedback:
