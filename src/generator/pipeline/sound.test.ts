@@ -6,7 +6,7 @@ import { LAPSE_CROSSFADE, lapseAmbience, lapseBeds, lapseStretches, placeSound, 
 import { lightningAt } from "../../compositions/lightning";
 import type { ShotSpec } from "../spec.schema";
 import { sunElevationAt } from "../../world/lapse";
-import { bedFade } from "../../compositions/WhatIfVideo/audio";
+import { bedFade, steppedVolume } from "../../compositions/WhatIfVideo/audio";
 import { buildTimeline } from "./timeline";
 import type { WriterStory } from "./writer";
 
@@ -192,6 +192,22 @@ test("bed fades cross over at a steady loudness; a bed without fades is untouche
   assert.equal(bedFade(out, 7, 4.9), 1);
   assert.equal(bedFade(into, 12, 7.1), 1);
   assert.equal(bedFade({ from: 0 }, 10, 3), 1);
+});
+
+test("a per-frame volume curve stays under ffmpeg's expression depth, even above unit level", () => {
+  // A library bed's level can exceed 1 (loudness gain × vol trim). Remotion's
+  // 98-step rounding only holds for 0..1, so a continuous fade above 1 overflows
+  // ffmpeg's 100-deep expression and the audio render fails. The quantized curve
+  // must stay at 98 values or fewer however loud the layer is.
+  const level = 1.89;
+  const curve = steppedVolume(level, (f) => level * Math.min(1, f / 300));
+  const values = Array.from({ length: 900 }, (_, f) => curve(f));
+  assert.ok(new Set(values).size <= 97, `${new Set(values).size} distinct values`);
+  // The ends stay put: silence is 0, full level is the layer's own level.
+  assert.equal(curve(0), 0);
+  assert.ok(Math.abs(curve(900) - level) < 1e-12, `${curve(900)} vs ${level}`);
+  // A constant curve passes through untouched (it is already one value deep).
+  assert.equal(steppedVolume(level, () => level)(7), level);
 });
 
 test("a world place in the rain gets its rain bed over the place's own, where it falls", () => {

@@ -75,6 +75,30 @@ function warmUp(volume: number | ((f: number) => number)): (f: number) => number
   };
 }
 
+/**
+ * Remotion turns a per-frame volume function into one nested ffmpeg `if()` per
+ * distinct value, and ffmpeg refuses expressions nested more than 100 deep. Its
+ * own rounding guarantees 98 levels only while a layer stays at or below 1.0,
+ * but a library bed's resolved level can sit above 1 (a file's loudness gain ×
+ * the `vol` trim). Such a bed's fade + duck curve produced 100+ distinct values
+ * and the audio render died in ffmpeg (`Missing ')' or too many args`).
+ *
+ * Quantizing on a 96-step grid across the layer's own maximum keeps every curve
+ * at 97 values or fewer, whatever its level. The largest step is a 96th of the
+ * layer (under 0.2 dB on a bed near 0.35), and the ends stay exact: 0 at
+ * silence, `max` at full level.
+ */
+export function steppedVolume(max: number, volume: (f: number) => number): (f: number) => number {
+  if (!(max > 0)) return volume;
+  const unit = max / 96;
+  return (f) => {
+    const step = Math.round(volume(f) / unit);
+    if (step <= 0) return 0;
+    if (step >= 96) return max;
+    return step * unit;
+  };
+}
+
 export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps, layer }) => {
   const events = spec.events ?? [];
   const audio = spec.audio ?? {};
@@ -100,12 +124,12 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps, l
             <Sequence key={`${ev.name}-${ei}-${i}`} from={Math.max(0, at)} durationInFrames={seqDuration}>
               <Audio
                 src={sfxSrc(cue)}
-                volume={warmUp((f: number) => {
+                volume={steppedVolume(gain, warmUp((f: number) => {
                   if (!seqDuration) return gain;
                   if (cue.volume === "ramp-up") return interpolate(f, [0, seqDuration], [0.05, 1]) * gain;
                   if (cue.volume === "ramp-down") return interpolate(f, [0, seqDuration], [1, 0.02]) * gain;
                   return gain;
-                })}
+                }))}
               />
             </Sequence>
           );
@@ -143,10 +167,10 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps, l
               src={src}
               loop={bed.loop !== false}
               loopVolumeCurveBehavior="extend"
-              volume={(f: number) => {
+              volume={steppedVolume(level, (f: number) => {
                 const sec = (fromFrame + f) / fps;
                 return fades ? level * bedFade(bed, end, sec) * duck(sec) : level * duck(sec);
-              }}
+              })}
             />
           </Sequence>
         );
@@ -166,14 +190,14 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps, l
               src={staticFile(m.file)}
               loop={m.loop ?? true}
               loopVolumeCurveBehavior="extend"
-              volume={(f: number) => {
+              volume={steppedVolume(level, (f: number) => {
                 const sec = (fromFrame + f) / fps;
                 const fade = Math.min(
                   fadeIn > 0 ? Math.min(1, (sec - m.from) / fadeIn) : 1,
                   fadeOut > 0 ? Math.min(1, (end - sec) / fadeOut) : 1,
                 );
                 return level * Math.max(0, fade) * duck(sec);
-              }}
+              })}
             />
           </Sequence>
         );
@@ -181,9 +205,10 @@ export const CompositionAudio: React.FC<CompositionAudioProps> = ({ spec, fps, l
 
       {on("voice") ? voiceFiles.map((vf, i) => {
         const at = secToFrame(vf.at ?? 0, fps);
+        const gain = vf.gain ?? VOICE_DEFAULT_GAIN;
         return (
           <Sequence key={`voice-${i}`} from={Math.max(0, at)}>
-            <Audio src={staticFile(vf.file)} volume={warmUp(vf.gain ?? VOICE_DEFAULT_GAIN)} />
+            <Audio src={staticFile(vf.file)} volume={steppedVolume(gain, warmUp(gain))} />
           </Sequence>
         );
       }) : null}
