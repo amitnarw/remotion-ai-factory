@@ -129,6 +129,99 @@ export function landscapeDemo(): ShotSpec {
   } as unknown as ShotSpec;
 }
 
+/** `--demo interior`: the volcano premise, staged as one enclosed chamber. */
+export function interiorDemo(): ShotSpec {
+  return {
+    ...base,
+    id: "demo-interior",
+    title: "What happens inside a volcano?",
+    animation: { stage: "interior", why: "the story is what the inside of the mountain is doing" },
+    hook: { text: "What happens inside a volcano?", keywordHighlight: [], t: 0, duration: 2.5 },
+    captions: [
+      { text: "Below the surface, rock turns to liquid.", from: 0.5, to: 4.8, keyword: ["liquid"] },
+      { text: "The chamber breathes in heat.", from: 5.0, to: 9.2, keyword: ["heat"] },
+      { text: "One crack is all it takes.", from: 9.4, to: 13.6 },
+    ],
+    scenes: [
+      { scene: "mouth", kit: "countryside", from: 0, to: 4 },
+      { scene: "chamber", kit: "countryside", from: 4, to: 8 },
+      { scene: "crack", kit: "countryside", from: 8, to: 12 },
+    ],
+    audio: {
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "engine_hum", from: 0, to: 14, vol: 0.35, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+      { t: 9.5, name: "crack", targets: [], sfx: [{ tag: "rumble_deep" }] },
+    ],
+    settings: { format: "9:16", quality: "final" },
+  } as unknown as ShotSpec;
+}
+
+/** `--demo space`: the Moon story, staged as one orbital view. */
+export function spaceDemo(): ShotSpec {
+  return {
+    ...base,
+    id: "demo-space",
+    title: "What if the Moon disappeared?",
+    animation: { stage: "space", why: "the story is a planet and its moon seen from orbit" },
+    hook: { text: "What if the Moon disappeared?", keywordHighlight: [], t: 0, duration: 2.5 },
+    captions: [
+      { text: "The Moon is drifting away.", from: 0.5, to: 4.8, keyword: ["drifting"] },
+      { text: "It was never ours to keep.", from: 5.0, to: 9.2, keyword: ["never"] },
+      { text: "One night, the sky goes quiet.", from: 9.4, to: 13.6, keyword: ["quiet"] },
+    ],
+    scenes: [
+      { scene: "orbit", kit: "countryside", from: 0, to: 4 },
+      { scene: "drift", kit: "countryside", from: 4, to: 8 },
+      { scene: "quiet", kit: "countryside", from: 8, to: 12 },
+    ],
+    audio: {
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "space_cosmic_wind", from: 0, to: 14, vol: 0.35, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+      { t: 9.5, name: "quiet", targets: [], sfx: [{ tag: "rumble_deep" }] },
+    ],
+    settings: { format: "9:16", quality: "final" },
+  } as unknown as ShotSpec;
+}
+
+/** `--demo city`: a skyline that stays awake after dark. */
+export function cityDemo(): ShotSpec {
+  return {
+    ...base,
+    id: "demo-city",
+    title: "A city that never sleeps",
+    animation: { stage: "city", why: "the story is a city alive at night" },
+    hook: { text: "A city that never sleeps.", keywordHighlight: [], t: 0, duration: 2.5 },
+    captions: [
+      { text: "The city never really sleeps.", from: 0.5, to: 4.8, keyword: ["sleeps"] },
+      { text: "Windows stay lit all night.", from: 5.0, to: 9.2, keyword: ["lit"] },
+      { text: "Somewhere, a street never empties.", from: 9.4, to: 13.6 },
+    ],
+    scenes: [
+      { scene: "skyline", kit: "countryside", from: 0, to: 4 },
+      { scene: "windows", kit: "countryside", from: 4, to: 8 },
+      { scene: "traffic", kit: "countryside", from: 8, to: 12 },
+    ],
+    audio: {
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "wind_city", from: 0, to: 14, vol: 0.32, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+      { t: 9.5, name: "traffic", targets: [], sfx: [{ tag: "city_horn" }] },
+    ],
+    settings: { format: "9:16", quality: "final" },
+  } as unknown as ShotSpec;
+}
+
 const DEPTH_BLOCK: DepthBlock = {
   kind: "depth",
   title: "How deep is the ocean?",
@@ -202,6 +295,9 @@ export function demoFromArgs(argv: string[]): ShotSpec {
   if (kind === "depth") return depthDemo();
   if (kind === "sky") return skyDemo();
   if (kind === "landscape") return landscapeDemo();
+  if (kind === "interior") return interiorDemo();
+  if (kind === "space") return spaceDemo();
+  if (kind === "city") return cityDemo();
   return seaDemo();
 }
 
@@ -217,5 +313,8 @@ export function stillTimesForArgs(argv: string[]): string {
   if (kind === "depth") return "6.5,10.5,14.5,18.6,22.6,26.6";
   if (kind === "sky") return "1.2,6.5,12.5";
   if (kind === "landscape") return "1.2,6.5,12.5";
+  if (kind === "interior") return "1.2,6.5,12.5";
+  if (kind === "space") return "1.2,6.5,12.5";
+  if (kind === "city") return "1.2,6.5,12.5";
   return "1.2,4.2,7.6";
 }

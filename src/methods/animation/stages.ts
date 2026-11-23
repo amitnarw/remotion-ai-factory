@@ -51,6 +51,24 @@ export const ANIMATION_STAGES: readonly StageInfo[] = [
     examples: "a mountain, a peak, ice, a desert, a valley, height and scale, an aerial view of land",
   },
   {
+    id: "interior",
+    label: "Interior",
+    summary: "One enclosed chamber: a lava lake, rock walls, light shafts through the roof, embers and dust.",
+    examples: "inside a volcano, a cave, a chamber, molten rock, heat and pressure under the ground",
+  },
+  {
+    id: "space",
+    label: "Space",
+    summary: "One orbital view of a planet and its moon: stars, a hard terminator, a slow orbit.",
+    examples: "the Moon, a planet, orbit, astronomy, a night sky seen from space",
+  },
+  {
+    id: "city",
+    label: "City",
+    summary: "One skyline at night: lit windows, a street grid, traffic streaks, a slow aerial pass.",
+    examples: "a city, skyscrapers, a skyline at night, traffic, infrastructure, a place that never sleeps",
+  },
+  {
     id: "depth",
     label: "Ocean depth",
     summary: "One continuous dive from the surface to the sea floor, with a counter and a stop card.",

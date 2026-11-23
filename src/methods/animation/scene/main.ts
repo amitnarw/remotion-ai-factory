@@ -19,6 +19,9 @@ import { mountCaptions, type SceneCaption } from "../../../shared/captions/overl
 import { buildSea } from "./sea";
 import { buildSky } from "./sky";
 import { buildLandscape } from "./landscape";
+import { buildInterior } from "./interior";
+import { buildSpace } from "./space";
+import { buildCity } from "./city";
 import { buildBars } from "./bars";
 import type { BarsBlock } from "../bars-plan";
 
@@ -66,7 +69,10 @@ const built = (() => {
   if (data.recipe === "sea") return buildSea(data.duration);
   if (data.recipe === "sky") return buildSky(data.duration);
   if (data.recipe === "landscape") return buildLandscape(data.duration);
-  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, sky, landscape, depth, bars)`);
+  if (data.recipe === "interior") return buildInterior(data.duration);
+  if (data.recipe === "space") return buildSpace(data.duration);
+  if (data.recipe === "city") return buildCity(data.duration);
+  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, sky, landscape, interior, space, city, depth, bars)`);
 })();
 built.camera.aspect = window.innerWidth / window.innerHeight;
 built.camera.updateProjectionMatrix();

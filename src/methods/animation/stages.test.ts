@@ -22,6 +22,10 @@ test("a data block names its own stage, every time", () => {
 test("a story film renders the stage its plan named", () => {
   assert.equal(stageFor(spec({ animation: { stage: "sea", why: "the story is set on a coast" } }))?.id, "sea");
   assert.equal(stageProblem(spec({ animation: { stage: "sea" } })), null);
+  for (const id of ["sky", "landscape", "interior", "space", "city"]) {
+    assert.equal(stageFor(spec({ animation: { stage: id } }))?.id, id);
+    assert.equal(stageProblem(spec({ animation: { stage: id } })), null);
+  }
 });
 
 test("an unmatched story has no stage: the Endless Day regression", () => {
@@ -36,9 +40,9 @@ test("an unmatched story has no stage: the Endless Day regression", () => {
 });
 
 test("an unknown stage id is refused, not guessed", () => {
-  const s = spec({ animation: { stage: "city" } });
+  const s = spec({ animation: { stage: "forest" } });
   assert.equal(stageFor(s), null);
-  assert.match(stageProblem(s) ?? "", /"city" is not a stage/);
+  assert.match(stageProblem(s) ?? "", /"forest" is not a stage/);
 });
 
 test("a data-only stage cannot be used for a story film", () => {
@@ -49,7 +53,7 @@ test("a data-only stage cannot be used for a story film", () => {
 
 test("the planner is offered story stages only; data films choose themselves", () => {
   const ids = storyStages().map((s) => s.id);
-  assert.deepEqual(ids, ["sea", "sky", "landscape"]);
+  assert.deepEqual(ids, ["sea", "sky", "landscape", "interior", "space", "city"]);
   assert.ok(!ids.includes("depth"));
   assert.ok(!ids.includes("bars"));
   // Every catalog entry is lookup-able by its id.
@@ -61,4 +65,6 @@ test("sceneDataFor refuses before it counts a frame, and uses the chosen stage",
   assert.throws(() => sceneDataFor(bare), /no stage was chosen/);
   const sea = { ...bare, animation: { stage: "sea" } } as unknown as ShotSpec;
   assert.equal(sceneDataFor(sea).recipe, "sea");
+  const city = { ...bare, animation: { stage: "city" } } as unknown as ShotSpec;
+  assert.equal(sceneDataFor(city).recipe, "city");
 });
