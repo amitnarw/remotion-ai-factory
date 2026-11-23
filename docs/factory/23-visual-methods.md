@@ -864,9 +864,9 @@ available and carries its note.
 This is not a gate failure. The measured sea and depth evidence stands; the
 scope claim was wrong.
 
-**Suite after this change:** 1211 tests, 1209 pass, 1 pre-existing
-world-catalog failure, 1 skipped; `tsc`, eslint on touched files and the UI
-build clean.
+**Commit:** `0c6be64`. **Suite after this change:** 1211 tests, 1209 pass, 1
+pre-existing world-catalog failure, 1 skipped; `tsc`, eslint on touched files
+and the UI build clean.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

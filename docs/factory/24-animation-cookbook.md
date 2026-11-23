@@ -375,8 +375,8 @@ The stills are the cheap loop — look at them before paying for the clip.
       8-story coverage bar in `23-visual-methods.md` §15.13 passes.
 
 The sea and depth gates were measured on 2026-11-23 and still stand. The card was
-taken back the same day: shipping the sea for an unrelated story is not a gate
-result, it is the wrong picture. See §15.
+taken back the same day (`0c6be64`): shipping the sea for an unrelated story is
+not a gate result, it is the wrong picture. See §15.
 
 ---
 
