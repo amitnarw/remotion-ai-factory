@@ -338,7 +338,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 — animation method (B) | **reopened, not available** | renderer + `sea`/depth/bars stages exist; the sea-for-everything fallback is deleted; the plan now chooses a catalog stage, the review shows it, and an 8-story coverage bar gates the card (§15.13, §15.14) |
+| 3 - animation method (B) | **reopened, not available** | renderer + `sea`/`sky`/`landscape`/depth/bars stages exist; the sea-for-everything fallback is deleted; the plan now chooses a catalog stage, the review shows it, and an 8-story coverage bar gates the card (§15.13–§15.16) |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
@@ -890,8 +890,8 @@ The seam that was missing from the incident:
 - **The review names it.** Above the plan tabs, method B shows
   `Picture: Animation — <label> stage.` plus the stage's one-line summary and the
   plan's `why`. This is the line whose absence made *Endless Day* a surprise.
-- `sea` and `sky` are the story stages today, so the wizard still cannot select
-  Animation (`available: false`). The seam is ready for the rest.
+- `sea`, `sky` and `landscape` are the story stages today, so the wizard still
+  cannot select Animation (`available: false`). The seam is ready for the rest.
 
 **Regression tests:** the animation prompt carries the catalog and the factory
 prompt does not; `stageChoiceProblem` refuses a missing or unknown id and ignores
@@ -933,6 +933,48 @@ answers the incident story directly.
 write its probes and then never exit (results at 4 min, still alive at 30); the
 voice worker's piped stdio keeps node alive. `6eb72a9` disposes it in all three
 `*-check` scripts.
+
+### 15.16 Phase 3 — the `landscape` stage (2026-11-24)
+
+`scene/landscape.ts` answers the tallest-mountain premise and the other
+high-ground stories (ice, desert, scale).
+
+- One heightfield (`PlaneGeometry` 2000×2200, 240×260) displaced by a pure sum
+  of blended Gaussians/decayed cones: a 268-unit summit with a lower spire, two
+  ranges behind it, and a 66-unit shoulder the camera stands on. Radial crags
+  only bite above 140 units, so the near shoulder stays smooth.
+- Per-vertex colour by height and slope: grass `#2f4526`, rock `#5f636b`, snow
+  `#ffffff`; the snowline rises on steep faces. A seamless neutral grain
+  (54× repeat) breaks up the facets without tinting the snow. Directional key
+  from the camera's left (`#fff0d8`, 3.0) plus a cool hemisphere, so the face we
+  see is lit and the snow reads white.
+- Depth comes from fog (650 → 1700), three soft haze sprites across the valley,
+  and the two lower ranges; there is no far silhouette plate (its flat base
+  showed as a pale strip). A conifer crest on the shoulder gives scale without
+  crossing the caption words.
+- Camera: one aerial push `z 250 → 180`, lift `132 → 152 → 142`, drift
+  `x 0 → 14`, aimed at `(20, 124, −500)`; the summit stays in the upper third
+  and the near slope carries the caption band. All motion is a function of `t`.
+- Catalogued as `landscape` (label "High ground"); `--demo landscape` is the
+  mountain premise on the shared narration/score/bed/cue spine.
+- Three stills at 1.2 / 6.5 / 12.5 s. The first pass was a grey dune: the
+  camera sat inside the shoulder's Gaussian and the grain tinted the snow.
+  Lowering the shoulder, narrowing the peak, lifting the key and making the
+  grain neutral fixed it before the gate.
+- Gate: 14/14 — 14.02 s, 1080x1920 @ 30 fps, h264, AAC 48 kHz stereo,
+  −14.2 LUFS, −1.5 dBTP, 2/2 cues, 1/1 bed, 3.12 MB, 4 voice lines in window.
+- **Audio defect found by this gate:** the first run died in ffmpeg with
+  `Missing ')' or too many args`. Remotion compiles a per-frame volume function
+  into one nested `if()` per distinct value, and ffmpeg caps expression depth at
+  100. Remotion's 98-step rounding only covers gains ≤ 1; a library bed whose
+  resolved level is ~1.89 overflowed. `b7978ff` quantizes each curve on a
+  96-step grid across that layer's own maximum (≤ 97 values, exact ends, under
+  0.2 dB steps), so every layer is safe whatever its level.
+- `a8cda32` moves the seamless texture and the conifer from `sky.ts` into
+  `kit.ts`; re-rendering the 6.5 s sky still gave the same SHA-256, so approved
+  art is unchanged.
+
+**Commits:** `b7978ff` (audio), `a8cda32` (kit), phase 3 stage commit below.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

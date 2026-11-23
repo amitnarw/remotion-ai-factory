@@ -305,6 +305,33 @@ the demo's caption windows. If a number appears on screen, it comes from here.
 
 ---
 
+## 9c. The `landscape` stage — high ground
+
+`scene/landscape.ts` answers the tallest-mountain story and other land/scale
+premises. One heightfield, one peak, one shoulder to stand on.
+
+- **Height is a pure function.** `heightAt(x, z)` sums blended
+  Gaussian/decayed-cone terms (quad 0.55, cone 0.45) plus a slow wave base.
+  Crags multiply by `min(1, h/140)` so only high ground is broken; the near
+  shoulder stays smooth under the words.
+- **Colour is per vertex, not a texture tint.** Grass `#2f4526`, rock `#5f636b`,
+  snow `#ffffff`; the snowline rises `(1 − normalY) × 26` on cliffs. The grain
+  map is neutral (`#f2f0eb`) and multiplies the vertex colour — a tinted grain
+  makes snow grey.
+- **Composition is numbers.** Camera `y 132`, shoulder `h 66` at `z −150`, peak
+  `h 268` at `z −520`: the summit lands in the upper third and the shoulder
+  fills the caption band. If the camera drops into the shoulder's Gaussian the
+  frame becomes one grey dome.
+- **Depth.** Fog 650 → 1700, three radial haze sprites (`y 58 … 98`) across the
+  valley, two lower ranges. Do not add a flat silhouette plate: its base shows
+  as a pale strip wherever the terrain dips.
+- **Failure modes seen:** shoulder too high (grey blob fills the frame); warm
+  key at low intensity (snow reads beige); `PlaneGeometry` at 210×230 (visible
+  facets on the summit); sun scaled again in `update()` after being set smaller
+  (bloom comes back).
+
+---
+
 ## 10. Audio — muxing is not mastering
 
 The method emits silent pictures. `muxSoundtrack()` renders the same cached WAV
@@ -367,6 +394,7 @@ is only for a file you did not render through it.
 | Audio stream present, silent | no `masterAudio` | run `method:check`; expect ≈ −14 LUFS |
 | Captions missing | overlay not mounted / font not awaited | `main.ts` mounts overlay and waits before `__ready` |
 | Sky flips at night | screen-space gradient | sky sphere / camera-locked column |
+| Audio render dies: `Missing ')' or too many args` | a per-frame volume goes above 1.0; Remotion's 98-step ffmpeg expression overflows at depth 100 | `steppedVolume(max, fn)` in `WhatIfVideo/audio.tsx` — quantize per layer on a 96-step grid |
 | Colour bands on a big plane | flat/toon material | standard material + painted texture |
 | Detail reads as dirt at 540p | too small | delete it or scale it up |
 | Stills differ run to run | `Math.random` | `hash01` only; the stage is a pure function of `t` |

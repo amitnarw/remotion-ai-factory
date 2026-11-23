@@ -18,6 +18,7 @@ import { mountDepthHud } from "./depth-hud";
 import { mountCaptions, type SceneCaption } from "../../../shared/captions/overlay";
 import { buildSea } from "./sea";
 import { buildSky } from "./sky";
+import { buildLandscape } from "./landscape";
 import { buildBars } from "./bars";
 import type { BarsBlock } from "../bars-plan";
 
@@ -64,7 +65,8 @@ const built = (() => {
   }
   if (data.recipe === "sea") return buildSea(data.duration);
   if (data.recipe === "sky") return buildSky(data.duration);
-  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, sky, depth, bars)`);
+  if (data.recipe === "landscape") return buildLandscape(data.duration);
+  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, sky, landscape, depth, bars)`);
 })();
 built.camera.aspect = window.innerWidth / window.innerHeight;
 built.camera.updateProjectionMatrix();

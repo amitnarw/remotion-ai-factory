@@ -45,6 +45,12 @@ export const ANIMATION_STAGES: readonly StageInfo[] = [
     examples: "the sun, daylight, clouds, a day that never ends, a sunrise or sunset held still",
   },
   {
+    id: "landscape",
+    label: "High ground",
+    summary: "One aerial pass over a mountain range: a snow peak, haze layers, and a dark valley below.",
+    examples: "a mountain, a peak, ice, a desert, a valley, height and scale, an aerial view of land",
+  },
+  {
     id: "depth",
     label: "Ocean depth",
     summary: "One continuous dive from the surface to the sea floor, with a counter and a stop card.",

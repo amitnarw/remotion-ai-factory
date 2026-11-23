@@ -49,7 +49,7 @@ test("a data-only stage cannot be used for a story film", () => {
 
 test("the planner is offered story stages only; data films choose themselves", () => {
   const ids = storyStages().map((s) => s.id);
-  assert.deepEqual(ids, ["sea", "sky"]);
+  assert.deepEqual(ids, ["sea", "sky", "landscape"]);
   assert.ok(!ids.includes("depth"));
   assert.ok(!ids.includes("bars"));
   // Every catalog entry is lookup-able by its id.

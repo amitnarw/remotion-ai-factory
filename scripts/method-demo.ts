@@ -98,6 +98,37 @@ export function skyDemo(): ShotSpec {
   } as unknown as ShotSpec;
 }
 
+/** `--demo landscape`: the tallest-mountain premise, staged as high ground. */
+export function landscapeDemo(): ShotSpec {
+  return {
+    ...base,
+    id: "demo-landscape",
+    title: "How tall can a mountain grow?",
+    animation: { stage: "landscape", why: "the story is height and scale on land" },
+    hook: { text: "How tall can a mountain grow?", keywordHighlight: [], t: 0, duration: 2.5 },
+    captions: [
+      { text: "Every year, mountains grow.", from: 0.5, to: 4.8, keyword: ["grow"] },
+      { text: "But nothing grows forever.", from: 5.0, to: 9.2, keyword: ["forever"] },
+      { text: "Gravity sets the ceiling.", from: 9.4, to: 13.6 },
+    ],
+    scenes: [
+      { scene: "aside", kit: "countryside", from: 0, to: 4 },
+      { scene: "push", kit: "countryside", from: 4, to: 8 },
+      { scene: "peak", kit: "countryside", from: 8, to: 12 },
+    ],
+    audio: {
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "countryside_wind", from: 0, to: 14, vol: 0.38, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+      { t: 9.5, name: "peak", targets: [], sfx: [{ tag: "bell" }] },
+    ],
+    settings: { format: "9:16", quality: "final" },
+  } as unknown as ShotSpec;
+}
+
 const DEPTH_BLOCK: DepthBlock = {
   kind: "depth",
   title: "How deep is the ocean?",
@@ -164,24 +195,27 @@ export function depthDemo(): ShotSpec {
   } as unknown as ShotSpec;
 }
 
-/** `--demo` / `--demo depth|sky`: the argument is the kind, not a flag value. */
+/** `--demo` / `--demo depth|sky|landscape`: the argument is the kind, not a flag value. */
 export function demoFromArgs(argv: string[]): ShotSpec {
   const i = argv.indexOf("--demo");
   const kind = i >= 0 ? argv[i + 1] : undefined;
   if (kind === "depth") return depthDemo();
   if (kind === "sky") return skyDemo();
+  if (kind === "landscape") return landscapeDemo();
   return seaDemo();
 }
 
 /**
  * The moments worth looking at for each demo, so the gates do not have to
  * hard-code stage-specific times. Depth: one still per stop, mid-hold. Sky:
- * early, middle and late in the endless day.
+ * early, middle and late in the endless day. Landscape: the wide pass, the
+ * push, and the peak.
  */
 export function stillTimesForArgs(argv: string[]): string {
   const i = argv.indexOf("--demo");
   const kind = i >= 0 ? argv[i + 1] : undefined;
   if (kind === "depth") return "6.5,10.5,14.5,18.6,22.6,26.6";
   if (kind === "sky") return "1.2,6.5,12.5";
+  if (kind === "landscape") return "1.2,6.5,12.5";
   return "1.2,4.2,7.6";
 }
