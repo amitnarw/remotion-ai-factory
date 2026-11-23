@@ -442,6 +442,10 @@ export const SettingsSchema = z
     /** lemo only: per-beat medium/style choices from the storyboard. Applied
      *  after auto routing and ignored in forced mode (forced wins). */
     lemoPlan: z.array(LemoPlanOverrideSchema).max(32).optional(),
+    /** lemo gates and the style sheet only: draw a data medium's sample content
+     *  when the spec has no figures. Never set by the product; a real plan with
+     *  no data block must not invent numbers. */
+    lemoSampleContent: z.boolean().optional(),
   })
   .superRefine((s, ctx) => {
     if (s.method === "lemo" && s.lemoStyleMode === "forced" && !s.lemoStyle?.trim()) {

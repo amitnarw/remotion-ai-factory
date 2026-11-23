@@ -53,6 +53,9 @@ export function lemoGateSpec(
       quality: "final",
       lemoStyleMode: "forced",
       lemoStyle: style,
+      // The gate forces a data medium on a one-beat spec with no figures; the
+      // sample figures are evidence content, not a product path (router.ts).
+      lemoSampleContent: true,
     },
     story: {
       characters: [],

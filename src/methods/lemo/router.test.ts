@@ -10,6 +10,7 @@ function makeSpec(overrides: {
   height?: number;
   title?: string;
   settings?: Record<string, unknown>;
+  data?: unknown;
 }): ShotSpec {
   return {
     id: "lemo-test",
@@ -23,6 +24,7 @@ function makeSpec(overrides: {
       quality: "final",
       ...(overrides.settings ?? {}),
     },
+    ...(overrides.data ? { data: overrides.data } : {}),
     story: {
       characters: [],
       beats: (overrides.beats ?? []).map((b) => ({
@@ -37,6 +39,19 @@ function makeSpec(overrides: {
     scenes: [],
   } as unknown as ShotSpec;
 }
+
+/** Real figures, so a chart/diagram/document medium is allowed to run. */
+const DATA = {
+  kind: "bars",
+  unit: "m",
+  title: "Depth",
+  items: [
+    { label: "Reef", value: 40 },
+    { label: "Diver", value: 332 },
+    { label: "Titanic", value: 3800 },
+    { label: "Challenger", value: 10935 },
+  ],
+};
 
 test("maxStylesFor: 10 s → 4, 30 s → 10 → clamped to 8, 60 s → 20 → clamped to 8", () => {
   assert.equal(maxStylesFor(10), 4);
@@ -84,7 +99,7 @@ test("routeBeats: K limit respected — 10 s video allows max 4 styles", () => {
   for (let i = 0; i < 10; i++) {
     beats.push({ id: `b${i}`, from: i, to: i + 1, say: `beat ${i} number percent growth` });
   }
-  const plan = routeBeats(makeSpec({ beats }));
+  const plan = routeBeats(makeSpec({ beats, data: DATA }));
   assert.ok(plan.styleCount <= 4, `expected ≤ 4 styles, got ${plan.styleCount}`);
   assert.ok(plan.decisions.length === 10);
 });
@@ -120,6 +135,7 @@ test("routeBeats: the original four cues still win before the Phase 4 cues", () 
   const plan = routeBeats(
     makeSpec({
       beats: [{ id: "b1", from: 0, to: 10, say: "the growth is shown in a film clip" }],
+      data: DATA,
     }),
   );
   assert.equal(plan.segments[0]!.medium, "chart");
@@ -253,10 +269,56 @@ test("demo content carries the beat's own words, not a segment label", () => {
   const plan = routeBeats(
     makeSpec({
       beats: [{ id: "b1", from: 0, to: 5, say: "The Titanic rests at 3,800 m." }],
-      settings: { lemoStyleMode: "forced", lemoStyle: "data-physical" },
+      settings: { lemoStyleMode: "forced", lemoStyle: "data-physical", lemoSampleContent: true },
     }),
   );
   const json = JSON.stringify(plan.segments[0]!.content);
   assert.ok(json.includes("Titanic"), json);
   assert.ok(json.includes("rests"), json);
 });
+
+/* ---------------------------------------------------------------------------
+ * Phase 8: no invented numbers. A data medium runs only from spec.data.
+ * ------------------------------------------------------------------------- */
+
+test("a plan with no figures never routes a beat to a data medium", () => {
+  const plan = routeBeats(
+    makeSpec({
+      beats: [
+        { id: "b1", from: 0, to: 5, say: "the number grew 40 percent over time" },
+        { id: "b2", from: 5, to: 10, say: "connect the source to the sink" },
+        { id: "b3", from: 10, to: 15, say: "a note in the record" },
+      ],
+    }),
+  );
+  for (const s of plan.segments) {
+    assert.ok(!["chart", "diagram", "document"].includes(s.medium), `${s.medium} needs figures it does not have`);
+  }
+});
+
+test("forcing a data style without figures is refused, not faked", () => {
+  assert.throws(
+    () =>
+      routeBeats(
+        makeSpec({
+          beats: [{ id: "b1", from: 0, to: 5, say: "the number grew" }],
+          settings: { lemoStyleMode: "forced", lemoStyle: "data-physical" },
+        }),
+      ),
+    /needs figures/,
+  );
+});
+
+test("the same data style runs when the spec carries the figures", () => {
+  const plan = routeBeats(
+    makeSpec({
+      beats: [{ id: "b1", from: 0, to: 5, say: "the number grew" }],
+      settings: { lemoStyleMode: "forced", lemoStyle: "data-physical" },
+      data: DATA,
+    }),
+  );
+  const json = JSON.stringify(plan.segments[0]!.content);
+  assert.ok(json.includes("40"), json);
+  assert.ok(json.includes("10,935"), json);
+});
+

@@ -36,6 +36,17 @@ const THREE: Beat[] = [
   { id: "b3", from: 8, to: 12, say: "The camera finds the cutaway." },
 ];
 
+/** Figures, so a data medium is allowed to run (router.ts). */
+const DATA = {
+  kind: "bars",
+  unit: "m",
+  items: [
+    { label: "Reef", value: 40 },
+    { label: "Diver", value: 332 },
+    { label: "Titanic", value: 3800 },
+  ],
+};
+
 function planOf(spec: ShotSpec) {
   return buildScenePlan(spec, routeBeats(spec));
 }
@@ -83,7 +94,7 @@ test("a beat override changes only that beat", () => {
 });
 
 test("a medium-only override picks that medium's first usable style", () => {
-  const plan = planOf(makeSpec(THREE, { lemoPlan: [{ beatId: "b1", medium: "chart" }] }));
+  const plan = planOf(makeSpec(THREE, { lemoPlan: [{ beatId: "b1", medium: "chart" }] }, { data: DATA }));
   const expected = LEMO_CATALOG.groups.find((g) => g.medium === "chart")!.styles[0]!;
   assert.equal(plan.scenes[0]!.style, expected.slug);
   assert.equal(plan.scenes[0]!.medium, "chart");
@@ -144,6 +155,7 @@ test("explicit overrides may exceed K; K caps automatic variety only", () => {
     makeSpec(
       beats,
       { lemoPlan: beats.map((b, i) => ({ beatId: b.id, style: styles[i]!.slug })) },
+      { data: DATA },
     ),
   );
   assert.equal(plan.autoK, 8);

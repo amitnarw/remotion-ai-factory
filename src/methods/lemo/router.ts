@@ -53,12 +53,24 @@ interface TimedBeat {
   pace?: "quick" | "normal" | "linger";
 }
 
-/** Pick a medium for a beat based on its content hints. */
-function mediumForBeat(beat: TimedBeat): string {
+/** The mediums that draw numbers. They may only run from spec.data (see below). */
+const DATA_MEDIUMS = new Set(["chart", "diagram", "document"]);
+
+/**
+ * Pick a medium for a beat based on its content hints.
+ *
+ * The data mediums are only reachable when the spec carries a data block: a
+ * chart drawn without one would have to invent its figures, and no number may
+ * appear on screen unless it is in spec.data. With no data the cue falls
+ * through to the next medium that can draw real words and real pictures.
+ */
+function mediumForBeat(beat: TimedBeat, allowData: boolean): string {
   const text = `${beat.say ?? ""} ${beat.see ?? ""}`.toLowerCase();
-  if (/number|percent|growth|over time|trend|rise|fall/.test(text)) return "chart";
-  if (/connect|link|source|process|sink|overview|system/.test(text)) return "diagram";
-  if (/note|observation|evidence|record|document/.test(text)) return "document";
+  if (allowData) {
+    if (/number|percent|growth|over time|trend|rise|fall/.test(text)) return "chart";
+    if (/connect|link|source|process|sink|overview|system/.test(text)) return "diagram";
+    if (/note|observation|evidence|record|document/.test(text)) return "document";
+  }
   // Phase 4 mediums. These cues sit after the original four so existing
   // scripts route exactly as before; each new medium is only reachable once
   // the older cues have had their turn.
@@ -73,6 +85,41 @@ function mediumForBeat(beat: TimedBeat): string {
     return "light-abstract";
   }
   return "type-only";
+}
+
+/** True when this spec carries the figures a data medium draws from. */
+export function hasLemoData(spec: ShotSpec): boolean {
+  return (spec.data?.items?.length ?? 0) > 0;
+}
+
+/**
+ * A forced style or a per-beat override may ask for a data medium on a plan
+ * with no figures. That cannot be drawn honestly, so it is refused here with a
+ * message the UI can show: choose another style, or add the data block.
+ *
+ * Style gates and the style sheet render sample content on purpose; their spec
+ * sets settings.lemoSampleContent, which is the only way past this check.
+ */
+function dataProblem(
+  spec: ShotSpec,
+  forced: LemoPack | null,
+  overrides: Map<string, { beatId: string; medium: string; style: string }>,
+): string | null {
+  if (hasLemoData(spec) || spec.settings?.lemoSampleContent === true) return null;
+  if (forced && DATA_MEDIUMS.has(forced.medium)) {
+    return (
+      `lemo: the forced style "${forced.slug}" draws a ${forced.medium} and needs figures, ` +
+      `but this plan has no data block - choose a style for other content, use auto styles, or add the figures`
+    );
+  }
+  for (const o of overrides.values()) {
+    if (!DATA_MEDIUMS.has(o.medium)) continue;
+    return (
+      `lemo: the choice for beat "${o.beatId}" draws a ${o.medium} and needs figures, ` +
+      `but this plan has no data block - choose a style for other content, or add the figures`
+    );
+  }
+  return null;
 }
 
 /**
@@ -158,6 +205,9 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
   // Explicit choices from the storyboard. Empty in forced mode: forced wins.
   // Overrides are not capped by K — K limits automatic variety, not a person.
   const overrides = resolvePlanOverrides(spec);
+  const allowData = hasLemoData(spec) || spec.settings?.lemoSampleContent === true;
+  const problem = dataProblem(spec, forced, overrides);
+  if (problem) throw new Error(problem);
 
   const beats: TimedBeat[] = (spec.story?.beats ?? [])
     .map((b) => ({
@@ -209,7 +259,7 @@ export function routeBeats(spec: ShotSpec): RoutePlan {
     const to = beat.to;
 
     const override = overrides.get(beat.id);
-    const medium = forced ? forced.medium : (override?.medium ?? mediumForBeat(beat));
+    const medium = forced ? forced.medium : (override?.medium ?? mediumForBeat(beat, allowData));
     const pack = forced ?? (override ? findPack(override.style) : styleForMedium(medium, styleIndex, usedStyles, k));
     if (!pack) throw new Error(`lemo: no usable style for medium "${medium}"`);
     usedStyles.add(pack.slug);
