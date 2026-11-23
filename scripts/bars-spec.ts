@@ -82,7 +82,9 @@ function spec(id: string, method: string): ShotSpec {
       // Start on the beat so the line has the whole 4.1 s slot: Kitten2's
       // measured lines for the longer numbers overran a 3.6 s window.
       from: 3 + i * 4.1,
-      to: 3 + (i + 1) * 4.1 - 0.2,
+      // The last slot is clipped by the film's length; the voice still ends
+      // inside it.
+      to: Math.min(27, 3 + (i + 1) * 4.1 - 0.2),
       keyword: KEYWORDS[i]!,
     })),
     audio: {

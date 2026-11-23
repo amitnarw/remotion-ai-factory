@@ -81,29 +81,36 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
   back.position.set(0, 2, -12);
   scene.add(back);
 
+  // A linear chart is honest but unreadable here: 40 m and 332 m are both a
+  // sliver next to 10,935 m, so five of six bars sat in the caption band as
+  // flat tiles. Heights use the square root of the value (order preserved,
+  // exact numbers on the plates) and the title states the scale.
+  const maxH = 3.8;
+  const base = -1.3;
+  const heightOf = (stop: (typeof plan.stops)[number]) => Math.max(0.35, Math.sqrt(stop.height) * maxH);
+
   const floorTex = paintTexture({ base: "#14313a", tints: ["#1c4550", "#0e2730", "#25535c"], seed: 91, speck: 700 });
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 24),
+    new THREE.PlaneGeometry(40, 44),
     new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.94, metalness: 0.02 }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, -2.4, 0);
+  floor.position.set(0, base, 8);
   scene.add(floor);
 
   const n = Math.max(1, plan.stops.length);
   const pitch = 1.18;
   const rowW = (n - 1) * pitch;
-  const maxH = 4.6;
   const accents = ["#f2b544", "#4fc4d8", "#e06d55", "#9dd870", "#b98ce0", "#f28fae"];
   const bars: Array<{ mesh: THREE.Mesh; plate: THREE.Sprite; stop: (typeof plan.stops)[number] }> = [];
 
   plan.stops.forEach((stop, i) => {
     const x = -rowW / 2 + i * pitch;
-    const h = Math.max(0.35, stop.height * maxH);
+    const h = heightOf(stop);
     const colour = accents[i % accents.length]!;
     const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.55, metalness: 0.12 });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1, 0.92), mat);
-    mesh.position.set(x, -2.4 + h / 2, 0);
+    mesh.position.set(x, base + h / 2, 0);
     mesh.scale.y = 0.001; // grows in update()
     scene.add(mesh);
 
@@ -111,7 +118,7 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
       new THREE.SpriteMaterial({ map: numberPlate(stop.display, colour), transparent: true, depthTest: false }),
     );
     plate.scale.set(1.5, 0.38, 1);
-    plate.position.set(x, -2.4 + h + 0.42, 0.1);
+    plate.position.set(x, base + h + 0.42, 0.1);
     plate.visible = false;
     scene.add(plate);
     bars.push({ mesh, plate, stop });
@@ -121,10 +128,10 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
   // survives downscaling, and a visual "reading" of the bars.
   // A narrow light bar, not a wide sheet: a broad plane read as a wall at 9:16.
   const scan = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.55, 9.4),
+    new THREE.PlaneGeometry(0.55, 6.4),
     new THREE.MeshBasicMaterial({ color: "#8ff0ff", transparent: true, opacity: 0.14, depthWrite: false }),
   );
-  scan.position.set(-rowW / 2 - 2, 0.3, 1.2);
+  scan.position.set(-rowW / 2 - 2, -0.2, 1.2);
   scene.add(scan);
 
   const titleTex = numberPlate(block.title ?? "Data", "#f2b544");
@@ -133,6 +140,15 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
   title.position.set(0, 4.3, 0);
   title.visible = false;
   scene.add(title);
+
+  // The scale note, so the square-root heights are stated on screen rather than
+  // implied. Same reveal as the title.
+  const scaleTex = numberPlate("square-root scale", "#4fc4d8");
+  const scale = new THREE.Sprite(new THREE.SpriteMaterial({ map: scaleTex, transparent: true, depthTest: false }));
+  scale.scale.set(1.9, 0.48, 1);
+  scale.position.set(0, 3.55, 0);
+  scale.visible = false;
+  scene.add(scale);
 
   const update = (t: number) => {
     // Slow camera push across the whole hold.
@@ -144,12 +160,13 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
     for (let i = 0; i < bars.length; i++) {
       const b = bars[i]!;
       const g = easeOut(barGrowth(t, b.stop));
-      const h = Math.max(0.35, b.stop.height * maxH);
-      b.mesh.scale.y = Math.max(0.001, g);
-      b.mesh.position.y = -2.4 + (h * g) / 2;
+      const h = heightOf(b.stop);
+      b.mesh.scale.y = Math.max(0.001, h * g);
+      b.mesh.visible = g > 0.001;
+      b.mesh.position.y = base + (h * g) / 2;
       b.plate.visible = t >= b.stop.at - 0.05;
       const pop = seg(t, b.stop.at - 0.05, b.stop.at + 0.3);
-      b.plate.position.y = -2.4 + h + 0.42 + 0.12 * (1 - easeOut(pop));
+      b.plate.position.y = base + h + 0.42 + 0.12 * (1 - easeOut(pop));
     }
 
     const sweep = ease.inOut(seg(t, 0.4, Math.max(1.2, duration - 0.6)));
@@ -159,6 +176,8 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
     title.visible = t >= plan.hookEnd - 0.3;
     const tp = seg(t, plan.hookEnd - 0.3, plan.hookEnd + 0.4);
     title.material.opacity = 0.55 + 0.45 * ease.out(tp);
+    scale.visible = title.visible;
+    scale.material.opacity = title.material.opacity;
 
     // The close washes the row down and lets the captions own the frame.
     if (isClose(t, plan)) {

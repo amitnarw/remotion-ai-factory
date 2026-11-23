@@ -1174,7 +1174,7 @@ passed 14/14 on the re-gate.
 | `interior` | 15.25 s | −14.2 / −1.3 | 4.01 MB | 7/7 · 7/7 | lava lake in the middle third, floor band |
 | `sea` | 15.02 s | −14.2 / −2.2 | 1.28 MB | 4/4 · 3/3 | boat and sun, band clean |
 | `depth` | 30.02 s | −14.0 / −1.1 | 12.43 MB | 8/8 · 2/2 | eight stops, counter on plan |
-| `bars` | 27.01 s | −14.1 / −1.3 | 3.22 MB | 6/6 · 2/2 | six cited values, chart on plan |
+| `bars` | 27.01 s | −14.1 / −1.3 | 3.24 MB | 6/6 · 2/2 | staircase 40 m → 11 km, exact plates |
 
 Duration, picture, codec, audio stream, loudness, true peak, size, cue
 resolution, bed playback, music mood and every voice window passed on every
@@ -1197,6 +1197,14 @@ numbers did not change; the chart and the depth counter still print the exact
 class of defect a plan-time estimate hides and the measured-voice gate exists to
 expose.
 
+**What the bars stills caught.** The numeric gate cannot see a chart that is
+drawn wrong. The bars stage had two art bugs: the height was applied to the
+mesh's position but not its scale (every grown bar was the same one-unit height),
+and a linear height made 40 m and 332 m a sliver beside 10,935 m. The stage now
+scales the mesh by its height, uses a square-root height scale stated on screen
+(`square-root scale`), hides bars before their cue, and sits the chart above the
+caption band. Every plate still prints the exact cited value from `spec.data`.
+
 
 **Runtime** (silent clip, 1080×1920, 30 fps, 3 workers, measured while other
 renders ran, so mildly contended):
@@ -1215,10 +1223,10 @@ method, and the summary names the stages instead of a caveat. The stage rules
 from §15.14 still hold: the plan names the stage, the review banner shows it, and
 a missing or unknown stage refuses before a frame is drawn.
 
-**Verification at the flip.** Full suite: 1228 tests, 1226 pass, 1 skipped, and
-the one known pre-existing failure in `registry.test.ts:84` (world-catalog count
-40 vs 43). `npx tsc --noEmit` and eslint on the touched files are clean, and
-`npm run ui:build` succeeds (36.0 s).
+**Verification at the flip.** Full suite, re-run after the bars fix: 1228
+tests, 1226 pass, 1 skipped, and the one known pre-existing failure in
+`registry.test.ts:84` (world-catalog count 40 vs 43). `npx tsc --noEmit` and
+eslint on the touched files are clean, and `npm run ui:build` succeeds (36.0 s).
 
 **Known weak readings.** The lit face of the Moon is soft and reads slightly
 cloudy; the city stage's slow drift is subtle over 15 s (the stills differ, but
