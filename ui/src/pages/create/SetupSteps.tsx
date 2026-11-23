@@ -535,22 +535,24 @@ export function FormatStep() {
           />
         </div>
 
-        <div className="flex items-start justify-between gap-4 rounded-2xl bg-input/50 p-4">
-          <div>
-            <div className="flex items-center gap-1 text-[15px] font-semibold">
-              Show me the shopping list <InfoTip helpId="shopping-list" />
+        {video.method === "factory" ? (
+          <div className="flex items-start justify-between gap-4 rounded-2xl bg-input/50 p-4">
+            <div>
+              <div className="flex items-center gap-1 text-[15px] font-semibold">
+                Show me the shopping list <InfoTip helpId="shopping-list" />
+              </div>
+              <div className="text-sm text-muted-foreground">
+                When the story needs something the library does not have, the AI stops so you can choose what to get. Off: it plans with what the library has.
+              </div>
             </div>
-            <div className="text-sm text-muted-foreground">
-              When the story needs something the library does not have, the AI stops so you can choose what to get. Off: it plans with what the library has.
-            </div>
+            <Switch
+              className="mt-1"
+              checked={video.shopGate !== false}
+              onCheckedChange={(on) => set({ shopGate: on })}
+              aria-label="Show me the shopping list"
+            />
           </div>
-          <Switch
-            className="mt-1"
-            checked={video.shopGate !== false}
-            onCheckedChange={(on) => set({ shopGate: on })}
-            aria-label="Show me the shopping list"
-          />
-        </div>
+        ) : null}
 
         <div className="flex items-start justify-between gap-4 rounded-2xl bg-input/50 p-4">
           <div>
@@ -832,6 +834,16 @@ export function describeVoice(on: boolean, engine: Engine, voice: string): strin
   return on ? `${prettyVoice(voice)} (${ENGINE_LABELS[engine]})` : "Off";
 }
 
+/** How the video is made, including lemo's auto/one-style choice. */
+export function describeMethod(video: VideoSettingsForm): string {
+  const info = METHOD_INFO[video.method];
+  if (video.method !== "lemo") return info.label;
+  if (video.lemoStyleMode !== "forced") return `${info.label}, auto styles`;
+  const slug = video.lemoStyle.trim();
+  const name = slug ? slug.replace(/[-_]+/g, " ") : "no style chosen yet";
+  return `${info.label}, one style: ${name}`;
+}
+
 function SummaryRow({
   icon,
   label,
@@ -899,9 +911,11 @@ export function SummaryStep({
           <span className="font-semibold">
             {info.name} {video.format}, {describeLength(video)}
           </span>
+          <span className="block text-sm text-muted-foreground">Made with: {describeMethod(video)}.</span>
           <span className="block text-sm text-muted-foreground">
             Scenes: {video.sceneCount.trim() ? video.sceneCount : "automatic"}. Quality: {video.quality}. Read the story first:{" "}
-            {video.storyGate !== false ? "on" : "off"}. Shopping list: {video.shopGate !== false ? "on" : "off"}. AI review pass: {video.critic ? "on" : "off"}.
+            {video.storyGate !== false ? "on" : "off"}. Shopping list:{" "}
+            {video.method === "factory" ? (video.shopGate !== false ? "on" : "off") : "not used by this method"}. AI review pass: {video.critic ? "on" : "off"}.
           </span>
         </SummaryRow>
         <SummaryRow icon={<Mic />} label="Voices" onChange={() => go("voice")}>

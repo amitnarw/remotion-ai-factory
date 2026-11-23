@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cancelJob, editFilm, getJob, getJobSpec, getRun, renderSpec, resumeRun, type FilmEdit, type RunStatus, type SpecResponse } from "../../api";
-import type { ShotSpec } from "../../../../src/generator/spec.schema";
+import type { MethodId, ShotSpec } from "../../../../src/generator/spec.schema";
 import type { WriterStory } from "../../../../src/generator/pipeline/writer";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -192,7 +192,12 @@ const LEMO_VIEW: { value: ReviewView; label: string; icon: ReactNode } = {
   icon: <Palette />,
 };
 function viewsFor(spec: ShotSpec): Array<{ value: ReviewView; label: string; icon: ReactNode }> {
-  return spec.settings?.method === "lemo" ? [LEMO_VIEW, ...VIEWS] : VIEWS;
+  const views = spec.settings?.method === "lemo" ? [LEMO_VIEW, ...VIEWS] : VIEWS;
+  // Scenes and shots are the factory's staging (kit, time of day, weather,
+  // camera). The other methods ignore it, so they do not show it: their own
+  // view (lemo's storyboard, or the story) is the honest one.
+  const method = spec.settings?.method;
+  return !method || method === "factory" ? views : views.filter((v) => v.value !== "scenes");
 }
 /** The review tab to show: a known one, else the lemo storyboard, else Story. */
 function initialView(spec: ShotSpec, view: string | null): ReviewView {
@@ -389,6 +394,7 @@ export function PlanStep({
         stage={stage}
         progress={progress}
         withCritic={!!wizard.video.critic || stage === "critic"}
+        method={wizard.video.method}
         gate={gate}
         premise={meta?.premise}
         startedAt={meta?.createdAt}
@@ -813,6 +819,7 @@ function WritingCard({
   stage,
   progress,
   withCritic,
+  method,
   gate,
   premise,
   startedAt,
@@ -821,12 +828,20 @@ function WritingCard({
   stage: string;
   progress: number;
   withCritic: boolean;
+  /** The chosen method: the 3D library stages only run for the factory. */
+  method?: MethodId;
   /** The story gate: still ahead (a new plan), passed (a resumed one), or off. */
   gate: "ahead" | "passed" | "off";
   premise?: string;
   startedAt?: number;
 }) {
-  const stages = PLAN_STAGES.filter((s) => (s.key !== "critic" || withCritic) && (s.key !== "gate" || gate !== "off"));
+  const library = (method ?? "factory") === "factory";
+  const stages = PLAN_STAGES.filter(
+    (s) =>
+      (s.key !== "critic" || withCritic) &&
+      (s.key !== "gate" || gate !== "off") &&
+      (library || !["breakdown", "match", "shop"].includes(s.key)),
+  );
   const current = stages.findIndex((s) => s.key === stage);
   const elapsed = useElapsed(startedAt);
   const [stopping, setStopping] = useState(false);
