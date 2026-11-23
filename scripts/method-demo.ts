@@ -33,15 +33,32 @@ export function seaDemo(): ShotSpec {
     ...base,
     title: "What if the oceans vanished for ten seconds?",
     hook: { text: "What if the oceans vanished?", keywordHighlight: [], t: 0, duration: 2.5 },
+    // The gate renders this exactly as a wizard plan does: no spec.data, one
+    // look, narration on. The windows are wide enough for a spoken line of
+    // each length, so the gate's voice-window check is a real check here.
     captions: [
-      { text: "Right now, the sea looks calm.", from: 0.5, to: 3.2, keyword: ["calm"] },
-      { text: "But 71% of the planet is water.", from: 3.4, to: 6.6, keyword: ["71%"] },
-      { text: "What happens if it drains away?", from: 6.8, to: 9.6 },
+      { text: "Right now, the sea looks calm.", from: 0.5, to: 4.8, keyword: ["calm"] },
+      { text: "But 71% of the planet is water.", from: 5.0, to: 9.3, keyword: ["71%"] },
+      { text: "What happens if it drains away?", from: 9.5, to: 13.6 },
     ],
     scenes: [
       { scene: "beach", kit: "ocean", from: 0, to: 4 },
       { scene: "sea", kit: "ocean", from: 4, to: 8 },
       { scene: "boat", kit: "ocean", from: 8, to: 12 },
+    ],
+    // Real audio through the shared resolver, so a keyless gate is not silent:
+    // a score, the sea bed, and two cues the story calls for.
+    audio: {
+      // KittenTTS 2 is the CPU batch engine: the gate can synthesise these four
+      // lines on a machine that cannot load VoxCPM2's ~6 GB model, and the
+      // spine being tested (mux + master) is the same for either engine.
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "ocean_waves", from: 0, to: 14, vol: 0.5, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "ocean_splash" }] },
+      { t: 9.6, name: "drain", targets: [], sfx: [{ tag: "rumble_deep" }] },
     ],
     settings: { format: "9:16", quality: "final" },
   } as unknown as ShotSpec;
