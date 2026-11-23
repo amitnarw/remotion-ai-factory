@@ -25,7 +25,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { validateAssets } from "../asset-catalog";
-import { maxDurationFor, validateSpec, type ShotSpec, type SpecShot, type VideoSettings } from "../spec.schema";
+import { maxDurationFor, validateSpec, type MethodId, type ShotSpec, type SpecShot, type VideoSettings } from "../spec.schema";
 import { assemble } from "./assemble";
 import { buildCaptions, wordTimes } from "./captions";
 import { directStory, type Direction } from "./director";
@@ -610,6 +610,17 @@ function prepareScript(brief: Brief, profile: ChannelProfile): { brief: Brief; w
 }
 
 /**
+ * Whether planning should list the story's needs and match them against the
+ * 3D asset library (breakdown → match → gate 2). Only the factory draws with
+ * that library: animation, lemo and cinematic draw their own picture, so the
+ * needs would be unused and the shopping list would offer low-poly props for
+ * a method that never renders them.
+ */
+export function planUses3dLibrary(method: MethodId | undefined): boolean {
+  return (method ?? "factory") === "factory";
+}
+
+/**
  * Gate 2 (P4, acquire.ts): the needs a download would close (needsToShop)
  * that nobody has decided yet, and the must-have visuals nothing stands in for
  * (a "build"), which would block the plan after acquisition. The plan stops
@@ -739,7 +750,7 @@ async function planStages(
         stage("writer");
         const wps = calibratedWps(audio.narration?.engine);
         let story = asWritten
-          ? await readScript({ script: brief.script ?? "", format: settings.format, wps, models, profile })
+          ? await readScript({ script: brief.script ?? "", format: settings.format, wps, models, profile, method: settings.method })
           : await writeStory({ premise, settings, voice, models, wps, profile, ...(mode === "adapt" ? { source: brief.script ?? "" } : {}) });
         const speakerProblem = validateSpeakers(story);
         if (speakerProblem) throw new Error(speakerProblem);
@@ -947,8 +958,16 @@ async function planStages(
     // The breakdown and the library match (P3): everything the story needs,
     // and what the factory has for it. It is printed with the plan and shown
     // on the review, gate 2 acts on it, and a failure here never stops the plan.
+    // Only the factory draws with that library; the other three methods draw
+    // their own picture, so their plans skip both stages (and gate 2) entirely.
     let needs: NeedsFile | undefined;
-    if (fixtures && !["breakdown-1.txt", "breakdown-act-1-1.txt"].some((f) => existsSync(join(fixtures, f)))) {
+    if (!planUses3dLibrary(settings.method)) {
+      console.log(`[producer] the breakdown and library match: skipped (the ${settings.method} method draws its own picture)`);
+      for (const s of ["breakdown", "match"] as const) {
+        if (run.stages[s].state !== "skipped") run.stages[s] = { state: "skipped", files: run.stages[s].files };
+      }
+      writeRun(run);
+    } else if (fixtures && !["breakdown-1.txt", "breakdown-act-1-1.txt"].some((f) => existsSync(join(fixtures, f)))) {
       // The recorded replies of before P3 have no breakdown: plan as they always did.
       console.log("[producer] the breakdown: skipped (the recorded replies have none)");
       for (const s of ["breakdown", "match"] as const) {

@@ -17,6 +17,7 @@ import { MOOD_TAGS } from "../audio-resolve";
 import type { VideoSettings } from "../spec.schema";
 import { channelMoods, loadChannel, writerRules, type ChannelProfile } from "../ai/channels";
 import { asArray, beatRef, callRole, fuzzyEnum, type RoleModel } from "./llm";
+import { seeRule } from "./story-look";
 
 export const MOODS = Object.keys(MOOD_TAGS) as [string, ...string[]];
 export const PACES = ["quick", "normal", "linger"] as const;
@@ -173,21 +174,24 @@ export function validateSpeakers(story: WriterStory): string | null {
   return null;
 }
 
-/** The writer's rules every channel shares: what "see", "stress" and "pace" mean, and no times. */
+/** The writer's rules every channel shares: what "stress" and "pace" mean, and no times. */
 const COMMON_RULES = [
-  `"see" is what the camera shows, filmable in a stylised low-poly 3D world: a city street, space with planets, the ocean, countryside, a forest, a river, a room. At most 20 words.`,
   `"stress" is ONE word from the beat's line that should flash on screen.`,
   `"pace": quick for punchy beats, linger for awe, normal otherwise.`,
   `No times, no durations, no numbering of beats: the editor times everything from the voice.`,
 ];
 
-/** The writer's system text: the channel's intro and rules, then the rules every channel shares. */
-export function writerSystem(p: ChannelProfile = loadChannel()): string {
+/**
+ * The writer's system text: the channel's intro and rules, then the rules every
+ * channel shares. The "see" rule follows the chosen method (story-look.ts);
+ * with no method it is the factory sentence of before.
+ */
+export function writerSystem(p: ChannelProfile = loadChannel(), method?: VideoSettings["method"]): string {
   return [
     p.writer.intro,
     "You write the STORY only: what the narrator says and what the camera sees, beat by beat.",
     "Rules:",
-    ...[...writerRules(p), ...COMMON_RULES].map((r) => `- ${r}`),
+    ...[...writerRules(p), seeRule(method), ...COMMON_RULES].map((r) => `- ${r}`),
     "Reply with JSON only.",
   ].join("\n");
 }
@@ -283,7 +287,7 @@ export async function writeStory(input: {
   const result = await callRole({
     role: "writer",
     label: input.source ? "writer-adapt" : "writer",
-    system: writerSystem(p),
+    system: writerSystem(p, input.settings.method),
     prompt: writerPrompt(input.premise, input.settings, voice, want, input.wps, p, input.source),
     schema: WriterSchema,
     models: input.models,
@@ -400,7 +404,7 @@ async function writeLongStory(input: {
 }): Promise<WriterStory> {
   const p = input.profile;
   const moods = channelMoods(p);
-  const system = writerSystem(p);
+  const system = writerSystem(p, input.settings.method);
   const want = beatCountFor(input.settings);
   const outline = await callRole({
     role: "writer",

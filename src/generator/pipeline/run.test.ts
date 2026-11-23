@@ -7,8 +7,8 @@ import { SettingsSchema, validateSpec } from "../spec.schema";
 import { parseCounterValue } from "./assemble";
 import { matchesStress } from "./captions";
 import { resetFixtureCounters } from "./llm";
-import { runDir, setOutputDir } from "./manifest";
-import { approvedSettings, mergeAudio, reassemble, runPlan } from "./run";
+import { runDir, readRun, setOutputDir } from "./manifest";
+import { approvedSettings, mergeAudio, planUses3dLibrary, reassemble, runPlan } from "./run";
 import { matchSound, soundVocabulary } from "./sound";
 import { resolveTtsPython } from "../tts-python";
 
@@ -114,6 +114,38 @@ test("the fixture pipeline plans a valid video and saves every stage", async () 
     delete process.env.FACTORY_LLM_FIXTURES;
     rmSync(runDir(ID), { recursive: true, force: true });
     removeVoiceFiles(ID);
+  }
+});
+
+test("only the factory plan lists needs and matches the 3D library", () => {
+  assert.equal(planUses3dLibrary(undefined), true, "absent method means factory");
+  assert.equal(planUses3dLibrary("factory"), true);
+  for (const m of ["animation", "lemo", "cinematic"] as const) {
+    assert.equal(planUses3dLibrary(m), false, `${m} draws its own picture and must not shop the low-poly library`);
+  }
+});
+
+test("a cinematic plan skips the breakdown, the match and gate 2", async () => {
+  resetFixtureCounters();
+  process.env.FACTORY_LLM_FIXTURES = FIXTURES;
+  const id = "fixture-test-method-cinematic";
+  try {
+    const audio = JSON.parse(readFileSync(join(FIXTURES, "audio.json"), "utf8"));
+    await runPlan({
+      id,
+      premise: "What if money doubled every 3 seconds?",
+      settings: SettingsSchema.parse({ format: "9:16", targetDuration: 25, method: "cinematic" }),
+      audio,
+    });
+    const run = readRun(id);
+    assert.equal(run?.stages.breakdown.state, "skipped", "the breakdown is not run for a method that does not use it");
+    assert.equal(run?.stages.match.state, "skipped", "the library match is not run either");
+    assert.equal(existsSync(join(runDir(id), "needs.json")), false, "no needs file, so no shopping list");
+    assert.equal(existsSync(join(runDir(id), "shopping.json")), false, "gate 2 never opens");
+  } finally {
+    delete process.env.FACTORY_LLM_FIXTURES;
+    rmSync(runDir(id), { recursive: true, force: true });
+    removeVoiceFiles(id);
   }
 });
 

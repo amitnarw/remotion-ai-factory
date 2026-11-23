@@ -25,6 +25,7 @@ import { SHOT_ANGLES, SHOT_ENERGIES, SHOT_MOVES, SHOT_PLACES, SHOT_SIDES, SHOT_S
 import { KIT_SUBJECTS, subjectMenu } from "../camera/subjects";
 import { asArray, beatRef, callRole, fuzzyEnum, type RoleModel } from "./llm";
 import { normalizeShots } from "./shots";
+import { storyLook } from "./story-look";
 import type { Timeline } from "./timeline";
 import { bulletTimeContext, resolveWorldLapse, resolveWorldScene, worldDirectorContext } from "../../world/director-context";
 import { ANCHOR_VOCAB, anchorsForPrompt } from "../../world/cityAnchors";
@@ -593,7 +594,8 @@ ${catalogForPrompt(premise, 60)}
 ${memoryBlock()}`;
 }
 
-const SYSTEM = `You are the film director of short "what if" videos made in a stylised low-poly 3D world.
+function directorSystem(method?: VideoSettings["method"]): string {
+  return `${storyLook(method).director}
 For a story already written beat by beat, you choose where each part is filmed and how.
 Rules:
 - Start the first scene at b1. A new scene starts only where the location or time of day changes for a reason; a scene lasts until the next scene's start.
@@ -601,6 +603,7 @@ Rules:
 - The picture must SHOW the premise: use a counter for escalation stories, a timer for "gone for N seconds" stories, world events when the environment itself changes, a prop when the subject is an object on the street.
 - Use only the ids listed. Refer to beats as "b1", "b2", ... Never write seconds.
 Reply with JSON only.`;
+}
 
 export function directorPrompt(input: { premise: string; story: WriterStory; timeline: Timeline; settings: VideoSettings }): string {
   const len = new Map(input.timeline.beats.map((b) => [b.id, b.to - b.from]));
@@ -822,7 +825,7 @@ export async function directStory(input: {
   const result = await callRole({
     role: "director",
     label: "director",
-    system: SYSTEM,
+    system: directorSystem(input.settings.method),
     prompt: directorPrompt(input) + (input.guide ?? ""),
     schema: DirectorSchema,
     models: input.models,

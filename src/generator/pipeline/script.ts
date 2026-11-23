@@ -23,9 +23,10 @@
 import { z } from "zod";
 import type { ChannelProfile } from "../ai/channels";
 import { channelMoods } from "../ai/channels";
-import type { VideoFormat } from "../spec.schema";
+import type { VideoFormat, VideoSettings } from "../spec.schema";
 import { asArray, beatRef, callRole, fuzzyEnum, type RoleModel } from "./llm";
 import { sentences } from "./voice";
+import { readerSeeRule } from "./story-look";
 import { AGES, GENDERS, MOODS, PACES, type WriterBeat, type WriterCharacter, type WriterStory } from "./writer";
 
 export type ScriptBlock =
@@ -281,7 +282,7 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
 }
 
-function readerPrompt(beats: ScriptBeat[], speakers: string[], title: string | undefined, p: ChannelProfile): string {
+function readerPrompt(beats: ScriptBeat[], speakers: string[], title: string | undefined, p: ChannelProfile, method?: VideoSettings["method"]): string {
   const moods = channelMoods(p);
   const beatLine = (b: ScriptBeat) =>
     [
@@ -294,7 +295,7 @@ function readerPrompt(beats: ScriptBeat[], speakers: string[], title: string | u
       .join(" | ");
   return `This is the user's own script, already split into beats. Its words are final: you do not write or change any spoken word.
 Fill in only:
-- "see" for every beat: what the camera shows, filmable in a stylised low-poly 3D world: a city street, space with planets, the ocean, countryside, a forest, a river, a room. At most 20 words. Where a beat's direction is given, repeat it as its "see".
+${readerSeeRule(method)} Where a beat's direction is given, repeat it as its "see".
 - "pace" for every beat: quick for punchy beats, linger for awe, normal otherwise.
 - "stress": ONE word copied exactly from the beat's spoken words, to flash on screen ("" for a beat with no words).
 - "characters": for each speaking character${speakers.length ? ` (${speakers.join(", ")})` : " (none in this script, so [])"}, a gender (male/female/any), an age (child/adult/old) and a short look.
@@ -324,6 +325,8 @@ export async function readScript(input: {
   wps: number;
   models: Record<string, RoleModel>;
   profile: ChannelProfile;
+  /** Which method will draw it: the reader's "see" rule follows it. */
+  method?: VideoSettings["method"];
 }): Promise<WriterStory> {
   const parsed = parseScript(input.script);
   const speakers = scriptSpeakers(parsed);
@@ -339,7 +342,7 @@ export async function readScript(input: {
     role: "reader",
     label: "reader",
     system: `${input.profile.writer.intro}\nYou read a script the user wrote and fill in only what the camera sees and who the characters are. You never write or change a spoken word.\nReply with JSON only.`,
-    prompt: readerPrompt(beats, speakers, parsed.title, input.profile),
+    prompt: readerPrompt(beats, speakers, parsed.title, input.profile, input.method),
     schema: ReaderSchema,
     models: input.models,
     normalize: (raw) => {
