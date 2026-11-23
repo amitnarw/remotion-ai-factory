@@ -157,6 +157,85 @@ export function glowSprite(texture: THREE.Texture, size: number): THREE.Mesh {
   );
 }
 
+/**
+ * A tileable mottled texture: like `paintTexture`, but every blob is drawn nine
+ * times with wrap offsets, so a plane that repeats it many times shows no tile
+ * seams. Use this when `repeat` is large (near-field ground, rock faces).
+ */
+export function seamlessTexture(o: {
+  base: string;
+  tints: string[];
+  seed: number;
+  speck?: number;
+  size?: number;
+}): THREE.CanvasTexture {
+  const n = o.size ?? 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const x = c.getContext("2d")!;
+  const r = rng(o.seed);
+  x.fillStyle = o.base;
+  x.fillRect(0, 0, n, n);
+  const wrapped = (px: number, py: number, paint: (cx: number, cy: number) => void) => {
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) paint(px + ox * n, py + oy * n);
+    }
+  };
+  for (let i = 0; i < 340; i++) {
+    const tint = o.tints[Math.floor(r() * o.tints.length)];
+    const px = r() * n;
+    const py = r() * n;
+    const rr = (8 + r() * 52) * (n / 512);
+    const alpha = 0.3 + r() * 0.35;
+    wrapped(px, py, (cx, cy) => {
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      g.addColorStop(0, tint);
+      g.addColorStop(1, tint.replace(/[\d.]+\)$/, "0)"));
+      x.globalAlpha = alpha;
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(cx, cy, rr, 0, Math.PI * 2);
+      x.fill();
+    });
+  }
+  x.globalAlpha = 1;
+  for (let i = 0; i < (o.speck ?? 0); i++) {
+    x.fillStyle = r() > 0.5 ? "rgba(96,84,66,0.12)" : "rgba(255,250,238,0.16)";
+    const px = r() * n;
+    const py = r() * n;
+    wrapped(px, py, (cx, cy) => x.fillRect(cx, cy, 2, 2));
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * A distant conifer: three stacked triangles of one colour. At ridge distance
+ * the trunk is not visible, so none is drawn — the silhouette is the point.
+ * Shared by the sky stage (a stand on a hill) and the landscape stage (a crest).
+ */
+export function conifer(h: number, color: string): THREE.Mesh {
+  const shape = new THREE.Shape();
+  const tiers: [number, number, number][] = [
+    [0.34, 0, 0.46],
+    [0.27, 0.3, 0.72],
+    [0.18, 0.56, 1],
+  ];
+  for (const [half, base, top] of tiers) {
+    shape.moveTo(-half * h, base * h);
+    shape.lineTo(half * h, base * h);
+    shape.lineTo(0, top * h);
+    shape.closePath();
+  }
+  return new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false }),
+  );
+}
+
 /** A radial glow texture (white centre to transparent rim). */
 export function radialGlow(inner: string, mid: string, outer: string): THREE.CanvasTexture {
   const c = document.createElement("canvas");
