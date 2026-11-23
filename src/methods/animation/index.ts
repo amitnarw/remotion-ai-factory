@@ -19,9 +19,13 @@ import type { ShotSpec } from "../../generator/spec.schema";
 import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
 import { renderAnimation, type SceneData } from "./renderer";
 import { renderSegmentedFilm } from "./segments";
-import { stageFor, stageProblem } from "./stages";
+import { stageFor, stageProblem, stageSpans } from "./stages";
 
 export function sceneDataFor(spec: ShotSpec): SceneData {
+  // Every span is checked before a frame is counted: a film that names one
+  // stage the catalog does not have is refused whole, never partly drawn.
+  const problem = stageProblem(spec);
+  if (problem) throw new Error(`${problem}; nothing was rendered`);
   const stage = stageFor(spec);
   if (!stage) throw new Error(stageProblem(spec) ?? "animation: this spec has no stage");
   const fps = spec.fps ?? 30;
@@ -33,6 +37,7 @@ export function sceneDataFor(spec: ShotSpec): SceneData {
     width: spec.width ?? 1080,
     height: spec.height ?? 1920,
     recipe: stage.id,
+    stages: stageSpans(spec),
     palette: spec.palette ? [spec.palette] : undefined,
     data: spec.data,
     // Scene times are seconds (spec.schema videoSeconds), unlike events and

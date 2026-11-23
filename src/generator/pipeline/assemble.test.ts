@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadLibrary, pickEntry } from "../audio-library";
 import { SOUND_QUERY } from "../audio-resolve";
-import { SettingsSchema, STAT_REACTS, validateSpec } from "../spec.schema";
+import { SettingsSchema, STAT_REACTS, validateSpec, type ShotSpec } from "../spec.schema";
 import { assemble, REACT_HIT, VFX_BED } from "./assemble";
 import { VFX_SOUND } from "../../world/vfx/spec";
 import { departureMoment, flightScenes } from "../../compositions/WhatIfVideo/FlightView";
@@ -703,8 +703,39 @@ test("assemble writes method B's stage and reason, and no other method carries o
   const direction = DirectorSchema.parse(normalizeDirector({ ...messyDirector, stage: "sea", stageWhy: "the story is set on the water" }));
   const sound = soundRules(story, direction);
   const input = { id: "t", premise: "p", story, timeline, captions, direction, sound, casting: castVoices(story, audio), audio };
-  const animation = assemble({ ...input, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20, method: "animation" }) }).spec;
-  assert.deepEqual(animation.animation, { stage: "sea", why: "the story is set on the water" });
+  const animation = assemble({ ...input, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20, method: "animation" }) }).spec as ShotSpec;
+  assert.equal(animation.animation?.stage, "sea");
+  assert.equal(animation.animation?.why, "the story is set on the water");
+  // A one-stage film is one span, tiling from 0 to the last scene: the shape is
+  // the same for every method B film, so the renderer has one path.
+  assert.equal(animation.animation?.stages?.length, 1);
+  assert.equal(animation.animation?.stages?.[0].stage, "sea");
+  assert.equal(animation.animation?.stages?.[0].from, 0);
+  assert.equal(animation.animation?.stages?.[0].to, animation.scenes[animation.scenes.length - 1].to);
   const factory = assemble({ ...input, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20 }) }).spec;
   assert.equal(factory.animation, undefined, "the factory never reads a stage");
+});
+
+test("a second environment becomes a second span; unmarked scenes keep the last stage", () => {
+  const lines = planLines(story, audio).map((l) => ({ ...l, dur: estimateDuration(l.text, 2.6) }));
+  const timeline = buildTimeline({ beats: story.beats, lines, format: "9:16", target: 20, cap: 90, wps: 2.6 });
+  const captions = buildCaptions(timeline, story.beats, "9:16", true);
+  const direction = DirectorSchema.parse(
+    normalizeDirector({
+      stage: "sky",
+      stageWhy: "a day, then a city at night",
+      scenes: [
+        { start: "b1", kit: "street-block", time: "golden", stage: "sky" },
+        { start: "b4", kit: "street-block", time: "night", stage: "city" },
+      ],
+    }),
+  );
+  const sound = soundRules(story, direction);
+  const { spec } = assemble({ id: "t", premise: "p", story, timeline, captions, direction, sound, casting: castVoices(story, audio), audio, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20, method: "animation" }) });
+  const animationSpec = spec as ShotSpec;
+  const spans = animationSpec.animation?.stages ?? [];
+  assert.deepEqual(spans.map((s) => s.stage), ["sky", "city"]);
+  assert.equal(spans[0].from, 0);
+  assert.equal(spans[0].to, spans[1].from);
+  assert.equal(spans[1].to, animationSpec.scenes[animationSpec.scenes.length - 1].to);
 });

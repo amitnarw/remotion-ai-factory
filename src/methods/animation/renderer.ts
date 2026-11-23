@@ -31,8 +31,11 @@ export interface SceneData {
   duration: number;
   width: number;
   height: number;
-  /** Which scene recipe the bundle should build. */
+  /** Which scene recipe the bundle should build (the opening stage). */
   recipe: string;
+  /** Ordered stage spans for a story film: the renderer hard-cuts at each
+   *  boundary. A one-stage film is one span; absent means `recipe` throughout. */
+  stages?: { stage: string; from: number; to: number }[];
   /** Palette hints the recipe may use (spine-free: method B owns its own look). */
   palette?: string[];
   /** Human-readable beats, so a recipe can motivate its own staging. */

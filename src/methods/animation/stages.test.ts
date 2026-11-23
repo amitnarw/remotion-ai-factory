@@ -4,12 +4,33 @@ import type { ShotSpec } from "../../generator/spec.schema";
 import { sceneDataFor } from ".";
 import { ANIMATION_STAGES, stageFor, stageInfo, stageProblem, storyStages } from "./stages";
 
-type StageSpec = Pick<ShotSpec, "data" | "animation">;
+type StageSpec = Pick<ShotSpec, "data" | "animation" | "scenes">;
 
-/** The catalog functions only read these two fields; the rest is not needed. */
-function spec(fields: { data?: { kind: "depth" | "bars" }; animation?: { stage: string; why?: string } }): StageSpec {
+/** The catalog functions only read these fields; the rest is not needed. */
+function spec(fields: {
+  data?: { kind: "depth" | "bars" };
+  animation?: { stage?: string; why?: string; stages?: { stage: string; from: number; to: number }[] };
+  scenes?: { from: number; to: number }[];
+}): StageSpec {
   return fields as unknown as StageSpec;
 }
+
+test("a multi-stage film must cover its scenes with no gap or overlap", () => {
+  const scenes = [{ from: 0, to: 6 }, { from: 6, to: 12 }];
+  const ok = spec({ animation: { stage: "sky", stages: [{ stage: "sky", from: 0, to: 6 }, { stage: "city", from: 6, to: 12 }] }, scenes });
+  assert.equal(stageProblem(ok), null);
+  assert.equal(stageFor(ok)?.id, "sky");
+  const gap = spec({ animation: { stage: "sky", stages: [{ stage: "sky", from: 0, to: 5 }, { stage: "city", from: 6, to: 12 }] }, scenes });
+  assert.match(stageProblem(gap) ?? "", /leaves a gap/);
+  const overlap = spec({ animation: { stage: "sky", stages: [{ stage: "sky", from: 0, to: 7 }, { stage: "city", from: 6, to: 12 }] }, scenes });
+  assert.match(stageProblem(overlap) ?? "", /overlaps/);
+  const late = spec({ animation: { stage: "sky", stages: [{ stage: "sky", from: 1, to: 12 }] }, scenes });
+  assert.match(stageProblem(late) ?? "", /start at 0s/);
+  const bad = spec({ animation: { stage: "sky", stages: [{ stage: "sky", from: 0, to: 6 }, { stage: "forest", from: 6, to: 12 }] }, scenes });
+  assert.match(stageProblem(bad) ?? "", /"forest" is not a stage/);
+  const past = spec({ animation: { stage: "sky", stages: [{ stage: "sky", from: 0, to: 13 }] }, scenes });
+  assert.match(stageProblem(past) ?? "", /runs past the last scene/);
+});
 
 test("a data block names its own stage, every time", () => {
   assert.equal(stageFor(spec({ data: { kind: "depth" } }))?.id, "depth");
@@ -67,4 +88,16 @@ test("sceneDataFor refuses before it counts a frame, and uses the chosen stage",
   assert.equal(sceneDataFor(sea).recipe, "sea");
   const city = { ...bare, animation: { stage: "city" } } as unknown as ShotSpec;
   assert.equal(sceneDataFor(city).recipe, "city");
+});
+
+test("sceneDataFor carries the whole sequence to the renderer", () => {
+  const two = {
+    id: "x",
+    title: "x",
+    scenes: [{ from: 0, to: 6 }, { from: 6, to: 12 }],
+    animation: { stage: "sky", why: "a day, then a city", stages: [{ stage: "sky", from: 0, to: 6 }, { stage: "city", from: 6, to: 12 }] },
+  } as unknown as ShotSpec;
+  const data = sceneDataFor(two);
+  assert.equal(data.recipe, "sky");
+  assert.deepEqual(data.stages, [{ stage: "sky", from: 0, to: 6 }, { stage: "city", from: 6, to: 12 }]);
 });

@@ -993,9 +993,14 @@ function Review({
   const views = viewsFor(spec);
 
   // Method B's picture is chosen by the plan, so the review says which stage it
-  // is before anyone approves a render (the Endless Day miss).
+  // is before anyone approves a render (the Endless Day miss). A longer film
+  // may cut between stages; the review lists the whole sequence.
   const method = spec.settings?.method ?? "factory";
-  const stage = method === "animation" ? (spec.data ? stageInfo(spec.data.kind) : stageInfo(spec.animation?.stage)) : undefined;
+  const stage = method === "animation" ? (spec.data ? stageInfo(spec.data.kind) : stageInfo(spec.animation?.stage ?? spec.animation?.stages?.[0]?.stage)) : undefined;
+  const spans =
+    method === "animation" && !spec.data && spec.animation?.stages?.length
+      ? spec.animation.stages.map((s) => ({ ...s, info: stageInfo(s.stage) }))
+      : [];
 
   const approve = async () => {
     if (!specId) return;
@@ -1039,9 +1044,19 @@ function Review({
             {stage ? (
               <>
                 <span className="font-medium">
-                  Picture: Animation — {stage.label} stage.
+                  Picture: Animation —{" "}
+                  {spans.length > 1
+                    ? spans.map((s) => s.info?.label ?? s.stage).join(" → ")
+                    : `${stage.label} stage`}.
                 </span>{" "}
                 <span className="text-muted-foreground">{stage.summary}</span>
+                {spans.length > 1 ? (
+                  <p className="mt-1 text-muted-foreground">
+                    {spans
+                      .map((s) => `${s.info?.label ?? s.stage} ${Math.round(s.from)}–${Math.round(s.to)}s`)
+                      .join(" · ")}
+                  </p>
+                ) : null}
                 {spec.animation?.why ? <p className="mt-1 text-muted-foreground">Why: {spec.animation.why}</p> : null}
               </>
             ) : (

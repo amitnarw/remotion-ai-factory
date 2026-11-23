@@ -160,6 +160,43 @@ export function interiorDemo(): ShotSpec {
   } as unknown as ShotSpec;
 }
 
+/** `--demo multistage`: the same story, two environments, one hard cut. */
+export function multistageDemo(): ShotSpec {
+  return {
+    ...base,
+    id: "demo-multistage",
+    title: "The day the city woke up",
+    animation: {
+      stage: "sky",
+      why: "a day that ends over a city: the sky first, then the skyline",
+      stages: [
+        { stage: "sky", from: 0, to: 6 },
+        { stage: "city", from: 6, to: 12 },
+      ],
+    },
+    hook: { text: "The day the city woke up", keywordHighlight: [], t: 0, duration: 2.5 },
+    captions: [
+      { text: "The day begins with a held sun.", from: 0.5, to: 4.8, keyword: ["held"] },
+      { text: "Then the skyline takes over.", from: 5.0, to: 9.2, keyword: ["skyline"] },
+      { text: "The city was awake all along.", from: 9.4, to: 13.6 },
+    ],
+    scenes: [
+      { scene: "day", kit: "countryside", from: 0, to: 6 },
+      { scene: "night", kit: "countryside", from: 6, to: 12 },
+    ],
+    audio: {
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "engine_hum", from: 0, to: 14, vol: 0.35, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+      { t: 7, name: "cut", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+    ],
+    settings: { format: "9:16", quality: "final" },
+  } as unknown as ShotSpec;
+}
+
 /** `--demo space`: the Moon story, staged as one orbital view. */
 export function spaceDemo(): ShotSpec {
   return {
@@ -298,6 +335,7 @@ export function demoFromArgs(argv: string[]): ShotSpec {
   if (kind === "interior") return interiorDemo();
   if (kind === "space") return spaceDemo();
   if (kind === "city") return cityDemo();
+  if (kind === "multistage") return multistageDemo();
   return seaDemo();
 }
 
@@ -316,5 +354,6 @@ export function stillTimesForArgs(argv: string[]): string {
   if (kind === "interior") return "1.2,6.5,12.5";
   if (kind === "space") return "1.2,6.5,12.5";
   if (kind === "city") return "1.2,6.5,12.5";
+  if (kind === "multistage") return "1.2,5.8,8.5";
   return "1.2,4.2,7.6";
 }

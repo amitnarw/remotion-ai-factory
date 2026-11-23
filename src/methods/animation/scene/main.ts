@@ -32,6 +32,7 @@ interface SceneData {
   width: number;
   height: number;
   recipe: string;
+  stages?: { stage: string; from: number; to: number }[];
   data?: DepthBlock;
   captions?: SceneCaption[];
   captionLook?: Parameters<typeof mountCaptions>[1];
@@ -57,25 +58,52 @@ renderer.toneMappingExposure = 1.0;
 renderer.setClearColor("#0d2634");
 document.body.appendChild(renderer.domElement);
 
-const built = (() => {
-  if (data.recipe === "depth") {
+interface BuiltStage {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  update: (t: number) => void;
+}
+
+function buildStage(recipe: string, duration: number): BuiltStage {
+  if (recipe === "depth") {
     if (!data.data) throw new Error('animation: recipe "depth" needs spec.data (kind "depth") — see docs/factory/23-visual-methods.md Phase 3b');
-    return buildDepth(data.duration, data.data);
+    return buildDepth(duration, data.data);
   }
-  if (data.recipe === "bars") {
+  if (recipe === "bars") {
     if (!data.data) throw new Error('animation: recipe "bars" needs spec.data (kind "bars")');
-    return buildBars(data.duration, data.data as BarsBlock);
+    return buildBars(duration, data.data as BarsBlock);
   }
-  if (data.recipe === "sea") return buildSea(data.duration);
-  if (data.recipe === "sky") return buildSky(data.duration);
-  if (data.recipe === "landscape") return buildLandscape(data.duration);
-  if (data.recipe === "interior") return buildInterior(data.duration);
-  if (data.recipe === "space") return buildSpace(data.duration);
-  if (data.recipe === "city") return buildCity(data.duration);
-  throw new Error(`animation: unknown recipe "${data.recipe}" (have sea, sky, landscape, interior, space, city, depth, bars)`);
-})();
-built.camera.aspect = window.innerWidth / window.innerHeight;
-built.camera.updateProjectionMatrix();
+  if (recipe === "sea") return buildSea(duration);
+  if (recipe === "sky") return buildSky(duration);
+  if (recipe === "landscape") return buildLandscape(duration);
+  if (recipe === "interior") return buildInterior(duration);
+  if (recipe === "space") return buildSpace(duration);
+  if (recipe === "city") return buildCity(duration);
+  throw new Error(`animation: unknown recipe "${recipe}" (have sea, sky, landscape, interior, space, city, depth, bars)`);
+}
+
+/** The stage spans the plan chose. A one-stage film is one span over the whole
+ *  film, exactly as before spans existed, so approved art does not move. */
+const spans = (data.stages?.length ? data.stages : [{ stage: data.recipe, from: 0, to: data.duration }])
+  .slice()
+  .sort((a, b) => a.from - b.from);
+
+// Each stage is one environment, built once. A multi-stage film hard-cuts
+// between them: captions and audio stay global, and no stage is blended.
+const stages = spans.map((span) => ({
+  span,
+  built: buildStage(span.stage, spans.length === 1 ? data.duration : span.to - span.from),
+}));
+for (const s of stages) {
+  s.built.camera.aspect = window.innerWidth / window.innerHeight;
+  s.built.camera.updateProjectionMatrix();
+}
+
+/** The span that owns this second; the last one holds after its end. */
+function stageAt(t: number): number {
+  for (let i = 0; i < spans.length; i++) if (t < spans[i].to) return i;
+  return spans.length - 1;
+}
 
 // Captions: shared content, drawn over the canvas with the shared look.
 const fonts = document.createElement("style");
@@ -87,8 +115,10 @@ const layer = data.captionLook ? mountCaptions(captions, data.captionLook, data.
 const hud = data.recipe === "depth" && data.data ? mountDepthHud(data.data, data.duration) : null;
 
 w.renderAt = (t: number) => {
-  built.update(t);
-  renderer.render(built.scene, built.camera);
+  const i = stageAt(t);
+  const active = stages[i];
+  active.built.update(t - active.span.from);
+  renderer.render(active.built.scene, active.built.camera);
   hud?.update(t);
   layer?.update(t);
 };

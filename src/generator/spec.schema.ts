@@ -603,15 +603,29 @@ export const ShotSpecSchema = z.object({
   /** The numbers behind a data film (method B's `depth` stage; ignored by the
    *  factory). Optional: absent means this is not a data film. */
   data: DataBlockSchema.optional(),
-  /** The stage method B will draw for a story film, chosen by the plan from
+  /** The stage(s) method B will draw for a story film, chosen by the plan from
    *  the closed catalog in src/methods/animation/stages.ts. Data films use
    *  `data.kind` instead. Absent for every other method, and for specs written
-   *  before the catalog (those are refused, never guessed). */
+   *  before the catalog (those are refused, never guessed).
+   *
+   *  `stages` is the ordered sequence a longer film cuts through: seconds, no
+   *  gaps or overlaps. A one-stage film is one span. `stage` is the opening
+   *  stage, kept as the short label and for specs written before spans. */
   animation: z
     .object({
-      stage: z.string().min(1),
+      stage: z.string().min(1).optional(),
       /** One line from the planner: why this stage fits the story. */
       why: z.string().max(160).optional(),
+      stages: z
+        .array(
+          z.object({
+            stage: z.string().min(1),
+            from: z.number().min(0),
+            to: z.number().min(0),
+          }),
+        )
+        .min(1)
+        .optional(),
     })
     .optional(),
   /** Escalation stat HUD ("YOUR EYESIGHT 1x → 16x") — optional. When present,

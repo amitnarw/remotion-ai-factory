@@ -4,10 +4,11 @@
  *
  * There is no fallback. A data film is identified by its block
  * (`spec.data.kind`); any other film must name a stage from this catalog in
- * `spec.animation.stage`. If neither is true, the plan is refused before a
- * picture is made. The old `recipeFor` returned `sea` for every unmatched
- * story, which is how "Endless Day" became a boat on a beach; see
- * docs/factory/23-visual-methods.md §15.13.
+ * `spec.animation.stages` (one span per scene; a one-stage film is one span),
+ * or in `spec.animation.stage` for a spec written before spans existed. If
+ * neither is true, the plan is refused before a picture is made. The old
+ * `recipeFor` returned `sea` for every unmatched story, which is how "Endless
+ * Day" became a boat on a beach; see docs/factory/23-visual-methods.md §15.13.
  *
  * Pure: no renderer, no fs, no three.js. The plan prompt, the UI review and
  * the renderer all read this one list.
@@ -112,27 +113,78 @@ export function storyStageProblem(id: string | undefined): string | null {
   return null;
 }
 
-/** The stage a spec will render, or null when none was chosen or it is invalid. */
-export function stageFor(spec: Pick<ShotSpec, "data" | "animation">): StageInfo | null {
+/** The stage a spec will render first, or null when none was chosen or it is invalid. */
+export function stageFor(spec: Pick<ShotSpec, "data" | "animation" | "scenes">): StageInfo | null {
   // A data block is a composition, not a subject: it names its own stage.
   if (spec.data) return stageInfo(spec.data.kind) ?? null;
-  const named = stageInfo(spec.animation?.stage);
+  const named = stageInfo(stageSpans(spec)[0]?.stage);
   if (!named) return null;
   // A data stage cannot be borrowed for a story film.
   if (named.needsData) return null;
   return named;
 }
 
+/** One stage of a story film, in seconds. */
+export interface StageSpan {
+  stage: string;
+  from: number;
+  to: number;
+}
+
+/** The end of the last scene, in seconds; 0 when the spec has none. */
+export function sceneEnd(spec: Pick<ShotSpec, "scenes">): number {
+  return (spec.scenes ?? []).reduce((end, s) => Math.max(end, s.to), 0);
+}
+
+/**
+ * The ordered stage spans a story film will draw. A spec that names a single
+ * `stage` is one span from 0 to the end of its scenes; a multi-stage film
+ * carries `animation.stages`. Data films are not story films and return [].
+ */
+export function stageSpans(spec: Pick<ShotSpec, "data" | "animation" | "scenes">): StageSpan[] {
+  if (spec.data) return [];
+  const anim = spec.animation;
+  if (anim?.stages?.length) return anim.stages.map((s) => ({ stage: s.stage, from: s.from, to: s.to }));
+  if (anim?.stage) return [{ stage: anim.stage, from: 0, to: sceneEnd(spec) }];
+  return [];
+}
+
 /**
  * Why this spec cannot be staged, in words the plan can show; null when it can.
- * Called at plan time, before the render, and again by the renderer.
+ * Called at plan time, before the render, and again by the renderer. Every span
+ * is checked: an unknown or missing stage refuses the whole plan, never part of
+ * it.
  */
-export function stageProblem(spec: Pick<ShotSpec, "data" | "animation">): string | null {
+export function stageProblem(spec: Pick<ShotSpec, "data" | "animation" | "scenes">): string | null {
   if (spec.data) {
     return stageInfo(spec.data.kind)
       ? null
       : `animation: the data kind "${spec.data.kind}" has no stage`;
   }
-  const problem = storyStageProblem(spec.animation?.stage);
-  return problem ? `animation: ${problem}` : null;
+  const anim = spec.animation;
+  // A spec written before spans: the id is the whole check, as it always was.
+  if (!anim?.stages?.length) {
+    const problem = storyStageProblem(anim?.stage);
+    return problem ? `animation: ${problem}` : null;
+  }
+  const spans = anim.stages;
+  const end = sceneEnd(spec);
+  if (spans[0].from > 0.001) return `animation: the stage sequence must start at 0s`;
+  let prevTo = 0;
+  for (let i = 0; i < spans.length; i++) {
+    const s = spans[i];
+    const problem = storyStageProblem(s.stage);
+    if (problem) return `animation: ${problem}`;
+    if (!Number.isFinite(s.from) || !Number.isFinite(s.to) || s.to <= s.from) {
+      return `animation: stage span ${i + 1} ("${s.stage}") has no duration`;
+    }
+    if (Math.abs(s.from - prevTo) > 0.01) {
+      return `animation: stage span ${i + 1} ("${s.stage}") ${s.from < prevTo ? "overlaps" : "leaves a gap after"} the one before it`;
+    }
+    if (end > 0 && s.to > end + 0.05) {
+      return `animation: stage span ${i + 1} ("${s.stage}") runs past the last scene (${end.toFixed(2)}s)`;
+    }
+    prevTo = s.to;
+  }
+  return null;
 }

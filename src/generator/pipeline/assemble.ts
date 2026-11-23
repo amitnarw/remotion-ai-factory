@@ -752,12 +752,31 @@ export function assemble(input: AssembleInput): { spec: Record<string, unknown>;
   // A shot films each effect's spot when it is first seen (shots.ts frameEffects).
   shotPlan.shots = frameEffects(shotPlan.shots, scenes, flights);
 
-  // Method B's one stage, as the plan chose it. Other methods never carry it,
-  // and a data film's stage comes from its block, not from here.
-  const animation =
-    settings.method === "animation" && direction.stage
-      ? { stage: direction.stage, ...(direction.stageWhy ? { why: direction.stageWhy } : {}) }
-      : undefined;
+  // Method B's stage sequence, as the plan chose it: one span per scene, merged
+  // where neighbours share a stage, with a hard cut at each boundary. Other
+  // methods never carry it, and a data film's stage comes from its block.
+  const animation = (() => {
+    if (settings.method !== "animation") return undefined;
+    const opening = direction.stage ?? spans.map(({ s }) => s.stage).find((id) => !!id);
+    if (!opening) return undefined;
+    let prev: string | undefined;
+    const picked = spans.map(({ s, from, to }) => {
+      const stage = s.stage ?? prev ?? opening;
+      prev = stage;
+      return { stage, from: r3(from), to: r3(to) };
+    });
+    const merged: typeof picked = [];
+    for (const p of picked) {
+      const last = merged[merged.length - 1];
+      if (last && last.stage === p.stage) last.to = p.to;
+      else merged.push({ ...p });
+    }
+    return {
+      stage: merged[0].stage,
+      ...(direction.stageWhy ? { why: direction.stageWhy } : {}),
+      stages: merged,
+    };
+  })();
 
   const spec = {
     id: input.id,

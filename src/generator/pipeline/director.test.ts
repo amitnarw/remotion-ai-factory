@@ -432,6 +432,15 @@ test("director: method B must name a catalog stage; other methods ignore one", (
   assert.equal(stageChoiceProblem("anything", "lemo"), null);
 });
 
+test("director: a scene may name its own stage, and every scene stage is checked", () => {
+  const d = direct({ scenes: [{ start: "b1", kit: "ocean", stage: " City " }], stage: "sea" });
+  assert.equal(d.scenes[0].stage, "city");
+  assert.equal(stageChoiceProblem("sky", "animation", ["sky", "city"]), null);
+  assert.match(stageChoiceProblem("sky", "animation", ["forest"]) ?? "", /scene stage.*"forest" is not a stage/s);
+  // Other methods never read a scene stage either.
+  assert.equal(stageChoiceProblem("sky", "factory", ["forest"]), null);
+});
+
 test("director: a stage and its reason normalize from the model's spellings", () => {
   const d = direct({ scenes: [{ start: "b1", kit: "ocean" }], stage: " Sea ", stageWhy: "the story is set on the water" });
   assert.equal(d.stage, "sea");

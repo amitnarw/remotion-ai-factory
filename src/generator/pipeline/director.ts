@@ -185,6 +185,10 @@ const SceneOut = z.object({
    *  as the whole set (world/modelset/sets.ts). Present (and no world
    *  place) ⇒ kit is advisory; the assembler checks the id. */
   modelSet: z.object({ model: z.string() }).optional(),
+  /** Method B only: the stage this scene is drawn on, from the closed catalog.
+   *  Unset scenes keep the previous stage. The film's opening stage is
+   *  `stage` on the direction. */
+  stage: z.string().optional(),
   /** Featured performers in this scene (Phase 5): the city's named spots. */
   actors: z
     .array(
@@ -343,6 +347,8 @@ export function normalizeDirector(raw: unknown): unknown {
       // A model set: an id, or { model: id }.
       const msRaw = pick(s, ["modelSet", "model_set", "modelset"]);
       const msModel = typeof msRaw === "string" ? msRaw.trim() : str(pick(obj(msRaw) ?? {}, ["model", "id", "asset"]));
+      // Method B's per-scene stage; unknown ids are refused at plan time.
+      const sceneStage = str(pick(s, ["stage", "animationStage", "animation_stage"])).toLowerCase() || undefined;
       return {
         start: beatRef(pick(s, ["start", "beat", "from", "startBeat", "at"])) ?? "b1",
         kit: fuzzyEnum(pick(s, ["kit", "location", "set"]), SCENE_KITS) ?? "street-block",
@@ -363,6 +369,7 @@ export function normalizeDirector(raw: unknown): unknown {
           .filter((c) => c.asset),
         worldPlace,
         modelSet: msModel ? { model: msModel } : undefined,
+        stage: sceneStage,
         vfx: vfxOf(pick(s, ["vfx", "effects", "fx", "visualEffects"])),
         actors: asArray<Record<string, unknown>>(pick(s, ["actors", "performers", "featuring"]))
           .map((a) => obj(a))
@@ -633,7 +640,7 @@ function animationStageBlock(): string {
     .join("\n");
   return `STAGE (method B, one per film): choose the single stage that fits this story.
 ${lines}
-Put the id in "stage" and one line of reason in "stageWhy". Do not pick a stage that does not fit; a story none of these can draw should not be planned as method B.`;
+Put the id in "stage" and one line of reason in "stageWhy". A longer film may cut to one more environment: add "stage" (same ids) to the scenes from the cut onward; scenes before it inherit the previous stage, and the film opens on the film's own "stage". Do not pick a stage that does not fit; a story none of these can draw should not be planned as method B.`;
 }
 
 export function directorPrompt(input: { premise: string; story: WriterStory; timeline: Timeline; settings: VideoSettings }): string {
@@ -813,12 +820,25 @@ export function bulletProblems(v: Direction, timeline: Pick<Timeline, "beats" | 
   return null;
 }
 
-/** Method B must name one stage from its closed catalog; other methods never
- *  carry one. Shared with the plan-time refusal and the tests. */
-export function stageChoiceProblem(stage: string | undefined, method: VideoSettings["method"]): string | null {
+/**
+ * Method B must name one opening stage from its closed catalog, and any
+ * per-scene stage must be in it too; other methods never carry one. Shared with
+ * the plan-time refusal and the tests.
+ */
+export function stageChoiceProblem(
+  stage: string | undefined,
+  method: VideoSettings["method"],
+  sceneStages: (string | undefined)[] = [],
+): string | null {
   if (method !== "animation") return null;
   const problem = storyStageProblem(stage);
-  return problem ? `method B (animation) ${problem}` : null;
+  if (problem) return `method B (animation) ${problem}`;
+  for (const s of sceneStages) {
+    if (!s) continue;
+    const spanProblem = storyStageProblem(s);
+    if (spanProblem) return `method B (animation) scene stage: ${spanProblem}`;
+  }
+  return null;
 }
 
 export async function directStory(input: {
@@ -870,7 +890,7 @@ export async function directStory(input: {
   let stageAsked = false;
   const stageCheck = (v: Direction) => {
     if (stageAsked) return null;
-    const problem = stageChoiceProblem(v.stage, input.settings.method);
+    const problem = stageChoiceProblem(v.stage, input.settings.method, v.scenes.map((s) => s.stage));
     if (problem) stageAsked = true;
     return problem;
   };
