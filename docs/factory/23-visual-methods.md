@@ -974,7 +974,7 @@ high-ground stories (ice, desert, scale).
   `kit.ts`; re-rendering the 6.5 s sky still gave the same SHA-256, so approved
   art is unchanged.
 
-**Commits:** `b7978ff` (audio), `a8cda32` (kit), phase 3 stage commit below.
+**Commits:** `b7978ff` (audio), `a8cda32` (kit), `afdff3a` (the stage).
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 
