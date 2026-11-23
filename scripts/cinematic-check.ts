@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { runFfmpeg, measureLoudness } from "../src/generator/ffmpeg";
 import { masterAudio, MASTER_LUFS, MASTER_TRUE_PEAK } from "../src/generator/audio-master";
 import { resolveAudio } from "../src/generator/audio-resolve";
-import { runTtsStage, deriveLines, type TtsAudioConfig } from "../src/generator/tts";
+import { runTtsStage, deriveLines, disposeTtsWorkers, type TtsAudioConfig } from "../src/generator/tts";
 import { cinematicDataFor } from "../src/methods/cinematic/data";
 import { renderCinematic, stillsCinematic, probePasses } from "../src/methods/cinematic/renderer";
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
@@ -262,4 +262,7 @@ async function main() {
   }
 }
 
-void main();
+void main().finally(() => {
+  // Same reason as method-check: the persistent TTS worker outlives the gate.
+  disposeTtsWorkers();
+});

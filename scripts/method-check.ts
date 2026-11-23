@@ -23,7 +23,7 @@ import { renderAnimation, stillsAnimation } from "../src/methods/animation/rende
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
 import { masterAudio, MASTER_LUFS, MASTER_TRUE_PEAK } from "../src/generator/audio-master";
 import { resolveAudio } from "../src/generator/audio-resolve";
-import { runTtsStage, deriveLines, type TtsAudioConfig } from "../src/generator/tts";
+import { runTtsStage, deriveLines, disposeTtsWorkers, type TtsAudioConfig } from "../src/generator/tts";
 import { measureLoudness, runFfmpeg } from "../src/generator/ffmpeg";
 import type { ShotSpec } from "../src/generator/spec.schema";
 import { demoFromArgs, stillTimesForArgs } from "./method-demo";
@@ -68,7 +68,7 @@ const rows: { check: string; value: string; ok: boolean }[] = [];
 function probeStream(file: string): { stream: string; dims: string; fps: string; codec: string; durSec: number } {
   const probe = runFfmpeg(["-hide_banner", "-i", file]);
   const audio = /Stream #\d+:\d+.*Audio: (\w+)[^\n]*?(\d+) Hz, (stereo|mono)/.exec(probe.stderr);
-  const dims = /, (\d{2,5})x(\d{2,5})[,\s\[]/.exec(probe.stderr);
+  const dims = /, (\d{2,5})x(\d{2,5})[,\s[]/.exec(probe.stderr);
   const fpsMatch = /([\d.]+) fps/.exec(probe.stderr);
   const codec = /Video:\s*([a-z0-9]+)/i.exec(probe.stderr);
   const durMatch = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(probe.stderr);
@@ -217,4 +217,8 @@ async function main() {
   if (failed.length > 0) process.exitCode = 1;
 }
 
-void main();
+void main().finally(() => {
+  // The persistent TTS worker holds piped stdio; without this the gate writes
+  // probes.json and then hangs until it is killed.
+  disposeTtsWorkers();
+});

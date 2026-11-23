@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { runFfmpeg, measureLoudness } from "../src/generator/ffmpeg";
 import { masterAudio, MASTER_LUFS, MASTER_TRUE_PEAK } from "../src/generator/audio-master";
 import { resolveAudio } from "../src/generator/audio-resolve";
-import { runTtsStage, deriveLines, type TtsAudioConfig } from "../src/generator/tts";
+import { runTtsStage, deriveLines, disposeTtsWorkers, type TtsAudioConfig } from "../src/generator/tts";
 import { lemoDataFor } from "../src/methods/lemo";
 import { renderLemo, stillsLemo, probePasses } from "../src/methods/lemo/renderer";
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
@@ -286,4 +286,7 @@ function report() {
   if (failed.length > 0) process.exitCode = 1;
 }
 
-void main();
+void main().finally(() => {
+  // Same reason as method-check: the persistent TTS worker outlives the gate.
+  disposeTtsWorkers();
+});

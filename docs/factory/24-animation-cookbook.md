@@ -83,6 +83,9 @@ A new stage takes five steps:
 4. **The demo** — `scripts/method-demo.ts` adds a spec and its still times, so
    `method:check` works with no keys.
 5. **The gate** — `npm run method:check -- --demo <name>` until it is green.
+   The gate disposes the persistent TTS worker when it finishes. Without that
+   it writes `probes.json` and then hangs forever, because the worker's piped
+   stdio keeps node alive (measured 2026-11-23: results at 4 min, no exit at 30).
 
 Nothing else is wiring: renderer, captions, fonts, audio and mastering are
 shared.
@@ -275,6 +278,30 @@ the demo's caption windows. If a number appears on screen, it comes from here.
 - Adding a stop: item + line + keyword in `method-demo.ts`, an `art` the stage
   handles (or a new plate), a still time, then re-run the gate. Captions and
   the ruler follow automatically.
+
+---
+
+## 9b. The `sky` stage — one endless day
+
+`scene/sky.ts` is the first new story stage. It answers the incident story
+(*Endless Day*) and any story whose subject is daylight itself.
+
+- **Composition.** A sphere sky (no screen-space gradient), a warm horizon band,
+  a sun sprite stack that crosses only the upper frame, cloud banks on planes,
+  four ridge silhouettes, and a dark meadow for the caption band.
+- **Why the sun stays up.** The stage has no "set" state: the sun arcs from
+  `x −30` to `x +28` at `y 50 ± 7`, always above the ridge. A story that needs a
+  sunset is a different stage, not a parameter.
+- **Camera.** Two moves: lateral drift `−0.9 → +1.1` and a slow crane
+  `0 → 0.34 → 0.14`, with the horizon held still. It is a film, not a poster.
+- **Clouds.** Five planes at `z −230 … −400`, each 76×30 units scaled, drifting
+  `0.85 … 2.8` units/s. The texture is edged with a `destination-in` ellipse so
+  a moving plane never shows a straight seam.
+- **Caption band.** The near meadow is `#3f4a37` at 50–55 % opacity, and no
+  cloud or sun crosses the lower third. Keep it that way when editing.
+- **Failure modes seen:** clouds larger than the frustum wash the whole sky
+  white; a 460-unit sun bloom blows out the horizon; a cloud texture without an
+  alpha edge draws horizontal lines across the frame.
 
 ---
 
