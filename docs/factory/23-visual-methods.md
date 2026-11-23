@@ -12,7 +12,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
 | **B** | `animation` | hand-coded 3D film (WebGL) | built, awaiting stills sign-off |
-| **C** | `lemo` | 99 library styles, auto-chosen per segment | animated + browsable, awaiting sign-off (`25-lemo.md`) |
+| **C** | `lemo` | 99 library styles, auto-chosen per segment | **built, available** (2026-11-23) (`25-lemo.md`) |
 | **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
 - No video is ever made by two methods.
@@ -197,7 +197,7 @@ src/shared/
 
 **Total ≈ 16 working days with two agents.** Phases 3–5 (B built, C partial) are independent of phases B1–B4 (cinematic, done). Sound work (Phase S) runs after A–C phases complete.
 
-**Status (2026-11-22):** Phases 0–3 done; method D (B1–B4) built and available; lemo's ten mediums now animate with structural per-style traits (motion gate 10/10), and the 96-style sheet, forced picker and per-scene storyboard are browsable while the method stays unavailable; awaiting sign-off (`25-lemo.md`); method B is built and awaits stills sign-off.
+**Status (2026-11-23):** phases 0–3 done. Methods A (`factory`), C (`lemo`) and D (`cinematic`) are built and available; method B (`animation`) is built and awaits stills sign-off. Lemo's ten mediums animate with structural per-style traits (motion gate 10/10), and the 96-style sheet, forced picker and per-scene storyboard are live; it became selectable after method-aware planning and the no-invented-numbers guard (`25-lemo.md`).
 
 ---
 
@@ -272,7 +272,7 @@ src/shared/
 1. **Animation method (B):** stills gate not yet signed off by the user → `METHOD_INFO.animation.available` stays `false`. Flip to `true` on sign-off, then update `src/methods/index.test.ts`.
 2. **Editor smart re-render for method B:** per-stop `pose` field (side/scale/overflow) is in the schema; the Inspector panel and still-preview endpoint are in progress (Agent C). Segmented re-render (only the affected stop re-renders) not yet built.
 3. **Cinematic (D):** built and available (2026-11-22). The deep stage passed the stills / determinism / clip / full-film gate; see `26-cinematic.md` § Evidence. A planned story is timed by its beats but still drawn by the coast stage; a story-specific stage is future work.
-4. **Lemo (C):** animated and browsable, awaiting the user's sign-off — `available` stays `false`. Ten mediums with sustained motion, structural per-style traits (96 styles), a sheet at `?tab=styles`, 2 s loops and an editable per-scene storyboard; motion gate 10/10, determinism 10/10. The A2 30 s showcase was rejected 0/10 and stays on disk as the wrong take; see `25-lemo.md`.
+4. **Lemo (C):** available (2026-11-23). Ten mediums with sustained motion, structural per-style traits (96 styles), a sheet at `?tab=styles`, 2 s loops and an editable per-scene storyboard; motion gate 10/10, determinism 10/10. Plans for the non-factory methods skip the breakdown/library match and gate 2, and a data medium runs only when `spec.data` carries the figures. The A2 30 s showcase was rejected 0/10 and stays on disk as the wrong take; the 15 s pilot and 30 s film still await the user's frame sign-off. See `25-lemo.md`.
 5. **Sound (Phase S):** curated music + SFX, score block, stems, depth-aware bed — starts after A–C phases complete.
 
 ---
@@ -382,10 +382,12 @@ method A is re-rendered end to end in Phase 1 acceptance.
   for lemo, the style choice. A saved value for a method that is not available
   is reset to `factory` on load, so an unbuildable choice can never be created.
 - `ui/src/pages/create/SetupSteps.tsx`: the Format step gains **How it's made** —
-  one card per method, built from `METHOD_INFO`. Factory is selectable now;
-  Animation and Lemo render disabled with their "coming soon" note. When Lemo
-  becomes available the Auto / One style chips and the style-id field appear
-  with no further UI work.
+  one card per method, built from `METHOD_INFO`. Factory, Lemo and Cinematic are
+  selectable; Animation renders disabled with its note. For Lemo the Auto /
+  One style chips and the style-id field appear. The step also says how the
+  video is made in the Summary row, and the shopping-list switch only shows for
+  the factory (the other methods draw their own picture and never shop the 3D
+  library).
 - `src/generator/generate.ts`: `--method`, `--lemo-style`, `--lemo-auto` flags,
   documented in the usage header. `--settings-json` already carries the field
   from the server, so the wizard path works without new CLI plumbing.

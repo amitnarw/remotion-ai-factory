@@ -1,8 +1,10 @@
 # Method C — `lemo` (99-style library, ten mediums)
 
-**Status:** rebuilt with motion and a style picker — awaiting the user's frame
-sign-off. `METHOD_INFO.lemo.available` stays `false` until that sign-off (same
-rule as method B). The picture, the router and the shared sound spine are done.
+**Status:** **built, selectable** (2026-11-23). `METHOD_INFO.lemo.available` is
+`true`; the wizard offers Lemo beside Factory and Cinematic. The picture, the
+router, the style picker and the shared sound spine are done. The 15 s pilot and
+the 30 s film still wait on the user's frame/storyboard sign-off, and a listening
+sign-off on the Phase 3 mix is outstanding — neither blocks using the method.
 
 ## What it is
 
@@ -184,6 +186,42 @@ plans and the rendered probes: **13/13 PASS**. Frozen gates re-run after the
 router change: motion 10/10, determinism 10/10. Full suite 1195 pass, the same
 one pre-existing world-catalog failure.
 
+## Round 4 — method-aware planning and the honesty guard
+
+Two complaints from the Create wizard, both fixed at the source rather than in
+the copy.
+
+**The low-poly shopping list.** Planning was method-blind: every plan ran the
+breakdown, matched the needs against the 3D asset library and could stop at gate
+2 with offers of low-poly props — for a method that never draws that library. A
+Lemo, Cinematic or Animation plan now skips `breakdown` and `match` (both stages
+record `state: "skipped"`, exactly like the fixture path), writes no `needs.json`
+and never opens `shopping.json`. The factory plan is byte-identical to before.
+`planUses3dLibrary()` in `run.ts` states the rule in one place; the writing card
+drops the three library stages for non-factory plans, the Summary row says
+"Shopping list: not used by this method", and the setup step hides the switch.
+
+**The story prompts claimed a world the method does not draw.** `story-look.ts`
+is the one map of "what the camera shows" per method, used by the writer's `see`
+rule, the script reader's `see` bullet and the director's opening sentence.
+Factory keeps its exact sentence, so every recorded prompt and
+`channels.test.ts` are unchanged; Lemo asks for graphic images (type, charts,
+diagrams, collage, flat shapes), not a 3D set.
+
+**No invented numbers.** `router.ts` may route to `chart`, `diagram` or
+`document` only when `spec.data.items` is non-empty. With no data block those
+cues fall through to a pictorial medium; a forced style or a per-beat override
+that names a data medium is refused at plan time with a message naming the slug
+or beat ("needs figures … choose a style for other content, or add the figures").
+`settings.lemoSampleContent` is the one documented way past the check, and only
+`scripts/lemo-demo.ts` (gates and the style sheet) sets it — never the product.
+
+Verified in this round: `story-look` 3/3, router 22/22 (three new honesty
+tests), plan 19/19, run 8/8 (including a rendered-plan test that asserts the two
+stages are skipped and no shopping files exist), tsc clean, eslint clean on the
+touched files, UI build success. Motion 10/10 and determinism 10/10 are
+unchanged by this round and were re-run for the commit.
+
 ## Commits
 
 | Step | Hash | What |
@@ -203,6 +241,10 @@ one pre-existing world-catalog failure.
 | motion + traits | `65fb61d` | ten animated mediums, frozen motion gate 10/10, structural style traits |
 | picker + storyboard | `a51bdd3` | 96-style catalogue, browse sheet, per-scene plan, plan-store |
 | data spine + bars | `b9973dd` | Phase 5: real `spec.data` values in C's data mediums; bars stages in B/C/D; bars-gate 13/13 |
+| method-aware plan | `a85a78f` | non-factory plans skip breakdown/match/gate 2; per-method story look in writer/reader/director |
+| honesty guard | `3fb43e8` | data mediums only from `spec.data`; forced/override refusal; `lemoSampleContent` for gates only |
+| wizard copy | `d30effc` | Summary method row; shopping list hidden outside the factory; Scenes tab and library stages dropped |
+| selectable | `4d538c0` | `METHOD_INFO.lemo.available = true`; UI copy and tests updated |
 
 ## Reproduce
 
@@ -236,13 +278,16 @@ to the frame.
 - The showcase uses the cached voice line "3.7 km." for the close (the same
   line the cinematic gate used), because a new synthesis would not fit the
   caption window and the TTS engine needs ~6 GB free to reload.
+- Lemo has no data-extraction stage yet: a wizard-made Lemo video has no
+  `spec.data`, so it never routes to a chart, diagram or document. Until such a
+  stage exists, the data mediums are reachable only from an authored spec (the
+  pilot's `lemo-deep-spec.ts`) or inside the style gates.
 
 ## Next
 
 1. User looks at the 96-style sheet (`?tab=styles`), the contact strips and a
    2 s loop; picks one style or approves a per-scene storyboard. A listening
    sign-off on the Phase 3 mix is still outstanding.
-2. On that sign-off, flip `METHOD_INFO.lemo.available` to `true`, update
-   `src/methods/index.test.ts` and the status lines in `23-visual-methods.md`.
-3. Build the 15 s depth pilot from the approved storyboard, then the 30 s film.
-   Phase 5 (animation) is unchanged.
+2. Build the 15 s depth pilot from the approved storyboard, then the 30 s film.
+   Phase 5 (animation) is unchanged and stays `available: false` until its own
+   stills sign-off.
