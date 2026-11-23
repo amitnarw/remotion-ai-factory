@@ -4,8 +4,9 @@
 
 > **Current state (2026-11-23):** `Factory`, `Lemo` and `Cinematic` are pickable
 > on the Format step. `Animation` is disabled while its stage library is
-> rebuilt: it no longer draws the sea for an unrelated story, and it returns
-> only when it can stage the 8-story bar in `23-visual-methods.md` §15.13.
+> rebuilt: it no longer draws the sea for an unrelated story, its plans now
+> name a stage that the review shows before you approve, and it returns only
+> when it can stage the 8-story bar in `23-visual-methods.md` §15.13–15.14.
 > Everything is measured in that file's §15.
 
 ---

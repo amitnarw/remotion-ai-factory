@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { SettingsSchema } from "../spec.schema";
-import { bulletProblems, counterReactProblem, DirectorSchema, directedBullet, directorInventory, directorPrompt, directStory, lapseProblems, modelSetBlock, modelSetProblems, normalizeDirector, vfxKind, vfxProblems, worldBlock } from "./director";
+import { bulletProblems, counterReactProblem, DirectorSchema, directedBullet, directorInventory, directorPrompt, directStory, lapseProblems, modelSetBlock, modelSetProblems, normalizeDirector, stageChoiceProblem, vfxKind, vfxProblems, worldBlock } from "./director";
 import { resetFixtureCounters } from "./llm";
 import { buildTimeline, type Timeline } from "./timeline";
 import type { WriterStory } from "./writer";
@@ -410,4 +410,33 @@ test("director: the vfx-fire fixture's recorded reply parses into its effects, n
   ]);
   const seven = { beats: ["b1", "b2", "b3", "b4", "b5", "b6", "b7"].map((id, i) => ({ id, from: 2 + i * 3, to: 5 + i * 3 })), duration: 23 } as unknown as Pick<Timeline, "beats" | "duration">;
   assert.equal(vfxProblems(d, seven), null);
+});
+
+test("director: only the animation prompt carries the stage catalog", () => {
+  const timeline = buildTimeline({ beats: story.beats, lines: [], format: "9:16", target: 20, cap: 90, wps: 2.6 });
+  const base = { premise: "x", story, timeline };
+  const factory = directorPrompt({ ...base, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20 }) });
+  assert.doesNotMatch(factory, /STAGE \(method B/);
+  assert.doesNotMatch(factory, /"stage":/);
+  const animation = directorPrompt({ ...base, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20, method: "animation" }) });
+  assert.match(animation, /STAGE \(method B, one per film\)/);
+  assert.match(animation, /"sea" \(Coast\)/);
+  assert.match(animation, /"stage": "sea", "stageWhy"/);
+});
+
+test("director: method B must name a catalog stage; other methods ignore one", () => {
+  assert.match(stageChoiceProblem(undefined, "animation") ?? "", /no stage was chosen/);
+  assert.match(stageChoiceProblem("sky", "animation") ?? "", /"sky" is not a stage/);
+  assert.equal(stageChoiceProblem("sea", "animation"), null);
+  assert.equal(stageChoiceProblem(undefined, "factory"), null);
+  assert.equal(stageChoiceProblem("anything", "lemo"), null);
+});
+
+test("director: a stage and its reason normalize from the model's spellings", () => {
+  const d = direct({ scenes: [{ start: "b1", kit: "ocean" }], stage: " Sea ", stageWhy: "the story is set on the water" });
+  assert.equal(d.stage, "sea");
+  assert.equal(d.stageWhy, "the story is set on the water");
+  const snake = direct({ scenes: [{ start: "b1", kit: "ocean" }], animation_stage: "sea", stage_reason: "on a boat" });
+  assert.equal(snake.stage, "sea");
+  assert.equal(snake.stageWhy, "on a boat");
 });

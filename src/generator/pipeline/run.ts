@@ -25,6 +25,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { validateAssets } from "../asset-catalog";
+import { stageProblem } from "../../methods/animation/stages";
 import { maxDurationFor, validateSpec, type MethodId, type ShotSpec, type SpecShot, type VideoSettings } from "../spec.schema";
 import { assemble } from "./assemble";
 import { buildCaptions, wordTimes } from "./captions";
@@ -175,6 +176,13 @@ export function finish(
   });
   const spec = validateSpec(assembled.spec);
   validateAssets(spec);
+  // Method B draws one stage per film, named by the plan. A spec whose stage is
+  // missing or unknown is refused here, before it can be approved or rendered;
+  // there is no fallback picture.
+  if (settings.method === "animation") {
+    const problem = stageProblem(spec);
+    if (problem) throw new Error(`${problem} Choose Factory, Cinematic or Lemo for this story.`);
+  }
   // Preflight: required visuals must be on screen; accepted substitutes wired into a scene.
   const needs = load<NeedsFile>(id, "needs");
   if (needs) {

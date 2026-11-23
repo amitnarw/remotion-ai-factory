@@ -752,6 +752,13 @@ export function assemble(input: AssembleInput): { spec: Record<string, unknown>;
   // A shot films each effect's spot when it is first seen (shots.ts frameEffects).
   shotPlan.shots = frameEffects(shotPlan.shots, scenes, flights);
 
+  // Method B's one stage, as the plan chose it. Other methods never carry it,
+  // and a data film's stage comes from its block, not from here.
+  const animation =
+    settings.method === "animation" && direction.stage
+      ? { stage: direction.stage, ...(direction.stageWhy ? { why: direction.stageWhy } : {}) }
+      : undefined;
+
   const spec = {
     id: input.id,
     title: story.title || input.premise,
@@ -783,6 +790,7 @@ export function assemble(input: AssembleInput): { spec: Record<string, unknown>;
     ...(statPanel ? { statPanel } : {}),
     ...(heroProp ? { heroProp } : {}),
     ...(timer ? { timer } : {}),
+    ...(animation ? { animation } : {}),
     scenes,
     shots: shotPlan.shots,
     transitions: planTransitions(scenes, worldEvents, flights),

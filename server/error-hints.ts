@@ -95,6 +95,13 @@ export function actionable(raw: string, provider?: string): ActionableError {
       fix: "This model isn't served by the provider — click 'Fetch models' and pick one from the real list",
     };
   }
+  if (/animation: .*stage|method B \(animation\)/i.test(text)) {
+    return {
+      message: text,
+      fix:
+        "Animation can only film a story it has a stage for. Choose Factory, Cinematic or Lemo for this story, or plan a story that matches one of the stages Animation can draw.",
+    };
+  }
   if (/did not match schema|no object generated|schema violations|failed after \d+ attempts/i.test(text)) {
     return {
       message: text,

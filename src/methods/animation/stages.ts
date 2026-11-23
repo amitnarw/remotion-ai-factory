@@ -66,6 +66,22 @@ export function stageInfo(id: string | undefined): StageInfo | undefined {
   return id ? BY_ID.get(id) : undefined;
 }
 
+/**
+ * Whether an id is a stage a story film may name; null when it is fine.
+ * Shared by the director (plan time) and `stageProblem` (render time), so the
+ * two can never disagree about the catalog.
+ */
+export function storyStageProblem(id: string | undefined): string | null {
+  const ids = storyStages()
+    .map((s) => `${s.id} (${s.label})`)
+    .join(", ");
+  if (!id) return `no stage was chosen; the stages it can draw are ${ids}`;
+  const info = BY_ID.get(id);
+  if (!info) return `"${id}" is not a stage; the stages it can draw are ${ids}`;
+  if (info.needsData) return `the "${info.id}" stage needs a spec.data block of kind "${info.needsData}"`;
+  return null;
+}
+
 /** The stage a spec will render, or null when none was chosen or it is invalid. */
 export function stageFor(spec: Pick<ShotSpec, "data" | "animation">): StageInfo | null {
   // A data block is a composition, not a subject: it names its own stage.
@@ -87,15 +103,6 @@ export function stageProblem(spec: Pick<ShotSpec, "data" | "animation">): string
       ? null
       : `animation: the data kind "${spec.data.kind}" has no stage`;
   }
-  const named = spec.animation?.stage;
-  const ids = storyStages().map((s) => s.id).join(", ");
-  if (!named) {
-    return `animation: no stage was chosen for this story; the stages it can draw are ${ids}. Choose one in the plan, or use another method.`;
-  }
-  const info = BY_ID.get(named);
-  if (!info) return `animation: "${named}" is not a stage; the stages it can draw are ${ids}`;
-  if (info.needsData) {
-    return `animation: the "${info.id}" stage needs a spec.data block of kind "${info.needsData}"`;
-  }
-  return null;
+  const problem = storyStageProblem(spec.animation?.stage);
+  return problem ? `animation: ${problem}` : null;
 }

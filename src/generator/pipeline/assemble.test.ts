@@ -695,3 +695,16 @@ test("sound effects unset behaves as on", () => {
   const { s } = streetBuild({ format: "9:16", targetDuration: 20 });
   assert.equal(s.audio!.soundEffects, true, "unset sound effects resolves to on");
 });
+
+test("assemble writes method B's stage and reason, and no other method carries one", () => {
+  const lines = planLines(story, audio).map((l) => ({ ...l, dur: estimateDuration(l.text, 2.6) }));
+  const timeline = buildTimeline({ beats: story.beats, lines, format: "9:16", target: 20, cap: 90, wps: 2.6 });
+  const captions = buildCaptions(timeline, story.beats, "9:16", true);
+  const direction = DirectorSchema.parse(normalizeDirector({ ...messyDirector, stage: "sea", stageWhy: "the story is set on the water" }));
+  const sound = soundRules(story, direction);
+  const input = { id: "t", premise: "p", story, timeline, captions, direction, sound, casting: castVoices(story, audio), audio };
+  const animation = assemble({ ...input, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20, method: "animation" }) }).spec;
+  assert.deepEqual(animation.animation, { stage: "sea", why: "the story is set on the water" });
+  const factory = assemble({ ...input, settings: SettingsSchema.parse({ format: "9:16", targetDuration: 20 }) }).spec;
+  assert.equal(factory.animation, undefined, "the factory never reads a stage");
+});

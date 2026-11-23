@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ShotSpec } from "../../generator/spec.schema";
+import { sceneDataFor } from ".";
 import { ANIMATION_STAGES, stageFor, stageInfo, stageProblem, storyStages } from "./stages";
 
 type StageSpec = Pick<ShotSpec, "data" | "animation">;
@@ -53,4 +54,11 @@ test("the planner is offered story stages only; data films choose themselves", (
   assert.ok(!ids.includes("bars"));
   // Every catalog entry is lookup-able by its id.
   for (const s of ANIMATION_STAGES) assert.equal(stageInfo(s.id)?.id, s.id);
+});
+
+test("sceneDataFor refuses before it counts a frame, and uses the chosen stage", () => {
+  const bare = { id: "x", title: "x", scenes: [{ from: 0, to: 10 }] } as unknown as ShotSpec;
+  assert.throws(() => sceneDataFor(bare), /no stage was chosen/);
+  const sea = { ...bare, animation: { stage: "sea" } } as unknown as ShotSpec;
+  assert.equal(sceneDataFor(sea).recipe, "sea");
 });

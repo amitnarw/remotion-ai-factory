@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { catalogForPrompt } from "../asset-catalog";
+import { storyStageProblem, storyStages } from "../../methods/animation/stages";
 import {
   CAMERA_STYLES,
   HERO_ANCHORS,
@@ -269,6 +270,11 @@ export const DirectorSchema = z.object({
   world: z.array(z.object({ beat: z.string(), event: z.enum(WORLD_EVENTS) })),
   /** Camera shot per beat (Phase 3). Beats without one get a shot from film rules (shots.ts). */
   shots: z.array(ShotSchema.extend({ beat: z.string() })).default([]),
+  /** The animation method's one stage for the film, from its closed catalog
+   *  (src/methods/animation/stages.ts). Other methods leave it unset. */
+  stage: z.string().optional(),
+  /** Why that stage fits the story; shown in the review. */
+  stageWhy: z.string().max(160).optional(),
   /** The video's one bullet time (a world scene's beat), when the director chose one. */
   bulletTime: BulletOut.nullable().optional(),
 });
@@ -428,11 +434,25 @@ export function normalizeDirector(raw: unknown): unknown {
     .filter((w): w is { beat: string; event: (typeof WORLD_EVENTS)[number] } => !!w.beat && !!w.event);
 
   const shots = normalizeShots(pick(o, ["shots", "cameraShots", "camera_shots"]));
+  // A stage is a method-B choice; other methods never read it. Ids are lower-case
+  // catalog keys, so accept the model's capitalisation; keep the reason short.
+  const stage = str(pick(o, ["stage", "animationStage", "animation_stage"])).toLowerCase() || undefined;
+  const stageWhy = str(pick(o, ["stageWhy", "stage_why", "stageReason", "stage_reason"])).slice(0, 160) || undefined;
   // An explicit null says "none" (pick skips nulls).
   const saidNone = Object.keys(o).some((k) => /^bullet_?time$/i.test(k) && o[k] === null);
   const bulletTime = saidNone ? null : bulletOf(pick(o, ["bulletTime", "bullet_time", "bullettime", "bullet", "timeFreeze", "slowMotion"]));
 
-  return { scenes, counter, timer, prop, world, shots, ...(bulletTime !== undefined ? { bulletTime } : {}) };
+  return {
+    scenes,
+    counter,
+    timer,
+    prop,
+    world,
+    shots,
+    ...(stage ? { stage } : {}),
+    ...(stageWhy ? { stageWhy } : {}),
+    ...(bulletTime !== undefined ? { bulletTime } : {}),
+  };
 }
 
 /** A bullet time as the schema wants it, from the usual spellings; null when
@@ -605,12 +625,27 @@ Rules:
 Reply with JSON only.`;
 }
 
+/** Method B's stage catalog. Only its prompt gets this block, so the factory
+ *  director text stays byte-identical. */
+function animationStageBlock(): string {
+  const lines = storyStages()
+    .map((s) => `- "${s.id}" (${s.label}): ${s.summary} Choose it for ${s.examples}.`)
+    .join("\n");
+  return `STAGE (method B, one per film): choose the single stage that fits this story.
+${lines}
+Put the id in "stage" and one line of reason in "stageWhy". Do not pick a stage that does not fit; a story none of these can draw should not be planned as method B.`;
+}
+
 export function directorPrompt(input: { premise: string; story: WriterStory; timeline: Timeline; settings: VideoSettings }): string {
   const len = new Map(input.timeline.beats.map((b) => [b.id, b.to - b.from]));
   const beats = input.story.beats
     .map((b) => `${b.id} (${(len.get(b.id) ?? 0).toFixed(1)}s): ${b.see}${b.say ? `  | said: "${b.say}"` : ""}`)
     .join("\n");
   const maxScenes = input.settings.sceneCount ?? Math.min(6, Math.max(1, Math.round(input.story.beats.length / 4)));
+  // Method B chooses one stage from its closed catalog; every other prompt is
+  // left byte-identical (the factory director text is frozen).
+  const stageBlock = input.settings.method === "animation" ? `\n\n${animationStageBlock()}` : "";
+  const stageShape = input.settings.method === "animation" ? `\n  "stage": "sea", "stageWhy": "the story is set on the water",` : "";
   return `Premise: "${input.premise}"
 Story: "${input.story.title}" (mood: ${input.story.mood})
 Beats:
@@ -625,14 +660,14 @@ ${modelSetBlock()}
 
 JSON shape:
 {
-  "scenes": [{ "start": "b1", "kit": "street-block", "time": "golden", "weather": "none", "subject": "none", "crowd": "busy", "camera": "walk-through", "accent": "classic", "cast": [] }, { "start": "b4", "world": { "place": "los-angeles", "date": "2026-06-21", "time": "18:30" }, "time": "golden", "vfx": [] }],
+  "scenes": [{ "start": "b1", "kit": "street-block", "time": "golden", "weather": "none", "subject": "none", "crowd": "busy", "camera": "walk-through", "accent": "classic", "cast": [] }, { "start": "b4", "world": { "place": "los-angeles", "date": "2026-06-21", "time": "18:30" }, "time": "golden", "vfx": [] }],${stageShape}
   "counter": { "title": "YOUR MONEY", "unit": "x", "react": "money", "steps": [{ "beat": "b1", "value": "1", "sub": "A NORMAL DAY" }] } or null,
   "timer": { "label": "TIME WITHOUT WATER", "startBeat": "b2", "endBeat": null } or null,
   "prop": { "style": "coin-stacks", "growth": "multiply", "anchor": "sidewalk-left" } or null,
   "world": [{ "beat": "b4", "event": "lights-out" }],
   "shots": [{ "beat": "b1", "subject": "scene", "size": "WS", "angle": "eye", "side": "auto", "move": "push_in", "place": "auto", "energy": "calm", "style": "smooth" }],
   "bulletTime": { "beat": "b6", "hero": "<actor>", "from": "<actor, spot or direction>", "shots": 3, "kind": "bullet", "dodge": "lean", "freeze": false } or null
-} (a scene either carries kit, world or modelSet — never two of them; leave "world" and "modelSet" off entirely to not use them)`;
+} (a scene either carries kit, world or modelSet — never two of them; leave "world" and "modelSet" off entirely to not use them)${stageBlock}`;
 }
 
 /**
@@ -778,6 +813,14 @@ export function bulletProblems(v: Direction, timeline: Pick<Timeline, "beats" | 
   return null;
 }
 
+/** Method B must name one stage from its closed catalog; other methods never
+ *  carry one. Shared with the plan-time refusal and the tests. */
+export function stageChoiceProblem(stage: string | undefined, method: VideoSettings["method"]): string | null {
+  if (method !== "animation") return null;
+  const problem = storyStageProblem(stage);
+  return problem ? `method B (animation) ${problem}` : null;
+}
+
 export async function directStory(input: {
   premise: string;
   story: WriterStory;
@@ -822,6 +865,15 @@ export async function directStory(input: {
     if (problem) bulletAsked = true;
     return problem;
   };
+  // Method B must name one stage from its closed catalog; the renderer refuses
+  // anything else, so catch it while the plan can still be repaired.
+  let stageAsked = false;
+  const stageCheck = (v: Direction) => {
+    if (stageAsked) return null;
+    const problem = stageChoiceProblem(v.stage, input.settings.method);
+    if (problem) stageAsked = true;
+    return problem;
+  };
   const result = await callRole({
     role: "director",
     label: "director",
@@ -838,6 +890,7 @@ export async function directStory(input: {
         bulletCheck(v),
         setCheck(v),
         vfxCheck(v),
+        stageCheck(v),
       ].filter((p): p is string => !!p);
       return problems.length ? problems.join("; ") : null;
     },

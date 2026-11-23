@@ -37,3 +37,10 @@ test("key URLs point at the provider's console", () => {
   assert.equal(keyUrlFor("nope"), "your provider's console");
   assert.equal(keyUrlFor(undefined), "your provider's console");
 });
+
+test("an animation refusal names the other methods", () => {
+  const hint = actionable("animation: no stage was chosen; the stages it can draw are sea (Coast). Choose Factory, Cinematic or Lemo for this story.");
+  assert.match(hint.fix, /Factory, Cinematic or Lemo/);
+  // It must not be mistaken for a provider/schema failure.
+  assert.doesNotMatch(hint.fix, /API key|Fetch models/);
+});

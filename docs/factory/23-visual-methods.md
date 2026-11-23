@@ -198,7 +198,7 @@ src/shared/
 
 **Total ≈ 16 working days with two agents.** Phases 3–5 (B built, C partial) are independent of phases B1–B4 (cinematic, done). Sound work (Phase S) runs after A–C phases complete.
 
-**Status (2026-11-23):** phases 0-3 done, then method B was reopened. A (`factory`), C (`lemo`) and D (`cinematic`) are built and available. Animation is **not selectable** while its stage library is rebuilt: the sea-for-everything fallback is gone, a plan must name a stage from a closed catalog, and an unmatched story is refused (§15.13). Lemo's ten mediums animate with structural per-style traits (motion gate 10/10) and it became selectable after method-aware planning and the no-invented-numbers guard (`25-lemo.md`). Each method's gate and evidence live in its own doc.
+**Status (2026-11-23):** phases 0-3 done, then method B was reopened. A (`factory`), C (`lemo`) and D (`cinematic`) are built and available. Animation is **not selectable** while its stage library is rebuilt: the sea-for-everything fallback is gone, the director must name a stage from a closed catalog, the review shows that stage and its reason before approval, and an unmatched story is refused (§15.13, §15.14). Lemo's ten mediums animate with structural per-style traits (motion gate 10/10) and it became selectable after method-aware planning and the no-invented-numbers guard (`25-lemo.md`). Each method's gate and evidence live in its own doc.
 
 ---
 
@@ -338,7 +338,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 — animation method (B) | **reopened, not available** | renderer + `sea`/depth/bars stages exist; the sea-for-everything fallback is deleted; a closed stage catalog and an 8-story coverage bar now gate the card (§15.13) |
+| 3 — animation method (B) | **reopened, not available** | renderer + `sea`/depth/bars stages exist; the sea-for-everything fallback is deleted; the plan now chooses a catalog stage, the review shows it, and an 8-story coverage bar gates the card (§15.13, §15.14) |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
@@ -867,6 +867,39 @@ scope claim was wrong.
 **Commit:** `0c6be64`. **Suite after this change:** 1211 tests, 1209 pass, 1
 pre-existing world-catalog failure, 1 skipped; `tsc`, eslint on touched files
 and the UI build clean.
+
+### 15.14 Phase 1 — the plan chooses the stage, the review shows it (2026-11-23)
+
+The seam that was missing from the incident:
+
+- **The director chooses.** For `method: "animation"` only, the director prompt
+  gains a `STAGE` block built from `stages.ts` (id, label, what it draws, when to
+  choose it), and the JSON shape gains `"stage"` / `"stageWhy"`. The factory,
+  Lemo and Cinematic prompts are byte-identical; a test asserts the factory text
+  has neither the block nor the field.
+- **A bad choice is repaired, then refused.** `stageChoiceProblem()` checks the
+  answer against the catalog while the plan can still be re-asked. If the stage
+  is still missing or unknown, `finish()` throws before the spec can be approved:
+  > animation: no stage was chosen … Choose Factory, Cinematic or Lemo for this
+  > story.
+  `server/error-hints.ts` turns that into the same advice in the plan-error
+  banner. A data film ignores a director stage; its block names its own.
+- **`assemble()` writes it.** A method-B spec carries
+  `animation: { stage, why }`; no other method's spec carries the key, even when
+  a direction happens to include one.
+- **The review names it.** Above the plan tabs, method B shows
+  `Picture: Animation — <label> stage.` plus the stage's one-line summary and the
+  plan's `why`. This is the line whose absence made *Endless Day* a surprise.
+- Only `sea` is a story stage today, so the wizard still cannot select Animation
+  (`available: false`). The seam is ready for `sky` and the rest.
+
+**Regression tests:** the animation prompt carries the catalog and the factory
+prompt does not; `stageChoiceProblem` refuses a missing or unknown id and ignores
+other methods; `normalizeDirector` reads `stage`/`stageWhy` (and snake-case
+spellings); `assemble` writes `animation` for method B and not for the factory.
+
+**Commit:** `PHASE1_HASH`; suite N pass / 1 pre-existing world-catalog failure /
+1 skipped; `tsc`, eslint on touched files and the UI build clean.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

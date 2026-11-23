@@ -53,7 +53,9 @@ npm run method:check  -- --demo depth --skip-stills
 | Piece | File | What you get |
 |---|---|---|
 | Browser → PNG → MP4 | `src/methods/animation/renderer.ts` | `renderAnimation`, `stillsAnimation`; headless Chrome with a real GPU |
-| Stage choice | `src/methods/animation/stages.ts` | `stageFor`, `stageProblem`, the closed catalog; a data kind wins, a story plan must name a stage, no fallback |
+| Stage choice | `src/methods/animation/stages.ts` | `stageFor`, `stageProblem`, `storyStageProblem`, the closed catalog; a data kind wins, a story plan must name a stage, no fallback |
+| Plan choice | `src/generator/pipeline/director.ts` | animation-only `STAGE` prompt block, `stage`/`stageWhy`, one repair then refusal |
+| Review | `ui/src/pages/create/PlanStep.tsx` | `Picture: Animation — <label> stage.` plus the summary and the plan's `why` |
 | Recipe dispatch | `src/methods/animation/index.ts` | `sceneDataFor`; throws when the spec has no stage |
 | Scene host | `src/methods/animation/scene/main.ts` | lights, tone mapping, mount, font wait, `__ready` |
 | Drawing kit | `scene/kit.ts` | `seg`, `ease`, `paintTexture`, `radialGlow`, `skySphere`, `sunRig` |
@@ -371,6 +373,8 @@ The stills are the cheap loop — look at them before paying for the clip.
 - [x] Audio measures −14 ± 1 LUFS and ≤ −1 dBTP.
 - [x] `npx tsc --noEmit`, eslint on touched files, `npm test` (only the known
       `registry.test.ts:84` failure).
+- [x] The plan named the stage and the review showed it (label, summary and
+      `why`) before anyone pressed Approve — `23-visual-methods.md` §15.14.
 - [ ] `METHOD_INFO.animation.available` flipped to `true` — only after the
       8-story coverage bar in `23-visual-methods.md` §15.13 passes.
 

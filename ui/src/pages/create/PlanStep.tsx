@@ -64,6 +64,7 @@ import { StorySection } from "../../components/StorySection";
 import { ProducerChat } from "../../components/ProducerChat";
 import { LemoPlanBoard } from "../../components/LemoPlanBoard";
 import { PRESET_LABELS } from "../../../../src/generator/caption-style";
+import { stageInfo } from "../../../../src/methods/animation/stages";
 import { ENGINE_LABELS, FORMATS, formatSeconds, isSetupProblem, prettyVoice, type VideoFormat } from "../../lib/format";
 import { navigate, setQuery } from "../../lib/navigation";
 import { refreshJobs } from "../../lib/jobs";
@@ -991,6 +992,11 @@ function Review({
   const format = (spec.settings?.format ?? "9:16") as VideoFormat;
   const views = viewsFor(spec);
 
+  // Method B's picture is chosen by the plan, so the review says which stage it
+  // is before anyone approves a render (the Endless Day miss).
+  const method = spec.settings?.method ?? "factory";
+  const stage = method === "animation" ? (spec.data ? stageInfo(spec.data.kind) : stageInfo(spec.animation?.stage)) : undefined;
+
   const approve = async () => {
     if (!specId) return;
     setApproving(true);
@@ -1028,6 +1034,23 @@ function Review({
         <p className="mt-3 text-sm text-muted-foreground">
           Check each part below. Nothing is made until you approve.
         </p>
+        {method === "animation" ? (
+          <div className="mt-4 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm" data-testid="animation-stage">
+            {stage ? (
+              <>
+                <span className="font-medium">
+                  Picture: Animation — {stage.label} stage.
+                </span>{" "}
+                <span className="text-muted-foreground">{stage.summary}</span>
+                {spec.animation?.why ? <p className="mt-1 text-muted-foreground">Why: {spec.animation.why}</p> : null}
+              </>
+            ) : (
+              <span className="font-medium">
+                Picture: Animation cannot draw this plan yet — no stage is chosen.
+              </span>
+            )}
+          </div>
+        ) : null}
       </Card>
 
       <SegmentedControl
