@@ -426,7 +426,7 @@ test("director: only the animation prompt carries the stage catalog", () => {
 
 test("director: method B must name a catalog stage; other methods ignore one", () => {
   assert.match(stageChoiceProblem(undefined, "animation") ?? "", /no stage was chosen/);
-  assert.match(stageChoiceProblem("sky", "animation") ?? "", /"sky" is not a stage/);
+  assert.match(stageChoiceProblem("city", "animation") ?? "", /"city" is not a stage/);
   assert.equal(stageChoiceProblem("sea", "animation"), null);
   assert.equal(stageChoiceProblem(undefined, "factory"), null);
   assert.equal(stageChoiceProblem("anything", "lemo"), null);

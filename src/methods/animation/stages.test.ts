@@ -36,9 +36,9 @@ test("an unmatched story has no stage: the Endless Day regression", () => {
 });
 
 test("an unknown stage id is refused, not guessed", () => {
-  const s = spec({ animation: { stage: "sky" } });
+  const s = spec({ animation: { stage: "city" } });
   assert.equal(stageFor(s), null);
-  assert.match(stageProblem(s) ?? "", /"sky" is not a stage/);
+  assert.match(stageProblem(s) ?? "", /"city" is not a stage/);
 });
 
 test("a data-only stage cannot be used for a story film", () => {
@@ -49,7 +49,7 @@ test("a data-only stage cannot be used for a story film", () => {
 
 test("the planner is offered story stages only; data films choose themselves", () => {
   const ids = storyStages().map((s) => s.id);
-  assert.deepEqual(ids, ["sea"]);
+  assert.deepEqual(ids, ["sea", "sky"]);
   assert.ok(!ids.includes("depth"));
   assert.ok(!ids.includes("bars"));
   // Every catalog entry is lookup-able by its id.

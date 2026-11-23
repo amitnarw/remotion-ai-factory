@@ -66,6 +66,38 @@ export function seaDemo(): ShotSpec {
   } as unknown as ShotSpec;
 }
 
+/** `--demo sky`: the incident story staged honestly — a sun that never sets. */
+export function skyDemo(): ShotSpec {
+  return {
+    ...base,
+    id: "demo-sky",
+    title: "What if the sun never set?",
+    animation: { stage: "sky", why: "the story is the daylight itself" },
+    hook: { text: "What if the sun never set?", keywordHighlight: [], t: 0, duration: 2.5 },
+    // Same spine as the sea demo: narration, a score, a bed and two cues.
+    captions: [
+      { text: "The sun would stop going down.", from: 0.5, to: 4.8, keyword: ["stop"] },
+      { text: "One afternoon, forever.", from: 5.0, to: 9.2, keyword: ["forever"] },
+      { text: "No night. No rest. No reset.", from: 9.4, to: 13.6 },
+    ],
+    scenes: [
+      { scene: "dawn", kit: "countryside", from: 0, to: 4 },
+      { scene: "noon", kit: "countryside", from: 4, to: 8 },
+      { scene: "dusk", kit: "countryside", from: 8, to: 12 },
+    ],
+    audio: {
+      narration: { enabled: true, engine: "kitten2", voice: "Bruno" },
+      music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
+      ambient: [{ tag: "wind_city", from: 0, to: 14, vol: 0.35, fadeIn: 1, fadeOut: 2.5 }],
+    },
+    events: [
+      { t: 0.1, name: "hook", targets: [], sfx: [{ tag: "whoosh_dissolve" }] },
+      { t: 9.5, name: "dusk", targets: [], sfx: [{ tag: "bell" }] },
+    ],
+    settings: { format: "9:16", quality: "final" },
+  } as unknown as ShotSpec;
+}
+
 const DEPTH_BLOCK: DepthBlock = {
   kind: "depth",
   title: "How deep is the ocean?",
@@ -132,18 +164,24 @@ export function depthDemo(): ShotSpec {
   } as unknown as ShotSpec;
 }
 
-/** `--demo` / `--demo depth`: the argument is the kind, not a flag value. */
+/** `--demo` / `--demo depth|sky`: the argument is the kind, not a flag value. */
 export function demoFromArgs(argv: string[]): ShotSpec {
   const i = argv.indexOf("--demo");
-  const kind = i >= 0 && argv[i + 1] === "depth" ? "depth" : "sea";
-  return kind === "depth" ? depthDemo() : seaDemo();
+  const kind = i >= 0 ? argv[i + 1] : undefined;
+  if (kind === "depth") return depthDemo();
+  if (kind === "sky") return skyDemo();
+  return seaDemo();
 }
 
 /**
  * The moments worth looking at for each demo, so the gates do not have to
- * hard-code stage-specific times. Depth: one still per stop, mid-hold.
+ * hard-code stage-specific times. Depth: one still per stop, mid-hold. Sky:
+ * early, middle and late in the endless day.
  */
 export function stillTimesForArgs(argv: string[]): string {
   const i = argv.indexOf("--demo");
-  return i >= 0 && argv[i + 1] === "depth" ? "6.5,10.5,14.5,18.6,22.6,26.6" : "1.2,4.2,7.6";
+  const kind = i >= 0 ? argv[i + 1] : undefined;
+  if (kind === "depth") return "6.5,10.5,14.5,18.6,22.6,26.6";
+  if (kind === "sky") return "1.2,6.5,12.5";
+  return "1.2,4.2,7.6";
 }

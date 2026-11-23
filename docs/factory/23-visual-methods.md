@@ -890,8 +890,8 @@ The seam that was missing from the incident:
 - **The review names it.** Above the plan tabs, method B shows
   `Picture: Animation — <label> stage.` plus the stage's one-line summary and the
   plan's `why`. This is the line whose absence made *Endless Day* a surprise.
-- Only `sea` is a story stage today, so the wizard still cannot select Animation
-  (`available: false`). The seam is ready for `sky` and the rest.
+- `sea` and `sky` are the story stages today, so the wizard still cannot select
+  Animation (`available: false`). The seam is ready for the rest.
 
 **Regression tests:** the animation prompt carries the catalog and the factory
 prompt does not; `stageChoiceProblem` refuses a missing or unknown id and ignores
@@ -901,6 +901,33 @@ spellings); `assemble` writes `animation` for method B and not for the factory.
 **Commit:** `e50bb1a`; suite 1217 tests, 1215 pass / 1 pre-existing
 world-catalog failure / 1 skipped; `tsc`, eslint on touched files and the UI
 build clean.
+
+### 15.15 Phase 2 — the `sky` stage (2026-11-23)
+
+`scene/sky.ts` is the first stage built after the fallback was removed, and it
+answers the incident story directly.
+
+- Sphere sky with a warm horizon band; a solid-core sun disc with halo and
+  bloom that arcs across the upper frame and **never sets**; five ridge
+  silhouettes with a conifer stand on the middle one; five cloud planes with an
+  alpha-edged texture so moving clouds leave no straight seam; a meadow in
+  raking shadow bands, sized for the caption band.
+- Two camera moves (lateral drift, slow crane) so it is a film rather than a
+  poster. All values derive from `t`; texture noise uses the seeded `rng`.
+- Catalogued as `sky`; the demo (`--demo sky`) is *Endless Day* with the shared
+  narration, score, bed and two cues.
+- Three stills at 1.2 / 6.5 / 12.5 s show the sun, cloud movement and a clear
+  caption band. The gate is green: 14/14 checks — 14.02 s, 1080x1920 @ 30 fps,
+  h264, AAC 48 kHz stereo, −14.4 LUFS, −1.4 dBTP, 2/2 cues, 1/1 bed, 3.76 MB,
+  and every voice line inside its caption window.
+- Two defects the first gate stills exposed, both fixed before commit: the sun
+  was a soft glow hidden inside a cloud bank (the banks now sit beyond the sun
+  at `z −410 … −540`, and the disc is a solid-core texture), and the meadow was
+  one flat tint because the ground repeated 2.5x over 1 600 units while the near
+  field covers ~20 units (it now carries a second, 30x detail plane with a
+  seamless grass texture).
+- Suite: 1217 tests — 1215 pass, 1 pre-existing world-catalog failure,
+  1 skipped. `tsc` and eslint clean on the touched files.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

@@ -39,6 +39,12 @@ export const ANIMATION_STAGES: readonly StageInfo[] = [
     examples: "the sea, a beach, a shore, a harbour, a tide, a boat on open water",
   },
   {
+    id: "sky",
+    label: "Sky",
+    summary: "One endless day over a low ridge: a sun that holds above the horizon, drifting cloud banks, a calm meadow.",
+    examples: "the sun, daylight, clouds, a day that never ends, a sunrise or sunset held still",
+  },
+  {
     id: "depth",
     label: "Ocean depth",
     summary: "One continuous dive from the surface to the sea floor, with a counter and a stop card.",
