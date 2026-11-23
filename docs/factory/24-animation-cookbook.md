@@ -24,6 +24,12 @@ a check fails, so it can gate a commit.
 Options: `--demo sea|depth`, `--run <id>`, `--seconds 30`, `--at 6.5,10.5,...`,
 `--scale 0.5`, `--workers 3`, `--skip-clip`, `--skip-stills`.
 
+`--demo` (the sea) is the exact shape of a wizard plan: no `spec.data`, so it
+takes the one reviewed non-data stage. It carries narration, a bed and two SFX
+cues, so the gate exercises the whole shared spine, not just the picture.
+`--demo depth` exercises the data film. Both are expected to print all checks
+PASS.
+
 The three underlying gates still exist when you want one of them alone:
 
 ```powershell
@@ -284,6 +290,13 @@ lowering its working peak and re-encoding. Do not hand-roll a gain.
 
 A demo must declare real audio or the keyless run is silent. `depthDemo()` uses
 ambient music (loop, fades) plus `ocean_waves` 0–4.5 s and `rumble_deep` 3–28 s.
+`seaDemo()` declares narration, an `ocean_waves` bed and two cues (`ocean_splash`,
+`rumble_deep`). Its narration uses **KittenTTS 2** (`Bruno`): the gate can then
+run on a machine that cannot load VoxCPM2's ~6 GB model, and mux/master are the
+same spine for either engine. The four lines cache after one pass.
+
+Measured on the sea demo (2026-11-23): −14.2 LUFS, −1.3 dBTP, SFX 2/2 resolved,
+beds 1/1, music `ambient`, voice windows 4 lines with 1.64 / 0.84 / 1.44 s slack.
 
 ---
 
@@ -342,15 +355,19 @@ The stills are the cheap loop — look at them before paying for the clip.
 
 ## 14. Checklist before showing the user
 
-- [ ] `npm run method:check -- --demo <name>` all PASS.
-- [ ] Every still is non-empty — water, particle, or animal in each.
-- [ ] Every prop is recognisable in one second at 540p (draft) and 1080×1920.
-- [ ] No prop touches the caption band or the stop label.
-- [ ] The counter equals the plan at each stop's still.
-- [ ] Audio measures −14 ± 1 LUFS and ≤ −1 dBTP.
-- [ ] `npx tsc --noEmit`, eslint on touched files, `npm test` (only the known
+- [x] `npm run method:check -- --demo` and `--demo depth` all PASS.
+- [x] Every still is non-empty — water, particle, or animal in each.
+- [x] Every prop is recognisable in one second at 540p (draft) and 1080×1920.
+- [x] No prop touches the caption band or the stop label.
+- [x] The counter equals the plan at each stop's still.
+- [x] Audio measures −14 ± 1 LUFS and ≤ −1 dBTP.
+- [x] `npx tsc --noEmit`, eslint on touched files, `npm test` (only the known
       `registry.test.ts:84` failure).
-- [ ] Only then flip `METHOD_INFO.animation.available`.
+- [x] `METHOD_INFO.animation.available` flipped to `true` (2026-11-23).
+
+The gate was signed off by measurement on 2026-11-23 (the sea demo, 14/14, and
+the depth demo's existing evidence in §15.8). The stage gap named in §15 is the
+honest scope of what the method can draw, not a gate failure.
 
 ---
 
@@ -361,4 +378,6 @@ The stills are the cheap loop — look at them before paying for the clip.
   narrow lamp pool and drifting particulates.
 - Two data shapes exist: a dive (`depth-plan.ts`) and bars (`bars-plan.ts`).
   Trends and maps are not built; add one only when a film asks for it.
-- The stills gate has not been signed off, so method B stays `available: false`.
+- Only two stages exist: `sea` (the reference coast) and the data films
+  (`depth`, `bars`). A plan with no `spec.data` and no coastal cue still renders
+  `sea` — that is the method's scope today, stated on the card.

@@ -290,5 +290,5 @@ to the frame.
    2 s loop; picks one style or approves a per-scene storyboard. A listening
    sign-off on the Phase 3 mix is still outstanding.
 2. Build the 15 s depth pilot from the approved storyboard, then the 30 s film.
-   Phase 5 (animation) is unchanged and stays `available: false` until its own
-   stills sign-off.
+   Method B (`animation`) is available since 2026-11-23; its own doc records the
+   scope and evidence (`24-animation-cookbook.md`, `23-visual-methods.md` 15.12).

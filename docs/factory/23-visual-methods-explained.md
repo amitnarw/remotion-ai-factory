@@ -2,10 +2,10 @@
 
 **Companion to:** `23-visual-methods.md` (the engineering plan). If they disagree, the plan wins.
 
-> **Current state (2026-11-23):** `Factory`, `Lemo` and `Cinematic` are all
-> pickable on the Format step and each draws its own picture. `Animation` shows
-> "coming soon" until its stills are signed off. Everything is measured in
-> `docs/factory/23-visual-methods.md` §15.
+> **Current state (2026-11-23):** `Factory`, `Animation`, `Lemo` and `Cinematic`
+> are pickable on the Format step and each draws its own picture. Animation's
+> card says what it can stage today: coasts and data films. Everything is
+> measured in `docs/factory/23-visual-methods.md` §15.
 
 ---
 
@@ -20,7 +20,7 @@ We make one video at a time, and we make it with **one of three methods**. The v
 | Method | What it is | Status |
 |---|---|---|
 | **Factory** (`factory`) | what we have today — the Remotion stage kits | **default**, untouched |
-| **Animation** (`animation`) | a hand-coded 3D film with a real camera (that ocean/beach/boat prototype) | built, awaiting stills sign-off |
+| **Animation** (`animation`) | a hand-coded 3D film with a real camera (that ocean/beach/boat prototype) | **built, available** (2026-11-23) — coasts and data films today |
 | **Lemo** (`lemo`) | 99 ready-made styles from a public library, auto-chosen per part of the story | **built, available** (2026-11-23) |
 
 You pick the method in the wizard when you start a video. That choice decides which branch runs. The other two are never touched.
