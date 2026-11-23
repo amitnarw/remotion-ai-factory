@@ -337,7 +337,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 — animation method | **done, available** | renderer + `sea`/depth/bars stages; sea demo 14/14 gate checks (2026-11-23); `METHOD_INFO.animation.available` is `true` |
+| 3 — animation method (B) | **done, available** | renderer + `sea`/depth/bars stages; sea demo 14/14 gate checks (2026-11-23); `METHOD_INFO.animation.available` is `true` |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
