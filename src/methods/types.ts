@@ -53,8 +53,7 @@ export const METHOD_INFO: Record<MethodId, MethodInfo> = {
     id: "lemo",
     label: "Lemo",
     summary: "99 library styles, chosen per part of the story.",
-    available: false,
-    note: "Animated with a 96-style picker and per-scene storyboard; awaiting your look before it becomes selectable. docs/factory/25-lemo.md.",
+    available: true,
   },
   cinematic: {
     id: "cinematic",
