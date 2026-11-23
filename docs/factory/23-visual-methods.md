@@ -898,8 +898,9 @@ prompt does not; `stageChoiceProblem` refuses a missing or unknown id and ignore
 other methods; `normalizeDirector` reads `stage`/`stageWhy` (and snake-case
 spellings); `assemble` writes `animation` for method B and not for the factory.
 
-**Commit:** `PHASE1_HASH`; suite N pass / 1 pre-existing world-catalog failure /
-1 skipped; `tsc`, eslint on touched files and the UI build clean.
+**Commit:** `e50bb1a`; suite 1217 tests, 1215 pass / 1 pre-existing
+world-catalog failure / 1 skipped; `tsc`, eslint on touched files and the UI
+build clean.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 
