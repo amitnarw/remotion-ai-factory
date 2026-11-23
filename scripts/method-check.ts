@@ -26,6 +26,7 @@ import { resolveAudio } from "../src/generator/audio-resolve";
 import { runTtsStage, deriveLines, disposeTtsWorkers, type TtsAudioConfig } from "../src/generator/tts";
 import { measureLoudness, runFfmpeg } from "../src/generator/ffmpeg";
 import type { ShotSpec } from "../src/generator/spec.schema";
+import { canReassemble, reassemble } from "../src/generator/pipeline/run";
 import { demoFromArgs, stillTimesForArgs } from "./method-demo";
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -34,36 +35,43 @@ function arg(name: string, fallback?: string): string | undefined {
 }
 
 const run = arg("run");
-let spec: ShotSpec;
-let specDir: string | undefined;
-if (run) {
-  specDir = join("output", run);
-  const file = join(specDir, "spec.json");
-  if (!existsSync(file)) {
-    console.error(`no spec at ${file}`);
-    process.exit(1);
-  }
-  spec = JSON.parse(readFileSync(file, "utf8")) as ShotSpec;
-} else {
-  spec = demoFromArgs(process.argv);
-}
-
-const data = sceneDataFor(spec);
-const seconds = Math.max(1, Number(arg("seconds", String(data.duration))) || data.duration);
+const secondsArg = arg("seconds");
 const scale = Number(arg("scale", "1")) || 1;
 const workers = Number(arg("workers", "3")) || 3;
-const times = (arg("at") ?? stillTimesForArgs(process.argv))
-  .split(",")
-  .map(Number)
-  .filter((n) => Number.isFinite(n) && n >= 0);
+const timesArg = arg("at") ?? stillTimesForArgs(process.argv);
 const skipStills = process.argv.includes("--skip-stills");
 const skipClip = process.argv.includes("--skip-clip");
-const id = spec.id;
-const outDir = specDir ?? join("build", "method-check", id);
-const out = join(outDir, "video.mp4");
-mkdirSync(outDir, { recursive: true });
 
 const rows: { check: string; value: string; ok: boolean }[] = [];
+
+function loadSpec(): ShotSpec {
+  if (run) {
+    const file = join("output", run, "spec.json");
+    if (!existsSync(file)) {
+      console.error(`no spec at ${file}`);
+      process.exit(1);
+    }
+    return JSON.parse(readFileSync(file, "utf8")) as ShotSpec;
+  }
+  return demoFromArgs(process.argv);
+}
+
+/**
+ * A pipeline run's spec.json is what the plan wrote, not what the finished
+ * film renders: the product re-times it from the measured voice before a
+ * render. Do the same here (no model calls) so the gate judges the film a
+ * viewer would actually get, captions and voice windows included.
+ */
+async function specForRun(): Promise<{ spec: ShotSpec; specDir?: string }> {
+  const planned = loadSpec();
+  if (!run) return { spec: planned };
+  const specDir = join("output", run);
+  if (!canReassemble(run)) return { spec: planned, specDir };
+  console.log("[check] re-timing the run from the measured voice (no model calls)");
+  const re = await reassemble(run, "render");
+  for (const w of re.warnings) console.warn(`[check] warning: ${w}`);
+  return { spec: re.spec, specDir };
+}
 
 function probeStream(file: string): { stream: string; dims: string; fps: string; codec: string; durSec: number } {
   const probe = runFfmpeg(["-hide_banner", "-i", file]);
@@ -82,6 +90,18 @@ function probeStream(file: string): { stream: string; dims: string; fps: string;
 }
 
 async function main() {
+  const loaded = await specForRun();
+  const spec = loaded.spec;
+  const data = sceneDataFor(spec);
+  const seconds = Math.max(1, Number(secondsArg ?? String(data.duration)) || data.duration);
+  const times = timesArg
+    .split(",")
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  const id = spec.id;
+  const outDir = loaded.specDir ?? join("build", "method-check", id);
+  const out = join(outDir, "video.mp4");
+  mkdirSync(outDir, { recursive: true });
   console.log(`[check] ${data.recipe} · ${data.width}x${data.height} · ${seconds}s · ${workers} workers · id=${id}`);
 
   // 1. Voice
@@ -90,7 +110,8 @@ async function main() {
     dialogs: spec.audio?.dialogs,
   };
   const lines = spec.audio?.narration?.enabled ? deriveLines(spec, ttsAudio) : [];
-  if (lines.length > 0) {
+  // A re-timed run already carries its measured voice files.
+  if (lines.length > 0 && !(spec.audio?.voiceFiles?.length)) {
     console.log(`[voice] ${lines.length} line(s) to synthesise`);
     const manifest = await runTtsStage(spec, ttsAudio, id);
     if (manifest) {
