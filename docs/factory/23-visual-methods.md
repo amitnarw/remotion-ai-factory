@@ -11,7 +11,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 | # | Method | Look | Status |
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
-| **B** | `animation` | hand-coded 3D film (WebGL) | **reopened, not available** (2026-11-23): no fallback; the stage library is being built against an 8-story bar (§15.13) |
+| **B** | `animation` | hand-coded 3D film (WebGL) | **available** (2026-11-24): no fallback; eight premises pass the full gate (§15.21) |
 | **C** | `lemo` | 99 library styles, auto-chosen per segment | **built, available** (2026-11-23) (`25-lemo.md`) |
 | **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
@@ -338,7 +338,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 - animation method (B) | **reopened, not available** | renderer + `sea`/`sky`/`landscape`/depth/bars stages exist; the sea-for-everything fallback is deleted; the plan now chooses a catalog stage, the review shows it, and an 8-story coverage bar gates the card (§15.13–§15.16) |
+| 3 - animation method (B) | **done, available** | renderer + `sea`/`sky`/`landscape`/`space`/`city`/`interior`/depth/bars stages; the plan chooses a catalog stage, the review shows it, and all eight premises passed the gate (§15.21) |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
@@ -926,6 +926,8 @@ answers the incident story directly.
   one flat tint because the ground repeated 2.5x over 1 600 units while the near
   field covers ~20 units (it now carries a second, 30x detail plane with a
   seamless grass texture).
+- 15 s and 30 s silent clips (3 workers, 1080×1920) render in **167 s** and
+  **327 s**.
 - Suite: 1217 tests — 1215 pass, 1 pre-existing world-catalog failure,
   1 skipped. `tsc` and eslint clean on the touched files.
 
@@ -973,6 +975,8 @@ high-ground stories (ice, desert, scale).
 - `a8cda32` moves the seamless texture and the conifer from `sky.ts` into
   `kit.ts`; re-rendering the 6.5 s sky still gave the same SHA-256, so approved
   art is unchanged.
+- 15 s and 30 s silent clips (3 workers, 1080×1920) render in **181 s** and
+  **358 s**.
 
 **Commits:** `b7978ff` (audio), `a8cda32` (kit), `afdff3a` (the stage).
 
@@ -1014,6 +1018,9 @@ One planet, one companion moon, one hard sun, stars behind.
   AAC 48 kHz stereo, −14.3 LUFS, −1.3 dBTP, 2.82 MB, 4 voice lines in window,
   80.4 s clip render.
 
+- 15 s and 30 s silent clips (3 workers, 1080×1920) render in **89 s** and
+  **147 s**.
+
 **Commit:** `61dafee` (worktree), merged in `197a718`, wired `f5bad47`.
 
 ### 15.18 Phase 5 — the `city` stage (2026-11-24)
@@ -1046,6 +1053,8 @@ One planet, one companion moon, one hard sun, stars behind.
 - **Gate:** 14/14 in its build worktree (33.6 s clip, 5.66 MB), then re-gated in
   the main tree after the band revision: 14.02 s, −14.1 LUFS, −1.5 dBTP, 6.12 MB,
   2/2 cues, 1/1 bed, 4 voice lines in window, 62.9 s clip.
+- 15 s and 30 s silent clips (3 workers, 1080×1920) render in **72 s** and
+  **135 s**.
 
 **Commit:** `467e54f` (worktree), merged in `197a718`, wired `f5bad47`; band
 revision and re-gate in this tree.
@@ -1080,6 +1089,8 @@ chambers.
   −14.2 LUFS, −1.4 dBTP, 3.70 MB, 2/2 cues, 1/1 bed, 4 voice lines, 128 s clip.
 - **Known weaknesses:** the near floor is still smooth in the mid-distance and
   the upper wall is sparse outside the two shafts.
+- 15 s and 30 s silent clips (3 workers, 1080×1920) render in **139 s** and
+  **336 s**.
 
 **Commit:** `197a718` (stage files), wired `f5bad47`.
 
@@ -1116,6 +1127,102 @@ stage: the plan names what it draws, and anything unnamed is refused.
   6.10 s show the sky and the city with the caption running across the cut.
 
 **Commit:** `d1c331a`.
+
+### 15.21 Phase 7 — the coverage run and the card (2026-11-24)
+
+The bar from §15.13 was eight premises. Each one had to be planned by the real
+director (`--method animation`), name the right stage with a sane `why`, and
+then pass the full 14-check gate on the film it actually ships — not on the
+stage demo.
+
+**The eight plans.** Every one now names the stage the bar requires:
+
+| Premise | Stage | Why the plan gives | Run |
+|---|---|---|---|
+| What if the sun never set? | `sky` | "the story is about an endless day and the sun that never sets" | `what-if-the-sun-never-set-15a05c` |
+| What if the Moon disappeared? | `space` | "The premise is about the Moon vanishing, best shown from orbit." | `what-if-the-moon-disappeared-82155d` |
+| How tall can a mountain grow? | `landscape` | "Mountain growth from valley to space shown as aerial landscape." | `how-tall-can-a-mountain-grow-ac9ba8` |
+| What if a city never slept? | `city` | "the story is about a city that never sleeps, shown from a skyline perspective" | `what-if-a-city-never-slept-d06b2a` |
+| What happens inside a volcano? | `interior` | "the story takes place inside a volcanic chamber with lava lake, rock walls, and intense heat and pressure" | `what-happens-inside-a-volcano-f1b028` |
+| How deep is the ocean? | `depth` | chosen by `spec.data.kind` | `demo-depth-animation` |
+| A number compared at scale | `bars` | chosen by `spec.data.kind` | `demo-depth-bars-animation` |
+| What if the tide stopped coming in? | `sea` | "the story is about the tide stopping and the coastline cracking open" | `what-if-the-tide-stopped-coming-in-79c730` |
+
+**What the first run found.** Two of the first six plans picked `space`: the
+sun-never-sets premise ("Orbital view shows eternal daylight across the globe")
+and the tallest-mountain premise ("Orbital view captures the mountain's growth
+from peak to star"). The catalog said "planet or orbit" and the director read a
+global claim as an orbital view. The fix is in the prompt, not the renderer: the
+animation-only stage block now says the stage is **where the story happens, not
+how big its claim is**, with one rule per story stage (`b50eca7`). Both premises
+plan correctly on a clean rerun, and the factory, Lemo and Cinematic prompts are
+untouched (a test asserts the block belongs to method B only).
+
+**The gates.** `method:check --run <id>` re-times the plan from the measured
+voice before it draws, so the gate judges the film the product would render: a
+plan written from estimated word counts is re-timed to the real Kitten2 lines
+and the captions move with them. The six story films passed 14/14 on the first
+run; the two scripted data films needed the caption fix described below and then
+passed 14/14 on the re-gate.
+
+| Stage | Duration | LUFS / dBTP | Size | Cues / beds | Stills |
+|---|---|---|---|---|---|
+| `sky` | 15.02 s | −14.1 / −1.7 | 4.01 MB | 7/7 · 5/5 | sun held, caption band clean |
+| `space` | 15.34 s | −14.1 / −1.2 | 3.06 MB | 3/3 · 5/5 | terminator craters, phased companion |
+| `landscape` | 15.10 s | −14.3 / −1.4 | 3.30 MB | 7/7 · 1/1 | snowy peak through cloud, treeline |
+| `city` | 15.15 s | −14.2 / −1.3 | 6.50 MB | 5/5 · 5/5 | skyline, lit windows, street streaks |
+| `interior` | 15.25 s | −14.2 / −1.3 | 4.01 MB | 7/7 · 7/7 | lava lake in the middle third, floor band |
+| `sea` | 15.02 s | −14.2 / −2.2 | 1.28 MB | 4/4 · 3/3 | boat and sun, band clean |
+| `depth` | 30.02 s | −14.0 / −1.1 | 12.43 MB | 8/8 · 2/2 | eight stops, counter on plan |
+| `bars` | 27.01 s | −14.1 / −1.3 | 3.22 MB | 6/6 · 2/2 | six cited values, chart on plan |
+
+Duration, picture, codec, audio stream, loudness, true peak, size, cue
+resolution, bed playback, music mood and every voice window passed on every
+story film. The sea film needed three mastering rounds because the AAC encode
+overshot twice; the final master landed at −2.2 dBTP, still inside the ceiling.
+
+**Voice note.** VoxCPM2 cannot load on this machine (it asks for 6.0 GB with
+2.1–3.9 GB free), so the coverage films use Kitten2/Bruno — the engine the plans
+already chose. The depth and bars spec scripts were switched to Kitten2 for
+their gates; the scripts still default to VoxCPM2, and both now take
+`--engine kitten2 --voice Bruno`. This is a machine limit, not a product change.
+
+**What the data-film gates caught.** The depth and bars films are scripted specs:
+their stops and caption windows are fixed at write time (4.0 s and 3.9 s),
+and the voice is synthesised from the caption text. Kitten2 measured one depth
+line at 4.54 s in a 4.00 s window, so the line ran into the next stop's line; the
+bars film had four such overruns. The caption text was shortened (the cited
+numbers did not change; the chart and the depth counter still print the exact
+`spec.data` values), and the re-gate measures the shortened lines. This is the
+class of defect a plan-time estimate hides and the measured-voice gate exists to
+expose.
+
+
+**Runtime** (silent clip, 1080×1920, 30 fps, 3 workers, measured while other
+renders ran, so mildly contended):
+
+| Stage | 15 s | 30 s |
+|---|---|---|
+| `sky` | 167 s | 327 s |
+| `landscape` | 181 s | 358 s |
+| `space` | 89 s | 147 s |
+| `city` | 72 s | 135 s |
+| `interior` | 139 s | 336 s |
+
+**The card.** `METHOD_INFO.animation.available` is `true`; the "stage library is
+still being built" note is gone, so the wizard offers Animation like any other
+method, and the summary names the stages instead of a caveat. The stage rules
+from §15.14 still hold: the plan names the stage, the review banner shows it, and
+a missing or unknown stage refuses before a frame is drawn.
+
+**Verification at the flip.** Full suite: 1228 tests, 1226 pass, 1 skipped, and
+the one known pre-existing failure in `registry.test.ts:84` (world-catalog count
+40 vs 43). `npx tsc --noEmit` and eslint on the touched files are clean, and
+`npm run ui:build` succeeds (36.0 s).
+
+**Known weak readings.** The lit face of the Moon is soft and reads slightly
+cloudy; the city stage's slow drift is subtle over 15 s (the stills differ, but
+the motion is gentle).
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

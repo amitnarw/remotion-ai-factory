@@ -2,12 +2,11 @@
 
 **Companion to:** `23-visual-methods.md` (the engineering plan). If they disagree, the plan wins.
 
-> **Current state (2026-11-23):** `Factory`, `Lemo` and `Cinematic` are pickable
-> on the Format step. `Animation` is disabled while its stage library is
-> rebuilt: it no longer draws the sea for an unrelated story, its plans now
-> name a stage that the review shows before you approve, and it returns only
-> when it can stage the 8-story bar in `23-visual-methods.md` §15.13–15.14.
-> Everything is measured in that file's §15.
+> **Current state (2026-11-24):** all four methods are pickable on the Format
+> step. `Animation` returned after the 8-story coverage run: each premise plans
+> its own stage, the review names the stage before you approve, and all eight
+> films passed the 14-check gate (`23-visual-methods.md` §15.21). It never draws
+> a stage the plan did not choose. Everything is measured in that file's §15.
 
 ---
 
@@ -22,7 +21,7 @@ We make one video at a time, and we make it with **one of three methods**. The v
 | Method | What it is | Status |
 |---|---|---|
 | **Factory** (`factory`) | what we have today — the Remotion stage kits | **default**, untouched |
-| **Animation** (`animation`) | a hand-coded 3D film with a real camera (that ocean/beach/boat prototype) | **reopened, not available** (2026-11-23) — no fallback; stages are being built against an 8-story bar |
+| **Animation** (`animation`) | a hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films | **available** (2026-11-24) — eight coverage premises planned, gated and reviewed |
 | **Lemo** (`lemo`) | 99 ready-made styles from a public library, auto-chosen per part of the story | **built, available** (2026-11-23) |
 
 You pick the method in the wizard when you start a video. That choice decides which branch runs. The other two are never touched.
@@ -63,7 +62,7 @@ Exactly what you have now. Same scenes, same captions, same render. The only cha
 
 A separate renderer for hand-coded 3D. Real camera, real perspective, painted textures. It has its own stages and its own look — and **no styles**. It is one look, made well.
 
-Seven stages exist for stories and two for data. The story stages are a shoreline (`sea`), an endless day (`sky`), high ground (`landscape`), one orbital view of the Moon (`space`), a skyline after dark (`city`) and the inside of a volcanic chamber (`interior`). The data films are *How deep is the ocean?* (`depth`) — the camera dives from the surface to the Challenger Deep while a counter climbs past real, cited comparisons: a diver's limit, the Burj Khalifa, the Titanic, Everest, the trench floor — and a number compared at scale (`bars`).
+Six stages exist for stories and two for data. The story stages are a shoreline (`sea`), an endless day (`sky`), high ground (`landscape`), one orbital view of the Moon (`space`), a skyline after dark (`city`) and the inside of a volcanic chamber (`interior`). The data films are *How deep is the ocean?* (`depth`) — the camera dives from the surface to the Challenger Deep while a counter climbs past real, cited comparisons: a diver's limit, the Burj Khalifa, the Titanic, Everest, the trench floor — and a number compared at scale (`bars`).
 
 A plan picks exactly one stage from that closed list (or two, when a longer film cuts to a second environment). Nothing is guessed and nothing falls back: if no stage fits, the plan is refused with the list, before a frame is drawn. The review shows the chosen stage and the one-line reason before you approve.
 

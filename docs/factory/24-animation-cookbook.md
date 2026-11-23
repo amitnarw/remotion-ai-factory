@@ -521,12 +521,14 @@ The stills are the cheap loop — look at them before paying for the clip.
       `registry.test.ts:84` failure).
 - [x] The plan named the stage and the review showed it (label, summary and
       `why`) before anyone pressed Approve — `23-visual-methods.md` §15.14.
-- [ ] `METHOD_INFO.animation.available` flipped to `true` — only after the
-      8-story coverage bar in `23-visual-methods.md` §15.13 passes.
+- [x] `METHOD_INFO.animation.available` flipped to `true` — all eight coverage
+      premises planned, gated and reviewed (`23-visual-methods.md` §15.21).
 
-The sea and depth gates were measured on 2026-11-23 and still stand. The card was
-taken back the same day (`0c6be64`): shipping the sea for an unrelated story is
-not a gate result, it is the wrong picture. See §15.
+The sea and depth gates were measured on 2026-11-23; on 2026-11-24 all eight
+coverage films were planned or specced and re-gated on this tree, including the
+sea, depth and bars films. The card was taken back the same day it first appeared
+(`0c6be64`): shipping the sea for an unrelated story is not a gate result, it is
+the wrong picture. See §15.
 
 ---
 
