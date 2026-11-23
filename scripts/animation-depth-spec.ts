@@ -4,12 +4,14 @@
  *
  * Builds a schema-validated ShotSpec with data.kind === "depth" so
  * sceneDataFor/method B selects the Three.js depth dive, with narration
- * (voxcpm2 / narrator-calm), captions derived from depthPlan, and the shared
- * audio spine (music, two beds, SFX events).
+ * (voxcpm2 / narrator-calm by default; `--engine kitten2 --voice Bruno` on a
+ * machine where VoxCPM2 cannot load), captions derived from depthPlan, and the
+ * shared audio spine (music, two beds, SFX events).
  *
  * Usage:
  *   npx tsx scripts/animation-depth-spec.ts [--seconds 30] [--width 1080] [--height 1920] [--fps 30]
  *   npx tsx scripts/animation-depth-spec.ts --run demo-depth-animation
+ *   npx tsx scripts/animation-depth-spec.ts --engine kitten2 --voice Bruno
  *
  * Writes output/<id>/spec.json. Render with method-check/method-clip.
  */
@@ -36,9 +38,9 @@ const DEPTH_BLOCK: DepthBlock = {
 
 const LINES = [
   "A diver can reach 40 metres.",
-  "The deepest dive ever: 332 m.",
+  "Deepest dive: 332 m.",
   "That is one Burj Khalifa, head down.",
-  "Titanic rests at 3,800 m.",
+  "It rests at 3,800 m.",
   "Everest would still have 2 km to go.",
   "Nearly 11 km down.",
 ];
@@ -55,6 +57,11 @@ const seconds = Number(arg("seconds", "30")) || 30;
 const width = Number(arg("width", "1080")) || 1080;
 const height = Number(arg("height", "1920")) || 1920;
 const fps = Number(arg("fps", "30")) || 30;
+// VoxCPM2 is the product default; kitten2 is the fallback for machines where
+// VoxCPM2 cannot load (it needs ~6 GB free). The gate records which engine it
+// measured.
+const engine = arg("engine", "voxcpm2") === "kitten2" ? "kitten2" : "voxcpm2";
+const voice = arg("voice", engine === "kitten2" ? "Bruno" : "narrator-calm") ?? "narrator-calm";
 
 const id = run ?? "demo-depth-animation";
 const videoDir = join("output", id);
@@ -115,7 +122,7 @@ const spec = {
   events,
   captions,
   audio: {
-    narration: { enabled: true, engine: "voxcpm2", voice: "narrator-calm" },
+    narration: { enabled: true, engine, voice },
     music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
     ambient: [
       { tag: "ocean_waves", from: 0, to: 4.5, vol: 0.5, fadeOut: 2.5 },
@@ -144,5 +151,5 @@ const validated = validateSpec({
 writeFileSync(join(videoDir, "spec.json"), JSON.stringify(validated, null, 2));
 console.log(`[animation-depth-spec] wrote ${join(videoDir, "spec.json")}`);
 console.log(
-  `    ${seconds} s · ${width}x${height} · ${fps} fps · ${captions.length} captions · narration: voxcpm2/narrator-calm`,
+  `    ${seconds} s · ${width}x${height} · ${fps} fps · ${captions.length} captions · narration: ${engine}/${voice}`,
 );

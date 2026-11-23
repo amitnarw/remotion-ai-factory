@@ -45,9 +45,8 @@ export const METHOD_INFO: Record<MethodId, MethodInfo> = {
   animation: {
     id: "animation",
     label: "Animation",
-    summary: "Hand-coded 3D film with a real camera, staged from a closed catalog.",
-    available: false,
-    note: "The stage library is still being built; it cannot draw most stories yet.",
+    summary: "Hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films.",
+    available: true,
   },
   lemo: {
     id: "lemo",

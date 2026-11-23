@@ -18,6 +18,16 @@ import { join } from "node:path";
 import { formatDims, validateSpec } from "../src/generator/spec.schema";
 import type { ShotSpec } from "../src/generator/spec.schema";
 
+function arg(name: string, fallback?: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`);
+  return i < 0 ? fallback : process.argv[i + 1];
+}
+
+// VoxCPM2 is the product default; kitten2 is the fallback for machines where it
+// cannot load (~6 GB free needed). The gate records which engine it measured.
+const ENGINE = arg("engine", "voxcpm2") === "kitten2" ? "kitten2" : "voxcpm2";
+const VOICE = arg("voice", ENGINE === "kitten2" ? "Bruno" : "narrator-calm") ?? "narrator-calm";
+
 const SOURCE = "NOAA · Guinness World Records · PADI";
 const ITEMS = [
   { label: "Recreational dive limit", value: 40, note: "PADI open-water limit" },
@@ -29,12 +39,15 @@ const ITEMS = [
 ];
 const LINES = [
   "A diver can reach 40 metres.",
-  "The deepest dive ever: 332 metres.",
-  "That is one Burj Khalifa, head down.",
-  "The Titanic rests at 3,800 metres.",
-  "Mount Everest still has 2 km to go.",
-  "Challenger Deep: 10,935 m.",
+  "Record dive: 332 m.",
+  "One Burj Khalifa, head down.",
+  "Titanic: 3,800 m down.",
+  "Everest: still 2 km to go.",
+  "Challenger Deep: 11 km.",
 ];
+// The word a caption highlights. It must appear in the caption text; the chart
+// itself always prints the exact cited value from `ITEMS`.
+const KEYWORDS = [["40"], ["332"], ["Burj"], ["3,800"], ["Everest"], ["11"]];
 
 function spec(id: string, method: string): ShotSpec {
   const dims = formatDims("9:16");
@@ -64,14 +77,16 @@ function spec(id: string, method: string): ShotSpec {
       sfx: [{ tag: i === ITEMS.length - 1 ? "impact_soft_bodies" : "underwater_bubbles", gain: 0.3 }],
       ...(i === ITEMS.length - 1 ? { impact: true } : {}),
     })),
-    captions: ITEMS.map((it, i) => ({
+    captions: ITEMS.map((_, i) => ({
       text: LINES[i]!,
-      from: 3 + i * 4.1 + 0.3,
+      // Start on the beat so the line has the whole 4.1 s slot: Kitten2's
+      // measured lines for the longer numbers overran a 3.6 s window.
+      from: 3 + i * 4.1,
       to: 3 + (i + 1) * 4.1 - 0.2,
-      keyword: [it.value.toLocaleString("en-US")],
+      keyword: KEYWORDS[i]!,
     })),
     audio: {
-      narration: { enabled: true, engine: "voxcpm2", voice: "narrator-calm" },
+      narration: { enabled: true, engine: ENGINE, voice: VOICE },
       scored: true,
       music: [{ mood: "ambient", from: 0, to: null, loop: true, fadeIn: 1.5, fadeOut: 2 }],
       ambient: [{ tag: "rumble_deep", from: 3, to: 27, vol: 0.4, fadeIn: 3, fadeOut: 2.5 }],
