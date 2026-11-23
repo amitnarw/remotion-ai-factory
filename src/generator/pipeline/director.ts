@@ -638,8 +638,15 @@ function animationStageBlock(): string {
   const lines = storyStages()
     .map((s) => `- "${s.id}" (${s.label}): ${s.summary} Choose it for ${s.examples}.`)
     .join("\n");
-  return `STAGE (method B, one per film): choose the single stage that fits this story.
+  return `STAGE (method B, one per film): choose the stage the film is SEEN FROM, not the scale of the claim.
 ${lines}
+The stage is where the story happens, not how big its claim is:
+- a story about the sun, daylight, weather or the sky as people live through it is "sky", even when the claim is about the whole world;
+- a story about a mountain, height, ice or a valley is "landscape", even when it grows past the sky;
+- a story about a city, streets or traffic is "city", however large the city;
+- a story about heat, rock, lava or pressure under the ground is "interior";
+- a story about a coast, sea, tide or a boat is "sea";
+- "space" is only for a story whose subject is the Moon, a planet or orbit.
 Put the id in "stage" and one line of reason in "stageWhy". A longer film may cut to one more environment: add "stage" (same ids) to the scenes from the cut onward; scenes before it inherit the previous stage, and the film opens on the film's own "stage". Do not pick a stage that does not fit; a story none of these can draw should not be planned as method B.`;
 }
 

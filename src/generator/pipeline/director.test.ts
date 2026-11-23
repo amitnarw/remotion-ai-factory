@@ -422,6 +422,13 @@ test("director: only the animation prompt carries the stage catalog", () => {
   assert.match(animation, /STAGE \(method B, one per film\)/);
   assert.match(animation, /"sea" \(Coast\)/);
   assert.match(animation, /"stage": "sea", "stageWhy"/);
+  // The stage is what the film is seen from: a global sun claim is still sky,
+  // a mountain that grows past the sky is still landscape, and space is only
+  // the Moon/planet/orbit story (the first coverage plans picked space for both
+  // the sun-never-sets and the tallest-mountain premises before this rule).
+  assert.match(animation, /SEEN FROM, not the scale of the claim/);
+  assert.match(animation, /is "sky", even when the claim is about the whole world/);
+  assert.match(animation, /is "landscape", even when it grows past the sky/);
 });
 
 test("director: method B must name a catalog stage; other methods ignore one", () => {
