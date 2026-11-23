@@ -1,0 +1,101 @@
+/**
+ * src/methods/animation/stages.ts — the closed catalog of stages method B can
+ * draw, and the only place a stage is chosen.
+ *
+ * There is no fallback. A data film is identified by its block
+ * (`spec.data.kind`); any other film must name a stage from this catalog in
+ * `spec.animation.stage`. If neither is true, the plan is refused before a
+ * picture is made. The old `recipeFor` returned `sea` for every unmatched
+ * story, which is how "Endless Day" became a boat on a beach; see
+ * docs/factory/23-visual-methods.md §15.13.
+ *
+ * Pure: no renderer, no fs, no three.js. The plan prompt, the UI review and
+ * the renderer all read this one list.
+ */
+import type { ShotSpec } from "../../generator/spec.schema";
+
+export interface StageInfo {
+  /** Equals the renderer's recipe id. */
+  id: string;
+  /** Shown in the review banner and the plan prompt. */
+  label: string;
+  /** One line: what the stage draws. */
+  summary: string;
+  /** When a story calls for it, in the planner's words. */
+  examples: string;
+  /** Data films are chosen by their block, not by the planner. */
+  needsData?: "depth" | "bars";
+}
+
+/**
+ * The stages that exist and have passed their stills + gate checks. A stage is
+ * added here only when it is ready; unbuilt ideas never appear in a prompt.
+ */
+export const ANIMATION_STAGES: readonly StageInfo[] = [
+  {
+    id: "sea",
+    label: "Coast",
+    summary: "One shoreline at any time of day: water, a low sun, one boat, a slow camera.",
+    examples: "the sea, a beach, a shore, a harbour, a tide, a boat on open water",
+  },
+  {
+    id: "depth",
+    label: "Ocean depth",
+    summary: "One continuous dive from the surface to the sea floor, with a counter and a stop card.",
+    examples: "how deep something is, measured as one descending scale",
+    needsData: "depth",
+  },
+  {
+    id: "bars",
+    label: "Bar chart",
+    summary: "A staged comparison of a few numbers, drawn as bars with a shared scale.",
+    examples: "how two or more numbers compare side by side",
+    needsData: "bars",
+  },
+];
+
+const BY_ID = new Map(ANIMATION_STAGES.map((s) => [s.id, s]));
+
+/** The stages a story film may name. Data films are chosen by their block. */
+export function storyStages(): StageInfo[] {
+  return ANIMATION_STAGES.filter((s) => !s.needsData);
+}
+
+/** One stage by id, or undefined when it is not in the catalog. */
+export function stageInfo(id: string | undefined): StageInfo | undefined {
+  return id ? BY_ID.get(id) : undefined;
+}
+
+/** The stage a spec will render, or null when none was chosen or it is invalid. */
+export function stageFor(spec: Pick<ShotSpec, "data" | "animation">): StageInfo | null {
+  // A data block is a composition, not a subject: it names its own stage.
+  if (spec.data) return stageInfo(spec.data.kind) ?? null;
+  const named = stageInfo(spec.animation?.stage);
+  if (!named) return null;
+  // A data stage cannot be borrowed for a story film.
+  if (named.needsData) return null;
+  return named;
+}
+
+/**
+ * Why this spec cannot be staged, in words the plan can show; null when it can.
+ * Called at plan time, before the render, and again by the renderer.
+ */
+export function stageProblem(spec: Pick<ShotSpec, "data" | "animation">): string | null {
+  if (spec.data) {
+    return stageInfo(spec.data.kind)
+      ? null
+      : `animation: the data kind "${spec.data.kind}" has no stage`;
+  }
+  const named = spec.animation?.stage;
+  const ids = storyStages().map((s) => s.id).join(", ");
+  if (!named) {
+    return `animation: no stage was chosen for this story; the stages it can draw are ${ids}. Choose one in the plan, or use another method.`;
+  }
+  const info = BY_ID.get(named);
+  if (!info) return `animation: "${named}" is not a stage; the stages it can draw are ${ids}`;
+  if (info.needsData) {
+    return `animation: the "${info.id}" stage needs a spec.data block of kind "${info.needsData}"`;
+  }
+  return null;
+}

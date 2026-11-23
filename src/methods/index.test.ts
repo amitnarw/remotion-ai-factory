@@ -20,10 +20,10 @@ test("a spec with settings that predate this field resolves to factory", () => {
   assert.equal(methodIdOf({}), "factory");
 });
 
-test("all four methods are available", () => {
+test("factory, lemo and cinematic are available; animation waits for its stage coverage", () => {
   const byId = Object.fromEntries(listMethods().map((m) => [m.id, m]));
   assert.equal(byId.factory.available, true);
-  assert.equal(byId.animation.available, true);
+  assert.equal(byId.animation.available, false);
   assert.equal(byId.lemo.available, true);
   assert.equal(byId.cinematic.available, true);
 });
@@ -48,10 +48,11 @@ test("cinematic has a renderer and is selectable in the product", () => {
   assert.equal(m.available, true, "gate evidence: docs/factory/26-cinematic.md § Evidence");
 });
 
-test("animation has a renderer and is selectable in the product", () => {
+test("animation has a renderer but stays unavailable until its stage coverage passes", () => {
   const m = resolveMethod({ settings: { method: "animation" } } as never);
   assert.equal(typeof m.render, "function");
-  assert.equal(m.available, true, "gate evidence: docs/factory/24-animation-cookbook.md section 14");
+  assert.equal(m.available, false, "docs/factory/23-visual-methods.md section 15.13");
+  assert.match(METHOD_INFO.animation.note ?? "", /stage library/i);
 });
 
 test("an unknown method id lists the valid methods", () => {

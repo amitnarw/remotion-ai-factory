@@ -8,9 +8,10 @@
  * The source animation skill has no licence, so the renderer and kit are a
  * clean-room reimplementation (see renderer.ts and scene/kit.ts).
  *
- * Status: the renderer and the reference `shore` scene are built; the method
- * stays `available: false` until the stills gate and the recipe coverage for
- * other subjects pass review (docs/factory/23-visual-methods.md Phase 3).
+ * Status: the renderer and the reviewed stages are built. The method is not
+ * selectable while its stage library grows: a story is only drawn when the
+ * plan names a stage from `stages.ts`, and there is no fallback. See
+ * docs/factory/23-visual-methods.md §15.13.
  */
 import { videoFrames } from "../../compositions/brand/length";
 import { resolveCaptionStyle } from "../../generator/caption-style";
@@ -18,18 +19,11 @@ import type { ShotSpec } from "../../generator/spec.schema";
 import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
 import { renderAnimation, type SceneData } from "./renderer";
 import { renderSegmentedFilm } from "./segments";
-
-/** Which scene recipe a beat gets. Method B has one look, several stages. */
-function recipeFor(spec: ShotSpec): string {
-  // A data film is a composition, not a subject: it wins over keywords.
-  if (spec.data?.kind === "depth") return "depth";
-  if (spec.data?.kind === "bars") return "bars";
-  const text = `${spec.title} ${(spec.scenes ?? []).map((s) => `${s.scene} ${s.kit ?? ""}`).join(" ")}`.toLowerCase();
-  if (/ocean|sea|beach|shore|wave|coast|tide|harbour|harbor|jetty|boat|canoe|pier/.test(text)) return "sea";
-  return "sea"; // the only reviewed stage so far; named honestly in the README
-}
+import { stageFor, stageProblem } from "./stages";
 
 export function sceneDataFor(spec: ShotSpec): SceneData {
+  const stage = stageFor(spec);
+  if (!stage) throw new Error(stageProblem(spec) ?? "animation: this spec has no stage");
   const fps = spec.fps ?? 30;
   const frames = videoFrames(spec, fps);
   return {
@@ -38,7 +32,7 @@ export function sceneDataFor(spec: ShotSpec): SceneData {
     duration: frames / fps,
     width: spec.width ?? 1080,
     height: spec.height ?? 1920,
-    recipe: recipeFor(spec),
+    recipe: stage.id,
     palette: spec.palette ? [spec.palette] : undefined,
     data: spec.data,
     // Scene times are seconds (spec.schema videoSeconds), unlike events and

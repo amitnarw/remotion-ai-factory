@@ -25,10 +25,16 @@ Options: `--demo sea|depth`, `--run <id>`, `--seconds 30`, `--at 6.5,10.5,...`,
 `--scale 0.5`, `--workers 3`, `--skip-clip`, `--skip-stills`.
 
 `--demo` (the sea) is the exact shape of a wizard plan: no `spec.data`, so it
-takes the one reviewed non-data stage. It carries narration, a bed and two SFX
-cues, so the gate exercises the whole shared spine, not just the picture.
-`--demo depth` exercises the data film. Both are expected to print all checks
-PASS.
+names `sea` in `animation.stage` — the same contract a plan uses. It carries
+narration, a bed and two SFX cues, so the gate exercises the whole shared spine,
+not just the picture. `--demo depth` exercises the data film. Both are expected
+to print all checks PASS.
+
+**No fallback.** A spec renders only the stage its plan named
+(`spec.animation.stage`) or the data film its block names (`spec.data.kind`).
+There is no keyword match and no default: an unmatched story is refused. A demo
+(or a plan) that forgets `animation.stage` fails on purpose — do not "fix" it by
+adding a fallback.
 
 The three underlying gates still exist when you want one of them alone:
 
@@ -47,7 +53,8 @@ npm run method:check  -- --demo depth --skip-stills
 | Piece | File | What you get |
 |---|---|---|
 | Browser → PNG → MP4 | `src/methods/animation/renderer.ts` | `renderAnimation`, `stillsAnimation`; headless Chrome with a real GPU |
-| Recipe dispatch | `src/methods/animation/index.ts` | `recipeFor`, `sceneDataFor`; `data` wins over the scene name |
+| Stage choice | `src/methods/animation/stages.ts` | `stageFor`, `stageProblem`, the closed catalog; a data kind wins, a story plan must name a stage, no fallback |
+| Recipe dispatch | `src/methods/animation/index.ts` | `sceneDataFor`; throws when the spec has no stage |
 | Scene host | `src/methods/animation/scene/main.ts` | lights, tone mapping, mount, font wait, `__ready` |
 | Drawing kit | `scene/kit.ts` | `seg`, `ease`, `paintTexture`, `radialGlow`, `skySphere`, `sunRig` |
 | Shore stage | `scene/sea.ts` + `boat.ts` | reference art direction, one clean subject |
@@ -65,8 +72,9 @@ A new stage takes five steps:
 1. **The stage** — `scene/<name>.ts` exports `build<Name>(duration, block?)`
    returning `{ scene, camera, update(t) }`. Everything is derived from `t`; no
    `Math.random`, no state that survives a frame.
-2. **The recipe** — `index.ts` `recipeFor()` picks it (a `spec.data.kind` wins
-   over keywords), and `sceneDataFor()` passes the block through.
+2. **The catalog** — add it to `stages.ts` with a label, a one-line summary, and
+   a note on when to choose it. `stageFor()` reads only the catalog;
+   `sceneDataFor()` passes its id as the recipe and throws when a spec names none.
 3. **The host** — `scene/main.ts` adds a branch in the `built` IIFE and, if the
    stage shows numbers, mounts its HUD beside `mountDepthHud`. The error string
    there names the recipes that exist; update it.
@@ -363,11 +371,12 @@ The stills are the cheap loop — look at them before paying for the clip.
 - [x] Audio measures −14 ± 1 LUFS and ≤ −1 dBTP.
 - [x] `npx tsc --noEmit`, eslint on touched files, `npm test` (only the known
       `registry.test.ts:84` failure).
-- [x] `METHOD_INFO.animation.available` flipped to `true` (2026-11-23).
+- [ ] `METHOD_INFO.animation.available` flipped to `true` — only after the
+      8-story coverage bar in `23-visual-methods.md` §15.13 passes.
 
-The gate was signed off by measurement on 2026-11-23 (the sea demo, 14/14, and
-the depth demo's existing evidence in §15.8). The stage gap named in §15 is the
-honest scope of what the method can draw, not a gate failure.
+The sea and depth gates were measured on 2026-11-23 and still stand. The card was
+taken back the same day: shipping the sea for an unrelated story is not a gate
+result, it is the wrong picture. See §15.
 
 ---
 
@@ -379,5 +388,6 @@ honest scope of what the method can draw, not a gate failure.
 - Two data shapes exist: a dive (`depth-plan.ts`) and bars (`bars-plan.ts`).
   Trends and maps are not built; add one only when a film asks for it.
 - Only two stages exist: `sea` (the reference coast) and the data films
-  (`depth`, `bars`). A plan with no `spec.data` and no coastal cue still renders
-  `sea` — that is the method's scope today, stated on the card.
+  (`depth`, `bars`). A plan with no `spec.data` and no `animation.stage` is
+  refused — the old fallback is gone. The method returns when the 8-story bar in
+  `23-visual-methods.md` §15.13 passes; more stages are future work.

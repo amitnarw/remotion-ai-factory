@@ -11,7 +11,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 | # | Method | Look | Status |
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
-| **B** | `animation` | hand-coded 3D film (WebGL) | **built, available** (2026-11-23): the sea stage and data films (`24-animation-cookbook.md`) |
+| **B** | `animation` | hand-coded 3D film (WebGL) | **reopened, not available** (2026-11-23): no fallback; the stage library is being built against an 8-story bar (§15.13) |
 | **C** | `lemo` | 99 library styles, auto-chosen per segment | **built, available** (2026-11-23) (`25-lemo.md`) |
 | **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
@@ -71,6 +71,7 @@ A hand-coded 3D film: real camera, real perspective, painted textures — the oc
 - Own decorative type.
 - Uses the repo's voice, music, SFX and subtitles.
 - **No styles.** One look, made well.
+- **A closed stage catalog.** A story films only the stage its plan names; there is no fallback, and an unmatched story is refused before a picture is made (§15.13).
 
 **Acceptance:** 10 s @ 1080×1920 = 240 frames exactly, silent video, repo audio muxed, `npm run verify` green.
 
@@ -197,7 +198,7 @@ src/shared/
 
 **Total ≈ 16 working days with two agents.** Phases 3–5 (B built, C partial) are independent of phases B1–B4 (cinematic, done). Sound work (Phase S) runs after A–C phases complete.
 
-**Status (2026-11-23):** phases 0-3 done. All four methods are built and available: A (`factory`), B (`animation`), C (`lemo`) and D (`cinematic`). Animation renders the `sea` stage for any non-data story and its `depth`/`bars` films when the spec carries data; Lemo's ten mediums animate with structural per-style traits (motion gate 10/10) and it became selectable after method-aware planning and the no-invented-numbers guard (`25-lemo.md`). Each method's gate and evidence live in its own doc.
+**Status (2026-11-23):** phases 0-3 done, then method B was reopened. A (`factory`), C (`lemo`) and D (`cinematic`) are built and available. Animation is **not selectable** while its stage library is rebuilt: the sea-for-everything fallback is gone, a plan must name a stage from a closed catalog, and an unmatched story is refused (§15.13). Lemo's ten mediums animate with structural per-style traits (motion gate 10/10) and it became selectable after method-aware planning and the no-invented-numbers guard (`25-lemo.md`). Each method's gate and evidence live in its own doc.
 
 ---
 
@@ -269,7 +270,7 @@ src/shared/
 
 ## 14. Open items
 
-1. **Animation method (B):** available since 2026-11-23. The gate measures PASS on the sea demo (14/14 checks) and the depth film's evidence stands in 15.8. What it can draw is still two stages (`sea` and the data films); a story with no data and no coastal cue renders the sea stage, and the card says so. More stages are future work, not a blocker to being selectable.
+1. **Animation method (B):** reopened on 2026-11-23 after a wizard film rendered the sea for an unrelated story. The fallback is deleted, the method is not selectable, and it returns only when the 8-story coverage bar in §15.13 passes. The stage plan is in `animation-stage-library.md` (planning notes).
 2. **Editor smart re-render for method B:** per-stop `pose` field (side/scale/overflow) is in the schema; the Inspector panel and still-preview endpoint are in progress (Agent C). Segmented re-render (only the affected stop re-renders) not yet built.
 3. **Cinematic (D):** built and available (2026-11-22). The deep stage passed the stills / determinism / clip / full-film gate; see `26-cinematic.md` § Evidence. A planned story is timed by its beats but still drawn by the coast stage; a story-specific stage is future work.
 4. **Lemo (C):** available (2026-11-23). Ten mediums with sustained motion, structural per-style traits (96 styles), a sheet at `?tab=styles`, 2 s loops and an editable per-scene storyboard; motion gate 10/10, determinism 10/10. Plans for the non-factory methods skip the breakdown/library match and gate 2, and a data medium runs only when `spec.data` carries the figures. The A2 30 s showcase was rejected 0/10 and stays on disk as the wrong take; the 15 s pilot and 30 s film still await the user's frame sign-off. See `25-lemo.md`.
@@ -337,7 +338,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 — animation method (B) | **done, available** | renderer + `sea`/depth/bars stages; sea demo 14/14 gate checks (2026-11-23); `METHOD_INFO.animation.available` is `true` |
+| 3 — animation method (B) | **reopened, not available** | renderer + `sea`/depth/bars stages exist; the sea-for-everything fallback is deleted; a closed stage catalog and an 8-story coverage bar now gate the card (§15.13) |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
@@ -382,12 +383,12 @@ method A is re-rendered end to end in Phase 1 acceptance.
   for lemo, the style choice. A saved value for a method that is not available
   is reset to `factory` on load, so an unbuildable choice can never be created.
 - `ui/src/pages/create/SetupSteps.tsx`: the Format step gains **How it's made** —
-  one card per method, built from `METHOD_INFO`. All four are selectable now;
-  Animation's card names its scope ("coasts and data films today"). For Lemo the
-  Auto / One style chips and the style-id field appear. The step also says how
-  the video is made in the Summary row, and the shopping-list switch only shows
-  for the factory (the other methods draw their own picture and never shop the
-  3D library).
+  one card per method, built from `METHOD_INFO`. Factory, Lemo and Cinematic are
+  selectable; Animation renders disabled with its note while its stage library
+  is rebuilt. For Lemo the Auto / One style chips and the style-id field appear.
+  The step also says how the video is made in the Summary row, and the
+  shopping-list switch only shows for the factory (the other methods draw their
+  own picture and never shop the 3D library).
 - `src/generator/generate.ts`: `--method`, `--lemo-style`, `--lemo-auto` flags,
   documented in the usage header. `--settings-json` already carries the field
   from the server, so the wizard path works without new CLI plumbing.
@@ -412,7 +413,7 @@ Playwright APIs directly.
 | `src/methods/animation/scene/boat.ts` | Lofted hull (not boxes), tan sheer strake, deck, gunwale, curved lateen sail, rigging. |
 | `src/methods/animation/scene/sea.ts` | The approved hero stage: deep sky, cream horizon, soft sun, per-vertex water gradient, wake ring. |
 | `src/methods/animation/scene/main.ts` | Browser entry; `window.renderAt(t)` + `__ready`. Recipe dispatch (`sea`, `depth`). |
-| `src/methods/animation/index.ts` | The `MethodImpl`: spec → `SceneData` → renderer. `available: true` since 2026-11-23. |
+| `src/methods/animation/index.ts` | The `MethodImpl`: spec → `SceneData` → renderer. Refuses a spec with no chosen stage; `available: false` while the stage library is rebuilt. |
 | `scripts/method-stills.ts` | `npm run method:stills` — PNG stills for art review. |
 | `scripts/method-clip.ts` | `npm run method:clip` — short silent clip, the render gate. |
 
@@ -821,8 +822,51 @@ mastering checks pass; the one failing row was a stale caption fit in that
 reused pre-fit spec (a 1.60 s voice line inside a 1.20 s caption window), not a
 renderer property. More stages are future work.
 
+**Reversed the same day.** The fallback this paragraph describes is deleted and the
+card is disabled again; see 15.13.
+
 **Commit:** `192ba34`; suite 1203 pass / 1 pre-existing world-catalog failure /
 1 skipped, `tsc` and eslint clean, UI build success.
+
+### 15.13 Round 5b — the fallback removed, the card taken back (2026-11-23)
+
+A wizard film (*Endless Day*, a sun-never-sets story) selected Animation and
+rendered the sea stage for its whole 15 s. `recipeFor` returned `sea` for
+anything that was not a data film or a coastal keyword, and the review screen
+never named the stage, so the first sight of the decision was the finished
+picture. The user's reaction was right: a caveat on the card is not disclosure.
+
+**Decision: no fallback, at all.**
+
+- `src/methods/animation/stages.ts` is now the only chooser. Its catalog holds
+  the stages that exist and have passed their gates (`sea`, `depth`, `bars`
+  today; `sky`, `landscape`, `space`, `city`, `interior` join it as they land).
+- `spec.data.kind` names a data film exactly; `spec.animation.stage` names a
+  story stage. Anything else resolves to `null`, and `stageProblem()` explains
+  why before a render starts. There is no keyword path.
+- `METHOD_INFO.animation.available` is `false`, with a note saying the stage
+  library is still being built. The wizard already falls back to `factory` for
+  an unavailable method.
+- The card returns only after the 8-story coverage bar passes: sun never sets
+  (`sky`), Moon disappears (`space`), tallest mountain (`landscape`), city that
+  never sleeps (`city`), inside a volcano (`interior`), ocean depth (`depth`,
+  existing), a number compared (`bars`, existing), a coastal story (`sea`,
+  existing). Each needs a correct stage named by its plan, 3 approved stills and
+  the 14-check `method:check` gate.
+- The demos declare their stage explicitly (`animation.stage`), so the gate
+  exercises the same contract a wizard plan does.
+
+**Regression tests:** `stages.test.ts` — a no-data, no-coast spec has no stage
+and is refused; an unknown id is refused; a data stage cannot be borrowed
+without its block. `index.test.ts` — animation has a renderer but is not
+available and carries its note.
+
+This is not a gate failure. The measured sea and depth evidence stands; the
+scope claim was wrong.
+
+**Suite after this change:** 1211 tests, 1209 pass, 1 pre-existing
+world-catalog failure, 1 skipped; `tsc`, eslint on touched files and the UI
+build clean.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

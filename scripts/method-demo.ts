@@ -32,6 +32,8 @@ export function seaDemo(): ShotSpec {
   return {
     ...base,
     title: "What if the oceans vanished for ten seconds?",
+    // The stage is named, not inferred: this demo is the coast and says so.
+    animation: { stage: "sea", why: "the story is set on the water" },
     hook: { text: "What if the oceans vanished?", keywordHighlight: [], t: 0, duration: 2.5 },
     // The gate renders this exactly as a wizard plan does: no spec.data, one
     // look, narration on. The windows are wide enough for a spoken line of
@@ -102,6 +104,7 @@ export function depthDemo(): ShotSpec {
     ...base,
     id: "demo-depth",
     title: "How deep is the ocean?",
+    animation: { stage: "depth", why: "one descending scale, told by the data block" },
     hook: { text: "How deep does it go?", keywordHighlight: [], t: 0, duration: 2.5 },
     data: DEPTH_BLOCK,
     scenes: [{ scene: "deep", kit: "ocean", from: 0, to: 28 }],
