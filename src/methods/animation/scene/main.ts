@@ -81,12 +81,12 @@ function buildStage(recipe: string, duration: number, cuts: number[] = []): Buil
     if (!data.data) throw new Error('animation: recipe "bars" needs spec.data (kind "bars")');
     return buildBars(duration, data.data as BarsBlock);
   }
-  if (recipe === "sea") return buildSea(duration);
-  if (recipe === "sky") return buildSky(duration);
+  if (recipe === "sea") return buildSea(duration, cuts);
+  if (recipe === "sky") return buildSky(duration, cuts);
   if (recipe === "landscape") return buildLandscape(duration, cuts);
   if (recipe === "interior") return buildInterior(duration, cuts);
-  if (recipe === "space") return buildSpace(duration);
-  if (recipe === "city") return buildCity(duration);
+  if (recipe === "space") return buildSpace(duration, cuts);
+  if (recipe === "city") return buildCity(duration, cuts);
   throw new Error(`animation: unknown recipe "${recipe}" (have sea, sky, landscape, interior, space, city, depth, bars)`);
 }
 
