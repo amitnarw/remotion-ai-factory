@@ -1,5 +1,5 @@
 /**
- * scene/landscape.ts — the `landscape` stage: high ground, one aerial pass.
+ * scene/landscape.ts ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the `landscape` stage: high ground, one aerial pass.
  *
  * Built for "how tall can a mountain grow?": a dominant snow peak behind a
  * near shoulder, two lower summits, haze in the valley, and a dark foreground
@@ -21,6 +21,9 @@ export interface BuiltLandscapeScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Place (and lazily create) the camera for shot N. The renderer picks the
+   *  shot from the measured line starts and hard-cuts between them. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
 const FOV = 40;
@@ -88,7 +91,7 @@ function colorAt(x: number, z: number, h: number, normalY: number, seed: number)
   return c;
 }
 
-export function buildLandscape(duration: number): BuiltLandscapeScene {
+export function buildLandscape(duration: number, cuts: number[] = []): BuiltLandscapeScene {
   const scene = new THREE.Scene();
   // Haze sits far away so the summit stays crisp and only the valley softens.
   scene.fog = new THREE.Fog("#c3d0d5", 650, 1700);
@@ -212,7 +215,7 @@ export function buildLandscape(duration: number): BuiltLandscapeScene {
   // Sprites, not planes: a plane has corners, and the first render drew two
   // grey rectangles across the range. A radial sprite fades out on every edge.
   const mistTexture = radialGlow("rgba(232,240,240,0.85)", "rgba(226,236,238,0.4)", "rgba(226,236,238,0)");
-  const mist: Array<{ sprite: THREE.Sprite; x: number; speed: number; base: number }> = [];
+  const mist: Array<{ sprite: THREE.Sprite; x: number; y: number; speed: number; base: number }> = [];
   const mistRows = [
     { x: -60, y: 74, z: -430, w: 1400, h: 130, speed: 1.6, opacity: 0.62 },
     { x: 120, y: 98, z: -570, w: 1500, h: 150, speed: 1.1, opacity: 0.52 },
@@ -232,16 +235,119 @@ export function buildLandscape(duration: number): BuiltLandscapeScene {
     sprite.scale.set(row.w, row.h, 1);
     sprite.position.set(row.x, row.y, row.z);
     scene.add(sprite);
-    mist.push({ sprite, x: row.x, speed: row.speed, base: row.opacity });
+    mist.push({ sprite, x: row.x, y: row.y, speed: row.speed, base: row.opacity });
   }
 
+  // ---- one visible event per shot ----------------------------------------
+  // Each shot opens with the world doing something over its first ~1.5 s, and
+  // nothing is visible at t=0, so the signed-off opening frame is unchanged.
+  // shot 0: snow blows off the summit; shot 1: the valley haze lifts; shot 2:
+  // the ridge itself grows a new spire, and it stays for the rest of the film.
+  const shotAt = (t: number) => {
+    let i = 0;
+    for (const c of cuts) if (t >= c) i++;
+    return i;
+  };
+  const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
+  const growthAt = (t: number) => {
+    if (cuts.length === 0) return 0;
+    const shot = shotAt(t);
+    if (shot < 2) return 0;
+    if (shot > 2) return 1;
+    return Math.min(1, Math.max(0, t - shotStart(shot)) / 1.4);
+  };
+
+  const PLUME = 90;
+  const plumeGeo = new THREE.BufferGeometry();
+  const plumePos = new Float32Array(PLUME * 3);
+  plumeGeo.setAttribute("position", new THREE.BufferAttribute(plumePos, 3));
+  const plumeMat = new THREE.PointsMaterial({
+    map: radialGlow("rgba(255,255,255,0.95)", "rgba(255,255,255,0.45)", "rgba(255,255,255,0)"),
+    color: "#ffffff",
+    size: 13,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const plume = new THREE.Points(plumeGeo, plumeMat);
+  plume.frustumCulled = false;
+  plume.visible = false;
+  scene.add(plume);
+  const plumeSeed = rng(29);
+  const plumePhase: number[] = [];
+  const plumeSide: number[] = [];
+  const plumeRise: number[] = [];
+  for (let i = 0; i < PLUME; i++) {
+    plumePhase.push(plumeSeed());
+    plumeSide.push((plumeSeed() - 0.5) * 46);
+    plumeRise.push(0.6 + plumeSeed() * 0.9);
+  }
+
+  // The mountain grows by lifting its own summit: a smooth bump added to the
+  // terrain's base height, so the new rock keeps the peak's colour and the
+  // opening frame is untouched (growth is 0 until the third shot).
+  const baseY: number[] = [];
+  for (let i = 0; i < pos.count; i++) baseY.push(pos.getY(i));
+  let lastGrowth = 0;
+  const applyGrowth = (g: number) => {
+    if (Math.abs(g - lastGrowth) < 0.005) return;
+    lastGrowth = g;
+    for (let i = 0; i < pos.count; i++) {
+      const dx = pos.getX(i) - 30;
+      const dz = pos.getZ(i) + 520;
+      const bump = 80 * Math.exp(-((dx * dx) / (2 * 90 * 90) + (dz * dz) / (2 * 105 * 105)));
+      pos.setY(i, baseY[i] + bump * g);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+  };
+
   // ---- camera ------------------------------------------------------------
+  // Three framings: the approved aerial pass, a low look up from the valley,
+  // and a high pass from the right. Shot 0 is the exact key path of the
+  // one-shot stage; later shots step sideways if a film needs a fourth.
   const aim = new THREE.Vector3(20, 124, -500);
   const look = (cam: THREE.PerspectiveCamera, at: THREE.Vector3) => cam.lookAt(at);
+  const shotCameras: THREE.PerspectiveCamera[] = [];
+  const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
+    { from: new THREE.Vector3(CONSTRAINT.start.x, CONSTRAINT.start.y, CONSTRAINT.start.z), to: new THREE.Vector3(CONSTRAINT.end.x, CONSTRAINT.end.y, CONSTRAINT.end.z), aim: aim.clone() },
+    // low from the west valley, looking up the whole face
+    { from: new THREE.Vector3(-320, 80, -60), to: new THREE.Vector3(-286, 92, -104), aim: new THREE.Vector3(30, 200, -520) },
+    // high wide from the east, the summit against the far range
+    { from: new THREE.Vector3(90, 660, 250), to: new THREE.Vector3(50, 620, 200), aim: new THREE.Vector3(30, 60, -560) },
+  ];
+
+  const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
+    const cam = shotCameras[shot] ?? (shotCameras[shot] = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.5, 3000));
+    if (shot === 0) {
+      const p = duration > 0 ? t / duration : 0;
+      cam.position.set(
+        keys(t, [[0, CONSTRAINT.start.x], [duration, CONSTRAINT.end.x]], (x) => x),
+        keys(t, [[0, CONSTRAINT.start.y], [duration * 0.55, 152], [duration, CONSTRAINT.end.y]], (x) => x),
+        keys(t, [[0, CONSTRAINT.start.z], [duration, CONSTRAINT.end.z]], (x) => x),
+      );
+      look(cam, aim);
+      void p;
+      return cam;
+    }
+    const pose = POSES[shot % POSES.length];
+    const cycle = Math.floor(shot / POSES.length);
+    const k = Math.min(1, t / Math.max(1, duration));
+    cam.position.set(
+      pose.from.x + (pose.to.x - pose.from.x) * k + 140 * cycle,
+      pose.from.y + (pose.to.y - pose.from.y) * k + 80 * cycle,
+      pose.from.z + (pose.to.z - pose.from.z) * k - 190 * cycle,
+    );
+    look(cam, new THREE.Vector3(pose.aim.x - 30 * cycle, pose.aim.y, pose.aim.z));
+    return cam;
+  };
 
   const update = (t: number) => {
-    const p = duration > 0 ? t / duration : 0;
-    // One continuous aerial pass: push in, lift a little, drift right.
+    // One continuous aerial pass: push in, lift a little, drift right. The
+    // camera itself is chosen per shot; this pass keeps the world alive.
     camera.position.set(
       keys(t, [[0, CONSTRAINT.start.x], [duration, CONSTRAINT.end.x]], (x) => x),
       keys(t, [[0, CONSTRAINT.start.y], [duration * 0.55, 152], [duration, CONSTRAINT.end.y]], (x) => x),
@@ -252,18 +358,44 @@ export function buildLandscape(duration: number): BuiltLandscapeScene {
     core.scale.setScalar(34 + Math.sin(t * 0.4) * 1.2);
     halo.scale.setScalar(150 + Math.sin(t * 0.3 + 0.8) * 8);
 
+    // ---- the event this shot opens with ----------------------------------
+    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
+    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const grow = 1 - (1 - Math.min(1, since / 1.4)) ** 3;
+
+    // 1. Snow blows off the summit and streams to the right.
+    plume.visible = kind === 0;
+    if (kind === 0) {
+      const LIFE = 1.6;
+      for (let i = 0; i < PLUME; i++) {
+        const age = ((since * plumeRise[i] + plumePhase[i] * LIFE) % LIFE) / LIFE;
+        plumePos[i * 3] = 30 + plumeSide[i] + age * 150;
+        plumePos[i * 3 + 1] = 268 + age * 46 + Math.sin(age * 6 + i) * 4;
+        plumePos[i * 3 + 2] = -520 + Math.sin(i + age * 3) * 10;
+      }
+      plumeGeo.attributes.position.needsUpdate = true;
+      plumeMat.opacity = 0.85 * Math.min(1, grow * 1.6);
+    }
+
+    // 2. The valley haze lifts and thins, opening the floor of the range.
+    const lift = kind === 1 ? grow : 0;
     for (const m of mist) {
       // Haze drifts across the valley; the sprite edge is soft, so it can move
       // a long way without showing an edge.
       m.sprite.position.x = m.x + Math.sin(t * 0.08 + m.speed) * 60 + t * m.speed * 0.6;
-      (m.sprite.material as THREE.SpriteMaterial).opacity = m.base * (0.85 + 0.15 * Math.sin(t * 0.25 + m.speed));
+      m.sprite.position.y = m.y + lift * 80;
+      (m.sprite.material as THREE.SpriteMaterial).opacity =
+        m.base * (0.85 + 0.15 * Math.sin(t * 0.25 + m.speed)) * (1 - 0.45 * lift);
     }
+
+    // 3. The ridge grows: the summit rises 80 units over the first part of its
+    //    shot, and stays up for the rest of the film.
+    applyGrowth(growthAt(t));
 
     // A slow shimmer on the whole range: the light changes, the geometry does not.
     key.intensity = 3 + Math.sin(t * 0.22) * 0.12;
-    void p;
   };
   update(0);
 
-  return { scene, camera, update };
+  return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
 }

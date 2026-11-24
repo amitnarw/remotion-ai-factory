@@ -83,7 +83,7 @@ function buildStage(recipe: string, duration: number, cuts: number[] = []): Buil
   }
   if (recipe === "sea") return buildSea(duration);
   if (recipe === "sky") return buildSky(duration);
-  if (recipe === "landscape") return buildLandscape(duration);
+  if (recipe === "landscape") return buildLandscape(duration, cuts);
   if (recipe === "interior") return buildInterior(duration, cuts);
   if (recipe === "space") return buildSpace(duration);
   if (recipe === "city") return buildCity(duration);
