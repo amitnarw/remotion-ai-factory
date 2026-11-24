@@ -20,6 +20,20 @@ test("the older wording (no duration summary) is covered too", () => {
   assert.match(hint.fix, /Try again/);
 });
 
+test("VoxCPM2 refusing to load for low memory keeps its own numbers and the retry step", () => {
+  // scripts/story-tts.py checks free RAM/commit before it loads the model and
+  // reports this line instead of letting Windows kill the process.
+  const hint = actionable(
+    "voxcpm2 worker exited with code 1: not enough free memory to load VoxCPM2: RAM 2.1 GB free (needs 6.0). The load peaks at about 5.9 GB. Close other apps (browser tabs, editors) and try again.",
+  );
+  assert.match(hint.fix, /6 GB of RAM/);
+  assert.match(hint.fix, /Try again/);
+  // There is no fallback engine: the fix is memory, not Kitten.
+  assert.doesNotMatch(hint.fix, /Kitten/i);
+  // The engine's own measurement survives into the dashboard text.
+  assert.match(hint.message, /RAM 2\.1 GB free/);
+});
+
 test("a bare access violation gets the generic crash hint", () => {
   const hint = actionable("the process exited with 3221225477");
   assert.match(hint.fix, /0xC0000005/);

@@ -38,7 +38,7 @@ export function actionable(raw: string, provider?: string): ActionableError {
   // MemoryError, so there is no traceback to show. Measured 2026-11-14: 5.55 GB
   // VRAM and about 6 GB of RAM at peak with bf16 construction (the throwaway fp32
   // model was removed — see scripts/story-tts.py bf16_default_dtype).
-  if (/voxcpm/i.test(text) && /3221225477|0xc0000005|access violation|no duration summary|engine process exited|out of memory|memoryerror|cuda out of memory/i.test(text)) {
+  if (/voxcpm/i.test(text) && /3221225477|0xc0000005|access violation|no duration summary|engine process exited|out of memory|memoryerror|cuda out of memory|not enough free memory/i.test(text)) {
     return {
       message: text,
       fix:
