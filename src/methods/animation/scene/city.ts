@@ -58,6 +58,39 @@ function streakTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/**
+ * Concrete for the tower faces: grime runs and fine aggregate, but no regular
+ * grid. The building's own windows already supply the pattern; a grid drawn
+ * into the material just doubles it at the wrong scale.
+ */
+function facadeTexture(seed: number): THREE.CanvasTexture {
+  const s = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = s;
+  canvas.height = s;
+  const x = canvas.getContext("2d")!;
+  x.fillStyle = "#c8ccd2";
+  x.fillRect(0, 0, s, s);
+  const r = rng(seed);
+  for (let i = 0; i < 90; i++) {
+    const px = r() * s;
+    const w = 1 + r() * 6;
+    const y0 = r() * s;
+    const h = 40 + r() * 180;
+    x.fillStyle = r() > 0.5 ? `rgba(46,54,62,${0.04 + r() * 0.12})` : `rgba(250,252,255,${0.03 + r() * 0.08})`;
+    x.fillRect(px, y0, w, h);
+  }
+  for (let i = 0; i < 2600; i++) {
+    x.fillStyle = r() > 0.5 ? `rgba(28,34,40,${0.04 + r() * 0.14})` : `rgba(252,254,255,${0.04 + r() * 0.12})`;
+    x.fillRect(r() * s, r() * s, 1 + r() * 2, 1 + r() * 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 3);
+  return tex;
+}
+
 function groundPlane(width: number, depth: number, color: string, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(width, depth),
@@ -195,10 +228,12 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
   // Four depth bands. Distant rows wash toward the city's own haze so the
   // skyline reads as layers, not one flat cut-out.
   const haze = new THREE.Color("#4b5b74");
+  const facadeMap = facadeTexture(517);
   const materials = facadeColors.map((color) =>
     [0, 1, 2, 3].map(
       (row) =>
         new THREE.MeshStandardMaterial({
+          map: facadeMap,
           color: new THREE.Color(color).lerp(haze, 0.05 + row * 0.1),
           roughness: 0.95,
           toneMapped: false,
@@ -428,16 +463,24 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
   // The street light that leaks up over the parapet. Without it the roofs of
   // the near block read as a dark plinth in front of the towers; with it the
   // eye reads a street below and a city above it.
-  const streetHaze = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: radialGlow("rgba(255,176,104,0.24)", "rgba(255,150,80,0.1)", "rgba(255,140,70,0)"),
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    fog: false,
-  }));
-  streetHaze.position.set(0, 7, -125);
-  streetHaze.scale.set(470, 48, 1);
-  scene.add(streetHaze);
+  // One 470x48 sprite here was a cream rectangle: at that aspect ratio the
+  // soft centre of the glow covers the whole height, so it has hard edges. Seven
+  // small overlapping patches read as street light instead.
+  const streetGlowTex = radialGlow("rgba(255,176,104,0.18)", "rgba(255,150,80,0.07)", "rgba(255,140,70,0)");
+  for (let i = 0; i < 7; i++) {
+    const patch = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: streetGlowTex,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    patch.position.set(-240 + i * 80, 7, -125);
+    patch.scale.set(120, 30, 1);
+    scene.add(patch);
+  }
 
   // Beacons on the tallest crowns: a slow red blink, a pure function of t.
   const beacons: Array<{ sprite: THREE.Sprite; phase: number }> = [];
@@ -647,6 +690,43 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
   camera.add(scrim);
   scene.add(camera);
 
+  // ---- searchlights across the sky ---------------------------------------
+  // A city that never sleeps has traffic in the air as well as on the street.
+  // Two lit streaks cross the towers on staggered loops, so no matter which
+  // second a cut lands on there is a bright thing moving above the skyline.
+  const searchlights: Array<{ streak: THREE.Sprite; head: THREE.Sprite; phase: number; speed: number }> = [];
+  const streakMap = streakTexture();
+  const headMap = radialGlow("rgba(255,248,224,1)", "rgba(255,226,170,0.6)", "rgba(255,206,142,0)");
+  for (let i = 0; i < 2; i++) {
+    const streak = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: streakMap,
+        color: "#ffe6b8",
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    streak.scale.set(70, 3, 1);
+    const head = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: headMap,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    head.scale.set(9, 9, 1);
+    scene.add(streak, head);
+    searchlights.push({ streak, head, phase: i * 0.5, speed: 78 + i * 22 });
+  }
+
   const color = new THREE.Color();
 
   // ---- one visible event per shot ----------------------------------------
@@ -666,9 +746,10 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
   // east, a wide from the far south, and a wide from behind the west end.
   const shotCameras: THREE.PerspectiveCamera[] = [];
   const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
-    { from: new THREE.Vector3(-80, 38, -40), to: new THREE.Vector3(-66, 40, -54), aim: new THREE.Vector3(30, 92, -330) },
+    // rooftop west, set back from the near block so no window sits on the lens
+    { from: new THREE.Vector3(-180, 78, 30), to: new THREE.Vector3(-160, 76, 10), aim: new THREE.Vector3(20, 90, -330) },
     { from: new THREE.Vector3(100, 252, 90), to: new THREE.Vector3(92, 246, 78), aim: new THREE.Vector3(-26, 14, -300) },
-    { from: new THREE.Vector3(110, 41, -92), to: new THREE.Vector3(96, 43, -104), aim: new THREE.Vector3(-60, 94, -330) },
+    { from: new THREE.Vector3(170, 80, 24), to: new THREE.Vector3(150, 79, 6), aim: new THREE.Vector3(-40, 92, -330) },
     { from: new THREE.Vector3(300, 160, 216), to: new THREE.Vector3(288, 154, 200), aim: new THREE.Vector3(-40, 60, -300) },
     { from: new THREE.Vector3(-262, 214, 180), to: new THREE.Vector3(-250, 208, 166), aim: new THREE.Vector3(0, 40, -320) },
   ];
@@ -722,6 +803,18 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
     for (const b of beacons) {
       const blink = kind === 1 ? Math.sin(t * 3.4 + b.phase) : Math.sin(t * 1.6 + b.phase);
       (b.sprite.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * (0.5 + 0.5 * blink);
+    }
+
+    // The sky stays alive under every framing, including the quiet traffic shot.
+    const airFade = cuts.length > 0 ? Math.min(1, t / 0.6) : 0;
+    for (const s of searchlights) {
+      const x = -380 + ((t * s.speed + s.phase * 780) % 900);
+      const y = 190 + s.phase * 48 + Math.sin(t * 0.5 + s.phase * 6) * 8;
+      s.streak.position.set(x - 30, y, -420);
+      s.streak.material.rotation = -0.07;
+      s.head.position.set(x, y, -420);
+      (s.streak.material as THREE.SpriteMaterial).opacity = 0.32 * airFade;
+      (s.head.material as THREE.SpriteMaterial).opacity = 0.62 * airFade;
     }
   };
   update(0);
