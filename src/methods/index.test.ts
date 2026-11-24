@@ -20,10 +20,10 @@ test("a spec with settings that predate this field resolves to factory", () => {
   assert.equal(methodIdOf({}), "factory");
 });
 
-test("every method is available, including animation after its stage coverage", () => {
+test("every method is available except animation, which is held while its art is reworked", () => {
   const byId = Object.fromEntries(listMethods().map((m) => [m.id, m]));
   assert.equal(byId.factory.available, true);
-  assert.equal(byId.animation.available, true);
+  assert.equal(byId.animation.available, false);
   assert.equal(byId.lemo.available, true);
   assert.equal(byId.cinematic.available, true);
 });
@@ -48,11 +48,11 @@ test("cinematic has a renderer and is selectable in the product", () => {
   assert.equal(m.available, true, "gate evidence: docs/factory/26-cinematic.md § Evidence");
 });
 
-test("animation has a renderer and is selectable: the 8-premise coverage passed", () => {
+test("animation has a renderer but is held until the reworked stages are signed off", () => {
   const m = resolveMethod({ settings: { method: "animation" } } as never);
   assert.equal(typeof m.render, "function");
-  assert.equal(m.available, true, "gate evidence: docs/factory/23-visual-methods.md § 15.21");
-  assert.equal(METHOD_INFO.animation.note, undefined);
+  assert.equal(m.available, false, "held after the 2026-11-24 stills review; see docs/factory/23-visual-methods.md § 15.21");
+  assert.match(METHOD_INFO.animation.note ?? "", /sky, city and chart stages are being reworked/);
 });
 
 test("an unknown method id lists the valid methods", () => {
