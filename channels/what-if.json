@@ -11,8 +11,16 @@
       "The hook is the premise as a question, at most 12 words. It is read aloud first and shown on screen.",
       "Beat 1 answers the hook at once: the first consequence, concrete and visual.",
       "Every beat escalates: bigger, stranger or closer to the viewer than the last. Use concrete places, people, numbers.",
-      "The last beat lands a surprising conclusion. No \"thanks for watching\", no questions to the viewer, no call to action."
+      "The last beat lands a surprising conclusion. No \"thanks for watching\", no questions to the viewer, no call to action.",
+      "One narrator talks to one listener, like a friend in the room. Never an announcer, never a list.",
+      "Every line is one complete thought of 6 to 14 words, with a subject and a verb.",
+      "Each line follows from the line before it: cause then effect, claim then proof. If the lines could be reordered without changing the meaning, the script has failed.",
+      "Put one concrete specific in the line where it is true: a number, a place, an object, a comparison. Never invent a figure that is not in the premise.",
+      "Write the way you talk: contractions and plain words, no ceremony.",
+      "Vary the length and the opening of each line. No two lines in a row start with the same word.",
+      "No slogans and no parallel declarations: do not open three lines with one word and do not write a run of same-length lines. Ban the stock phrases too: 'not just', 'isn't about', 'imagine', 'picture this', 'in a world where', 'here's the thing', 'the truth is', 'little did', 'everything changed', 'nothing will ever be the same', 'game changer', 'delve', 'tapestry', 'testament to', 'unleash', 'elevate', 'embark'."
     ],
+    "narration": "one person talking to a friend: a complete thought on every line, cause before effect, a concrete specific, contractions, varied openings - never a list of slogans",
     "hookExample": "What if ...?",
     "modes": ["premise", "adapt"],
     "scriptMode": "adapt",
