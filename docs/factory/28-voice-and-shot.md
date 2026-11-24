@@ -1,0 +1,139 @@
+# 28. Voice and the shot — write like a person, cut on the words
+
+The factory can time a film, light a stage and master the audio. The narration
+was still wrong: three-word declarations, one slogan per beat, the same opening
+over and over. This page names the failure, the arithmetic that caused it, the
+voice the writer is held to, the linter that refuses the old shape, and the fact
+that shot cuts land on spoken-line starts, so a rewrite moves a cut.
+
+## 1. The problem
+
+Three scripts from the review. They are not bad grammar; they are bad *speech*.
+
+```text
+Drop.
+Heat burns skin.
+Gas chokes lungs.
+Pressure crushes chest.
+Stone swallows whole.
+```
+
+The night script used a flat subject: "The light stays." "Plants never sleep."
+"Shadows never form." "Sweat never dries." "We forget night." The rising script:
+"It keeps rising." "It breaches stratosphere." "Gravity fails." "Peak reaches
+moon." "Then touches star."
+
+What they share: **three or four words a line**, a slogan rather than a thought;
+**a repeated shape**, three lines opening the same way or a run of equal-length
+lines with no join; **absolutes and no cause**, *never*, *always*, *nothing*
+standing in for a fact while the lines shuffle without changing the meaning; and
+**no specific**, no number, place, object or comparison to picture.
+
+The clean rewrite of the same premise puts a person in the room: "The air is hot
+enough to melt lead before you reach the lava." "There is no oxygen down here, so
+the gas got there first." "And the rock above you weighs more than the mountain it
+sits under." Thirteen, twelve and thirteen words, a cause in each line.
+
+## 2. Why it happened: the arithmetic
+
+`beatCountFor()` gives a Short one beat per 3.5 s, floor five. `wordsPerBeat()`
+spreads the speech time at KittenTTS 2's measured 2.3 words a second, minus 0.5 s
+of lead-in per beat:
+
+```text
+speech = (target − 4.3) / beats − 0.5
+mid    = speech × 2.3
+words  = [0.8 × mid, 1.2 × mid]      (floored at 3 and 4)
+15 s:  beats  = round(15 / 3.5) = 4, floored to 5
+       speech = (15 − 4.3) / 5 − 0.5 = 1.64 s
+       mid    = 1.64 × 2.3 = 3.8, words = [3, 5]
+```
+
+**Five beats of three to five words.** A correct budget for five seconds of audio
+and a terrible brief for a story. The model fills each beat with the shortest
+thing that fits: a declaration. A 30 s Short gets nine beats and [4, 7] words,
+still a slogan budget; long 16:9 films reach 9–14 and read better by accident.
+The rewrite loop only counted words, so it never saw the shape.
+
+## 3. The voice bible
+
+One narrator talking to one listener, like a friend in the room:
+
+- **One person, one listener.** Never an announcer, never a list. A line that
+  sounds like a poster is wrong.
+- **A complete thought on every line.** Six to fourteen words, with a subject
+  and a verb. "Drop." has neither.
+- **Each line follows from the one before.** Cause then effect, claim then proof.
+  If the lines could be reordered, the script has failed.
+- **One concrete specific where it is true.** A number, a place, an object, a
+  comparison. Never invent a figure that is not in the premise.
+- **Contractions and plain words.** *You're*, *it's*, *there's*. No ceremony.
+- **Vary length and opening.** No two consecutive lines start with the same word.
+  A five-word line beside a thirteen-word line is music; five fives is a metronome.
+- **No slogans, no parallel declarations.** Do not open three lines with one word
+  and do not write a run of equal-length lines with no join.
+- **No stock phrases.** *not just*, *imagine*, *in a world where*, *here's the
+  thing*, *the truth is*, *little did*, *everything changed*, *game changer*,
+  *delve*, *tapestry*, *testament to*, *unleash*, *elevate*, *embark*.
+
+`channels/what-if.json` carries the same brief in one line: one person talking to
+a friend, a complete thought on every line, cause before effect, a concrete
+specific, contractions, varied openings, never a list of slogans.
+
+## 4. The linter
+
+`src/generator/pipeline/voice-lint.ts` is pure TypeScript: no I/O, no model, no
+clock. `voiceFindings(lines, settings)` takes `{ id, text }` lines and optional
+settings, returns findings, never throws, and returns `[]` for a clean script.
+Defaults are `targetDuration` 30 s and `format` `"9:16"`. A finding carries the
+line id as `beat` when it concerns one line, plus a short human-readable `detail`.
+
+| Rule | Fires when | What it catches |
+|---|---|---|
+| `TELEGRAM` | At 12 s or longer, any line under 5 words, or a mean under 6. Below 12 s, any line under 3 words. | The slogan budget. |
+| `PARALLEL_OPENERS` | 3+ lines share a first word (ignoring *the/a/an/and/but*), or 3+ consecutive lines have the same word count with no conjunction or comma. | The repeated shape. |
+| `ABSOLUTE_REPEAT` | The same absolute from *never, always, nothing, nobody, everyone, everywhere, forever, none, all* appears in more than one line. | Absolutes for facts. |
+| `AI_PHRASE` | A stock phrase appears, case-insensitive: *not just*, *isn't about*, *imagine*, *in a world where*, *the truth is*, *delve*, *tapestry*, and the rest above. | The model's own tell. |
+| `UNIFORM_LENGTH` | At 5+ lines, the population standard deviation of word counts is under 1.2. | The metronome. |
+| `DANGLING_PRONOUN` | 2+ consecutive lines start with *It/They/This/That/These/Those*. | *It keeps rising. It breaches.* |
+| `NO_CAUSE` | At 4+ lines, fewer than half carry a causal connective (*because, so, which means, that means, until, unless, if, then, after, before, while, as a result*), a digit, or a comparison (*more than, less than, taller, deeper, heavier, faster, bigger, smaller, twice, half*). | A list where an argument should be. |
+
+The three review scripts produce `TELEGRAM`; the lava script also trips
+`PARALLEL_OPENERS`, `UNIFORM_LENGTH` and `NO_CAUSE`; the night script trips
+`ABSOLUTE_REPEAT`; the rising script trips `DANGLING_PRONOUN`. The clean three
+lines return `[]`. `voice-lint.test.ts` pins every rule and runs offline in under
+a second:
+
+```powershell
+npx tsx --test src/generator/pipeline/voice-lint.test.ts
+```
+
+## 5. What happens when a script fails
+
+The check runs between the writer and anything that times or draws the film:
+
+1. **Clean.** No findings: the script goes on.
+2. **One rewrite.** Findings go back to the writer as notes — rule, line id,
+   detail — and it rewrites. One pass only.
+3. **Still failing.** The plan fails. No render, no silent fallback to the bad
+   script, no "ship it anyway". The findings are the error message.
+
+One rewrite, not a loop. A model asked to grade its own rewrite will usually agree
+with itself; two rounds cost time and hide the failure. The 12 s floor exists
+because below it there is no room for six words a line; even there, a two-word
+line is refused.
+
+## 6. The cut lands on the word
+
+Shot cuts start at the first frame of each spoken line, so the picture changes
+when a thought begins. That also means **an editor rewrite moves the cut**: if a
+line gets shorter or longer, its own start may hold but the next line's start
+moves, and every cut timed from the old line times is wrong.
+
+```text
+write -> voice check -> editor -> timing -> shots -> render
+```
+
+A rewrite after the shot plan is built invalidates that plan. Rebuild the timings
+and the cuts; do not nudge them by hand. The linter runs before the editor pass so
+a line that must be rewritten is rewritten before anyone pays to time and frame it.
