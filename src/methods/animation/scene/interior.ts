@@ -304,6 +304,84 @@ function heatTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/**
+ * The glow map for the rock: a black sheet with a branching network of molten
+ * fissures. It rides on the wall and floor as an `emissiveMap`, so the cracks
+ * light the chamber without a single extra mesh, and they can be tiled.
+ */
+function crackTexture(seed: number, branches = 26, size = 512): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#000000";
+  x.fillRect(0, 0, size, size);
+  const r = rng(seed);
+  const wrap = (px: number, py: number, paint: (cx: number, cy: number) => void) => {
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) paint(px + ox * size, py + oy * size);
+    }
+  };
+  const stroke = (cx: number, cy: number, steps: Array<[number, number]>, width: number, hot: number) => {
+    x.lineCap = "round";
+    x.lineJoin = "round";
+    x.strokeStyle = `rgba(255,${120 + Math.round(hot * 80)},${40 + Math.round(hot * 60)},${0.5 + hot * 0.4})`;
+    x.shadowColor = "rgba(255,110,30,0.9)";
+    x.shadowBlur = 5 + hot * 8;
+    x.lineWidth = width;
+    x.beginPath();
+    steps.forEach(([sx, sy], k) => (k === 0 ? x.moveTo(cx + sx, cy + sy) : x.lineTo(cx + sx, cy + sy)));
+    x.stroke();
+    // A thin white-hot core down the middle of the widest seams.
+    if (width > 2.4) {
+      x.shadowBlur = 4;
+      x.strokeStyle = `rgba(255,236,190,${0.45 + hot * 0.35})`;
+      x.lineWidth = width * 0.32;
+      x.beginPath();
+      steps.forEach(([sx, sy], k) => (k === 0 ? x.moveTo(cx + sx, cy + sy) : x.lineTo(cx + sx, cy + sy)));
+      x.stroke();
+    }
+  };
+  for (let i = 0; i < branches; i++) {
+    const px = r() * size;
+    const py = r() * size;
+    const steps: Array<[number, number]> = [[0, 0]];
+    let dx = 0;
+    let dy = 0;
+    let a = r() * Math.PI * 2;
+    const count = 6 + Math.floor(r() * 8);
+    for (let k = 0; k < count; k++) {
+      a += (r() - 0.5) * 1.5;
+      const len = 10 + r() * 26;
+      dx += Math.cos(a) * len;
+      dy += Math.sin(a) * len;
+      steps.push([dx, dy]);
+    }
+    const width = 0.7 + r() * 1.5;
+    const hot = r();
+    wrap(px, py, (cx, cy) => stroke(cx, cy, steps, width, hot));
+    // Side branches off the middle of the main seam.
+    if (steps.length > 4) {
+      const [mx, my] = steps[Math.floor(steps.length / 2)];
+      const b: Array<[number, number]> = [[mx, my]];
+      let bx = mx;
+      let by = my;
+      let ba = a + (r() > 0.5 ? 1 : -1) * (0.7 + r() * 0.9);
+      for (let k = 0; k < 4; k++) {
+        ba += (r() - 0.5) * 0.9;
+        bx += Math.cos(ba) * (8 + r() * 16);
+        by += Math.sin(ba) * (8 + r() * 16);
+        b.push([bx, by]);
+      }
+      wrap(px, py, (cx, cy) => stroke(cx, cy, b, width * 0.55, hot * 0.8));
+    }
+  }
+  x.shadowBlur = 0;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 export function buildInterior(duration: number, cuts: number[] = []): BuiltInteriorScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#0b0807");
@@ -315,6 +393,8 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
 
   // ---- the shell ---------------------------------------------------------
   const rock = basaltTexture(71);
+  const wallCracks = crackTexture(173, 30);
+  wallCracks.repeat.set(5, 3);
   const shellGeo = new THREE.CylinderGeometry(280, 310, CEILING, 112, 30, true);
   shellGeo.translate(0, CEILING / 2, 0);
   const sp = shellGeo.attributes.position;
@@ -341,6 +421,9 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
       map: rock,
       bumpMap: rock,
       bumpScale: 3.2,
+      emissiveMap: wallCracks,
+      emissive: "#ff7a24",
+      emissiveIntensity: 0.18,
       color: "#6b5648",
       roughness: 0.94,
       metalness: 0.02,
@@ -357,19 +440,25 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   // Mostly dark albedo: the near floor is lit by a distant lake, so its own
   // colour has to carry the rock texture under the captions.
   const floorTex = floorTexture(41);
+  const floorCracks = crackTexture(211, 16);
+  floorCracks.repeat.set(9, 9);
   const floorMat = new THREE.MeshStandardMaterial({
     map: floorTex,
     bumpMap: floorTex,
     bumpScale: 2.2,
     color: "#b09a80",
-    emissive: "#2b1c15",
-    emissiveIntensity: 1,
+    emissiveMap: floorCracks,
+    emissive: "#ff5a1a",
+    emissiveIntensity: 0.22,
     roughness: 0.88,
     metalness: 0.02,
     fog: true,
   });
   const floorMap = floorMat.map as THREE.Texture;
   floorMap.repeat.set(14, 14);
+  // A 14x map on a 900-unit plane is viewed at a grazing angle, and without
+  // anisotropy the mip levels switch in hard horizontal bands.
+  floorMap.anisotropy = 16;
   floorMap.needsUpdate = true;
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.position.y = 0;
@@ -452,19 +541,23 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   rim.position.set(LAKE.x, 2.6, LAKE.z);
   scene.add(rim);
 
-  // The pool's own bloom, kept in the middle third.
+  // The pool's own bloom, kept in the middle third. A camera-facing quad sinks
+  // through the floor if it is centred on the melt, and the floor's depth test
+  // then slices it with a dead-straight line across the frame: keep it above
+  // the rock, low enough to hug the surface.
   const bloom = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: radialGlow("rgba(255,220,150,0.85)", "rgba(255,118,26,0.38)", "rgba(255,80,10,0)"),
       transparent: true,
+      opacity: 0.55,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
       fog: false,
     }),
   );
-  bloom.scale.set(260, 84, 1);
-  bloom.position.set(LAKE.x, 26, LAKE.z - 10);
+  bloom.scale.set(210, 46, 1);
+  bloom.position.set(LAKE.x, 30, LAKE.z - 10);
   scene.add(bloom);
 
   // ---- the wall's own heat -----------------------------------------------
@@ -550,6 +643,38 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   }
   scene.add(rubble);
 
+  // Two near shoulders of broken rock, just inside the lens: they close the
+  // lower corners and give the chamber a foreground scale, while the middle of
+  // the frame stays open on the melt. The lens is a 48-degree 9:16, so they sit
+  // close and low rather than on a wide arc.
+  const rimSeed = rng(613);
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: "#4d3b2e",
+    emissive: "#150c07",
+    emissiveIntensity: 1,
+    roughness: 0.97,
+    metalness: 0,
+    flatShading: true,
+    fog: true,
+  });
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const z = 46 + rimSeed() * 76;
+      const x = side * (30 + rimSeed() * 20);
+      // Taller at the outside, so the cluster slopes down toward the melt.
+      const edge = 1 - i / 6;
+      const h = 16 + rimSeed() * 26 + edge * 34;
+      const w = 14 + rimSeed() * 20;
+      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rimMat);
+      b.position.set(x, h * 0.34, z);
+      b.scale.set(w, h, w * 0.85);
+      b.rotation.set(rimSeed() * 3, rimSeed() * 3, rimSeed() * 3);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      scene.add(b);
+    }
+  }
+
   // ---- the far side ------------------------------------------------------
   // Broken basalt columns across the back of the chamber. They give the wall
   // above the water a silhouette instead of leaving it as flat dark.
@@ -581,18 +706,21 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   const key = new THREE.PointLight("#ff7a2a", 1.15, 900, 0);
   key.position.set(LAKE.x, 34, LAKE.z);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 4;
-  key.shadow.camera.far = 1400;
-  key.shadow.bias = -0.0015;
-  key.shadow.radius = 3;
+  key.shadow.camera.far = 1600;
+  // A scene this large needs normal bias, not depth bias: depth bias thins the
+  // contact shadows and leaves hard acne bands across the floor.
+  key.shadow.bias = 0;
+  key.shadow.normalBias = 2.2;
+  key.shadow.radius = 4;
   scene.add(key);
   const near = new THREE.PointLight("#ff9a50", 0.8, 900, 0);
   near.position.set(0, 110, 130);
   scene.add(near);
   // Cool sky over warm floor: the roof reads as cold rock against the melt.
-  scene.add(new THREE.HemisphereLight("#6a6478", "#391d10", 0.85));
-  const rimLight = new THREE.DirectionalLight("#8fa6c6", 1.05);
+  scene.add(new THREE.HemisphereLight("#6a6478", "#391d10", 1.5));
+  const rimLight = new THREE.DirectionalLight("#8fa6c6", 1.7);
   rimLight.position.set(220, 320, 160);
   scene.add(rimLight);
   const spot = new THREE.SpotLight("#ffd9a8", 2, 1400, 0.3, 0.7, 0);
@@ -659,14 +787,14 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
 
   // 1. A spray of melt thrown up out of the lake: droplets on their own short
   //    arcs, so it reads as lava, not as a beam of light.
-  const SPRAY = 120;
+  const SPRAY = 280;
   const sprayGeo = new THREE.BufferGeometry();
   const sprayPos = new Float32Array(SPRAY * 3);
   sprayGeo.setAttribute("position", new THREE.BufferAttribute(sprayPos, 3));
   const sprayMat = new THREE.PointsMaterial({
     map: soft,
     color: "#ffc178",
-    size: 2.4,
+    size: 3.0,
     sizeAttenuation: true,
     transparent: true,
     opacity: 0,
@@ -703,9 +831,28 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
       fog: false,
     }),
   );
-  splash.position.set(LAKE.x + 8, 10, LAKE.z + 4);
-  splash.scale.set(64, 46, 1);
+  splash.position.set(LAKE.x + 8, 30, LAKE.z + 4);
+  splash.scale.set(64, 44, 1);
   scene.add(splash);
+
+  // The fountain's body: a tall heat sheet at the emitter, so the column has
+  // mass between the droplets instead of reading as loose sparks.
+  const column = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: heatTexture(),
+      color: "#ff9a44",
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  column.position.set(LAKE.x + 8, 114, LAKE.z + 4);
+  column.scale.set(58, 214, 1);
+  column.visible = false;
+  scene.add(column);
 
   // 3. The melt surges: a wave of heat crosses the lake and the key flares.
   const ring = new THREE.Mesh(
@@ -780,8 +927,8 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     // Lava convects: the map scrolls, the bloom breathes, the key flickers.
     lava.offset.x = (t * 0.008) % 1;
     lava.offset.y = (t * 0.004) % 1;
-    bloom.scale.set(260 + Math.sin(t * 0.7) * 9, 84 + Math.sin(t * 0.55 + 1) * 4, 1);
-    key.intensity = 2.4 + Math.sin(t * 1.7) * 0.16 + Math.sin(t * 4.3) * 0.06;
+    bloom.scale.set(210 + Math.sin(t * 0.7) * 7, 46 + Math.sin(t * 0.55 + 1) * 3, 1);
+    key.intensity = 1.15 + Math.sin(t * 1.7) * 0.08 + Math.sin(t * 4.3) * 0.04;
     fallMat.opacity = 0.9 + Math.sin(t * 1.1) * 0.05 + Math.sin(t * 3.7) * 0.02;
 
     // Sparks rise and loop; dust drifts slowly.
@@ -808,13 +955,13 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     //    above alike.
     const emitters =
       kind === 0
-        ? [{ x: LAKE.x + 8, z: LAKE.z + 4, delay: 0, peak: 96, spread: 15 }]
+        ? [{ x: LAKE.x + 8, z: LAKE.z + 4, delay: 0, peak: 170, spread: 22 }]
         : kind === 1
-          ? [-46, 0, 46].map((dx, i) => ({ x: LAKE.x + dx, z: LAKE.z - 34, delay: i * 0.22, peak: 30, spread: 18 }))
+          ? [-46, 0, 46].map((dx, i) => ({ x: LAKE.x + dx, z: LAKE.z - 34, delay: i * 0.22, peak: 60, spread: 24 }))
           : [];
     spray.visible = emitters.length > 0;
     if (emitters.length > 0) {
-      const LIFE = 1.15;
+      const LIFE = 1.5;
       for (let i = 0; i < SPRAY; i++) {
         const e = emitters[i % emitters.length];
         const sinceE = Math.max(0, since - e.delay);
@@ -829,8 +976,14 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
       sprayMat.opacity = 0.95 * Math.min(1, grow * 1.6);
       splash.visible = true;
       (splash.material as THREE.SpriteMaterial).opacity = 0.7 * grow;
+      column.visible = kind === 0;
+      if (column.visible) {
+        column.position.set(emitters[0]!.x, 114, emitters[0]!.z);
+        (column.material as THREE.SpriteMaterial).opacity = 0.4 * grow;
+      }
     } else {
       splash.visible = false;
+      column.visible = false;
     }
 
     // 2. The melt surges: the pool's own light swells, a wave crosses it, and
