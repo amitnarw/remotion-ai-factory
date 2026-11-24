@@ -11,7 +11,7 @@
  * Math.random; all texture noise comes from the seeded rng in kit.ts.
  */
 import * as THREE from "three";
-import { conifer, keys, radialGlow, rng, seamlessTexture, skySphere } from "./kit";
+import { conifer, gradientTexture, keys, radialGlow, rng, seamlessTexture, skySphere } from "./kit";
 
 export interface BuiltSkyScene {
   scene: THREE.Scene;
@@ -174,6 +174,184 @@ function stand(o: {
   return group;
 }
 
+/**
+ * A broadleaf silhouette: a short trunk under overlapping crowns. The upper
+ * crowns catch the low sun, so the crown is two tones rather than one flat cut
+ * out — at meadow distance the outline carries the tree, but the lit top stops
+ * it reading as a paper shape.
+ */
+function broadleaf(h: number, mat: THREE.Material, bark: THREE.Material = mat): THREE.Group {
+  const group = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.PlaneGeometry(0.042 * h, 0.5 * h), bark);
+  trunk.position.y = 0.25 * h;
+  group.add(trunk);
+  const crowns: [number, number, number][] = [
+    [0, 0.72, 0.26],
+    [-0.16, 0.63, 0.2],
+    [0.16, 0.65, 0.19],
+    [0.04, 0.83, 0.18],
+    [-0.08, 0.56, 0.17],
+    [0.12, 0.52, 0.15],
+  ];
+  const lit = sunward(mat, 1.16);
+  for (const [x, y, r] of crowns) {
+    const crown = new THREE.Mesh(new THREE.CircleGeometry(r * h, 18), y > 0.68 ? lit : mat);
+    crown.position.set(x * h, y * h, 0);
+    group.add(crown);
+  }
+  return group;
+}
+
+/** A copy of a flat colour, lifted toward the light. */
+function sunward(mat: THREE.Material, k: number): THREE.Material {
+  const lifted = mat.clone() as THREE.MeshBasicMaterial;
+  lifted.color.multiplyScalar(k);
+  return lifted;
+}
+
+/** A low bush: three overlapping crowns at ground level. */
+function shrub(h: number, mat: THREE.Material): THREE.Group {
+  const group = new THREE.Group();
+  const crowns: [number, number, number][] = [
+    [-0.22, 0.3, 0.42],
+    [0.2, 0.28, 0.38],
+    [0, 0.4, 0.46],
+  ];
+  const lit = sunward(mat, 1.18);
+  for (const [x, y, r] of crowns) {
+    const crown = new THREE.Mesh(new THREE.CircleGeometry(r * h, 16), y > 0.36 ? lit : mat);
+    crown.position.set(x * h, y * h, 0);
+    group.add(crown);
+  }
+  return group;
+}
+
+/**
+ * Large soft cloud shadows for the meadow. Blobs are drawn nine times with
+ * wrap offsets, so the plane can be tiled and still drift without a seam.
+ */
+function shadeTexture(seed: number): THREE.CanvasTexture {
+  const s = 512;
+  const c = document.createElement("canvas");
+  c.width = s;
+  c.height = s;
+  const x = c.getContext("2d")!;
+  const r = rng(seed);
+  for (let i = 0; i < 12; i++) {
+    const px = r() * s;
+    const py = r() * s;
+    const rad = 52 + r() * 128;
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const g = x.createRadialGradient(px + ox * s, py + oy * s, 0, px + ox * s, py + oy * s, rad);
+        g.addColorStop(0, "rgba(22, 33, 21, 0.5)");
+        g.addColorStop(1, "rgba(22, 33, 21, 0)");
+        x.fillStyle = g;
+        x.fillRect(px + ox * s - rad, py + oy * s - rad, rad * 2, rad * 2);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Big irregular patches of dry and dark grass for the near field, tileable. */
+function fieldTexture(seed: number): THREE.CanvasTexture {
+  const s = 512;
+  const c = document.createElement("canvas");
+  c.width = s;
+  c.height = s;
+  const x = c.getContext("2d")!;
+  const r = rng(seed);
+  const tones = [
+    "rgba(126, 128, 82, 0.34)",
+    "rgba(73, 86, 55, 0.36)",
+    "rgba(150, 143, 94, 0.26)",
+    "rgba(96, 108, 69, 0.3)",
+  ];
+  for (let i = 0; i < 34; i++) {
+    const px = r() * s;
+    const py = r() * s;
+    const rad = 26 + r() * 88;
+    const tone = tones[i % tones.length]!;
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const cx = px + ox * s;
+        const cy = py + oy * s;
+        const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, tone);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        x.fillStyle = g;
+        x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** A trodden path: dirt down the middle, fading to nothing at both edges. */
+function pathTexture(): THREE.CanvasTexture {
+  const s = 256;
+  const c = document.createElement("canvas");
+  c.width = s;
+  c.height = s;
+  const x = c.getContext("2d")!;
+  const r = rng(83);
+  x.fillStyle = "#8a7d63";
+  x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 90; i++) {
+    const px = r() * s;
+    const py = r() * s;
+    const rad = 5 + r() * 26;
+    const tone = r() > 0.5 ? "rgba(112, 101, 79, 0.5)" : "rgba(158, 146, 116, 0.4)";
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const cx = px + ox * s;
+        const cy = py + oy * s;
+        const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, tone);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        x.fillStyle = g;
+        x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+    }
+  }
+  // Soft edges across the path (u), so it never shows a cut line.
+  x.globalCompositeOperation = "destination-in";
+  const fade = x.createLinearGradient(0, 0, s, 0);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.18, "rgba(0,0,0,0.85)");
+  fade.addColorStop(0.82, "rgba(0,0,0,0.85)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = fade;
+  x.fillRect(0, 0, s, s);
+  x.globalCompositeOperation = "source-over";
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** One tuft of tall grass: three thin blades sharing a base. */
+function tuft(h: number, mat: THREE.Material): THREE.Group {
+  const group = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const lean = (i - 1) * 0.13;
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.05, 0);
+    shape.lineTo(lean, h * (0.75 + i * 0.12));
+    shape.lineTo(0.055, 0);
+    shape.closePath();
+    group.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), mat));
+  }
+  return group;
+}
+
 export function buildSky(duration: number): BuiltSkyScene {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog("#cdd9c8", 130, 720);
@@ -273,11 +451,14 @@ export function buildSky(duration: number): BuiltSkyScene {
     z: -359,
     color: "#2f3c31",
     trees: [
+      [0.43, 9],
       [0.455, 13],
       [0.475, 10],
       [0.5, 15],
       [0.53, 11],
       [0.55, 8],
+      [0.575, 12],
+      [0.6, 7],
     ],
   });
   scene.add(trees);
@@ -311,7 +492,7 @@ export function buildSky(duration: number): BuiltSkyScene {
     speck: 2600,
     size: 1024,
   });
-  nearTex.repeat.set(30, 30);
+  nearTex.repeat.set(72, 29);
   const nearGround = new THREE.Mesh(
     new THREE.PlaneGeometry(420, 170, 1, 1),
     new THREE.MeshBasicMaterial({ map: nearTex, toneMapped: false, fog: true }),
@@ -320,33 +501,216 @@ export function buildSky(duration: number): BuiltSkyScene {
   nearGround.position.set(0, 0.004, -52);
   scene.add(nearGround);
 
-  // Raking shadow bands: the low sun lies across the meadow in long streaks, so
-  // the near field is not one flat green slab. They drift a little slower than
-  // the camera, which is what gives the meadow its parallax.
-  const bands: Array<{ mesh: THREE.Mesh; x: number; speed: number }> = [];
-  const bandMat = new THREE.MeshBasicMaterial({
-    color: "#2e3a2b",
+  // Patches of dry and dark grass break the near field into irregular ground
+  // instead of one evenly painted tile.
+  const patchTex = fieldTexture(31);
+  patchTex.repeat.set(5, 2.4);
+  const patches = new THREE.Mesh(
+    new THREE.PlaneGeometry(420, 170),
+    new THREE.MeshBasicMaterial({ map: patchTex, transparent: true, depthWrite: false, toneMapped: false, fog: true }),
+  );
+  patches.rotation.x = -Math.PI / 2;
+  patches.position.set(0, 0.007, -52);
+  scene.add(patches);
+
+  // ---- planting ----------------------------------------------------------
+  // Three bands give the meadow scale: a copse cropped by the near frame,
+  // scattered field trees in the middle distance, and a hedgerow along the far
+  // edge that joins the ridge. Heights, tones, species and placement all come
+  // from seeded rng, so no two trees are clones.
+  const leaf = {
+    near: new THREE.MeshBasicMaterial({ color: "#2f3d2b", toneMapped: false, fog: false }),
+    mid: new THREE.MeshBasicMaterial({ color: "#3b4a33", toneMapped: false, fog: false }),
+    far: new THREE.MeshBasicMaterial({ color: "#55654a", toneMapped: false, fog: false }),
+    hedge: new THREE.MeshBasicMaterial({ color: "#5f7052", toneMapped: false, fog: false }),
+    bark: new THREE.MeshBasicMaterial({ color: "#2a3224", toneMapped: false, fog: false }),
+  };
+  const plant = rng(211);
+
+  // Near copse: two clumps just inside the frame edges, receding with the lens,
+  // so the meadow opens in the middle instead of being walled in. A few are
+  // cropped by the edge; undergrowth hides their feet.
+  const copse: Array<[number, number, number, boolean]> = [
+    [-9.0, -55, 6.4, false], [-10.6, -64, 7.8, true], [-12.0, -73, 5.8, false],
+    [-13.6, -82, 8.4, true], [-15.2, -92, 7.0, false],
+    [10.0, -56, 6.0, false], [11.5, -66, 7.6, true], [13.0, -76, 6.4, false],
+    [14.7, -86, 8.2, true], [16.4, -95, 7.0, false],
+  ];
+  for (const [x, z, h, conif] of copse) {
+    const mat = plant() > 0.55 ? leaf.near : leaf.mid;
+    const tree = conif ? conifer(h, "#2c3a2b") : broadleaf(h, mat, leaf.bark);
+    tree.position.set(x, 0, z);
+    scene.add(tree);
+  }
+  for (const [x, z] of [[-8.2, -51], [-9.8, -60], [9.4, -52], [10.8, -62], [-11.4, -70]]) {
+    const bush = shrub(0.9 + plant() * 1.1, leaf.mid);
+    bush.position.set(x, 0, z);
+    scene.add(bush);
+  }
+
+  // Field trees between the copse and the hedgerow: a few stand in the open
+  // middle distance, where a treeless meadow would look empty.
+  const field: Array<[number, number, number, boolean]> = [
+    [-5.5, -112, 4.4, false], [9.5, -122, 3.8, false], [-1.5, -134, 5.0, true],
+    [8.5, -146, 4.2, false], [-10.0, -158, 5.6, false], [2.5, -170, 4.6, false],
+  ];
+  for (const [x, z, h, conif] of field) {
+    const tree = conif ? conifer(h, "#3a4a34") : broadleaf(h, leaf.mid, leaf.bark);
+    tree.position.set(x, 0, z);
+    scene.add(tree);
+    if (plant() > 0.5) {
+      const bush = shrub(0.8 + plant() * 0.8, leaf.mid);
+      bush.position.set(x + 1.4 + plant(), 0, z);
+      scene.add(bush);
+    }
+  }
+
+  // A hedgerow along the far edge of the meadow, with occasional taller trees.
+  const hedge = rng(307);
+  for (let x = -46; x <= 46; x += 2.6 + hedge() * 1.5) {
+    const h = 1.4 + hedge() * 1.9;
+    const bush = shrub(h, hedge() > 0.72 ? leaf.hedge : leaf.far);
+    bush.position.set(x + (hedge() - 0.5) * 2.2, 0, -212 - hedge() * 8);
+    scene.add(bush);
+    if (hedge() > 0.82) {
+      const tree = broadleaf(4.5 + hedge() * 3, leaf.hedge, leaf.bark);
+      tree.position.set(x, 0, -214 - hedge() * 6);
+      scene.add(tree);
+    }
+  }
+
+  // A trodden path from the near frame to the hedgerow: one ribbon with soft
+  // edges, so the field has a direction and a human scale.
+  const pathTex = pathTexture();
+  pathTex.repeat.set(1, 10);
+  const SEGS = 70;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= SEGS; i++) {
+    const u = i / SEGS;
+    const z = -8 - u * 200;
+    const x = -3 + Math.sin(u * Math.PI * 0.92) * 4.6 + u * 4.2;
+    const w = 1.6 + u * 5.2;
+    pos.push(x - w / 2, 0.014, z, x + w / 2, 0.014, z);
+    uv.push(0, u, 1, u);
+    if (i < SEGS) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const pathGeo = new THREE.BufferGeometry();
+  pathGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  pathGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  pathGeo.setIndex(idx);
+  const path = new THREE.Mesh(
+    pathGeo,
+    new THREE.MeshBasicMaterial({ map: pathTex, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false, fog: true }),
+  );
+  scene.add(path);
+
+  // Tall grass tufts along the near verges, kept off the path itself.
+  const tuftMat = new THREE.MeshBasicMaterial({ color: "#44503a", toneMapped: false, fog: true });
+  const tufts = rng(409);
+  let placed = 0;
+  for (let attempt = 0; attempt < 120 && placed < 44; attempt++) {
+    const z = -16 - tufts() * 28;
+    const u = (-8 - z) / 200;
+    const half = Math.abs(z) * Math.tan((10.95 * Math.PI) / 180);
+    const x = (tufts() * 2 - 1) * half * 0.94;
+    const pathX = -3 + Math.sin(u * Math.PI * 0.92) * 4.6 + u * 4.2;
+    const pathW = 1.6 + u * 5.2;
+    if (Math.abs(x - pathX) < pathW / 2 + 0.25) continue;
+    const grass = tuft(0.3 + tufts() * 0.35 + (Math.abs(z) / 42) * 0.35, tuftMat);
+    grass.position.set(x, 0.012, z);
+    grass.rotation.y = tufts() * Math.PI;
+    scene.add(grass);
+    placed++;
+  }
+
+  // Foreground verge: fuller clumps close to the lens. The bottom quarter of
+  // the frame otherwise shows one stretched texture tile, and that empty green
+  // wash is what made the meadow read as a field with five trees in it.
+  const verge = rng(521);
+  const vergeMat = new THREE.MeshBasicMaterial({ color: "#3e4a33", toneMapped: false, fog: false });
+  const vergeMatDry = new THREE.MeshBasicMaterial({ color: "#4d5739", toneMapped: false, fog: false });
+  for (let i = 0; i < 64; i++) {
+    const z = -8.5 - verge() * 17;
+    const half = Math.abs(z) * Math.tan((10.95 * Math.PI) / 180);
+    const x = (verge() * 2 - 1) * half * 1.06;
+    const u = (-8 - z) / 200;
+    const pathX = -3 + Math.sin(u * Math.PI * 0.92) * 4.6 + u * 4.2;
+    const pathW = 1.6 + u * 5.2;
+    if (Math.abs(x - pathX) < pathW / 2 + 0.2) continue;
+    const edge = Math.abs(x) > half * 0.62;
+    const h = 0.3 + verge() * 0.34 + (edge ? 0.24 : 0);
+    const mat = verge() > 0.68 ? vergeMatDry : vergeMat;
+    for (let k = 0; k < 3; k++) {
+      const blade = tuft(h * (0.72 + verge() * 0.52), mat);
+      blade.position.set(x + (verge() - 0.5) * 0.55, 0.06, z + (verge() - 0.5) * 0.45);
+      blade.rotation.y = verge() * Math.PI;
+      scene.add(blade);
+    }
+  }
+
+  // A few stones at the path edges: small foreground detail that also shows
+  // the path is worn ground and not a painted stripe.
+  const rockMat = new THREE.MeshBasicMaterial({ color: "#4f5647", toneMapped: false, fog: true });
+  const stones: Array<[number, number, number]> = [
+    [-4.2, -31, 0.24], [3.4, -38, 0.18], [-5.6, -47, 0.3], [4.6, -57, 0.22],
+  ];
+  for (const [x, z, r] of stones) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
+    rock.position.set(x, r * 0.26, z);
+    rock.scale.set(1.4, 0.5, 1.1);
+    rock.rotation.y = x * 1.7;
+    scene.add(rock);
+  }
+
+  // Cloud shadows drifting over the meadow: broad, soft and irregular, so the
+  // light never falls in straight mowing stripes.
+  const shadows: Array<{ mesh: THREE.Mesh; x: number; speed: number }> = [];
+  const shadowRows = [
+    { seed: 3, x: -44, z: -62, w: 250, d: 150, speed: 0.26, opacity: 0.5 },
+    { seed: 9, x: 58, z: -132, w: 330, d: 190, speed: 0.15, opacity: 0.4 },
+    { seed: 15, x: -10, z: -24, w: 190, d: 90, speed: 0.34, opacity: 0.22 },
+  ];
+  for (const row of shadowRows) {
+    const tex = shadeTexture(row.seed);
+    tex.repeat.set(2, 1.3);
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(row.w, row.d),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: row.opacity,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(row.x, 0.05, row.z);
+    scene.add(mesh);
+    shadows.push({ mesh, x: row.x, speed: row.speed });
+  }
+
+  // A darker near field for the caption band: a gradient, so the ground detail
+  // survives just above the words instead of a flat dark slab.
+  const apronMat = new THREE.MeshBasicMaterial({
+    map: gradientTexture([
+      [0, "rgba(34, 42, 30, 0.6)"],
+      [0.5, "rgba(34, 42, 30, 0.3)"],
+      [1, "rgba(34, 42, 30, 0)"],
+    ]),
     transparent: true,
-    opacity: 0.16,
     depthWrite: false,
     toneMapped: false,
     fog: false,
   });
-  for (let i = 0; i < 7; i++) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(520, 7 + i * 3), bandMat.clone());
-    // Nearer streaks are wider and a touch darker, as perspective would make them.
-    (mesh.material as THREE.MeshBasicMaterial).opacity = 0.1 + i * 0.014;
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(-120 + i * 45, 0.01 + i * 0.001, -110 - i * 42);
-    scene.add(mesh);
-    bands.push({ mesh, x: mesh.position.x, speed: 0.18 + i * 0.05 });
-  }
-
-  // A darker near field for the caption band: no bright texture under the words.
-  const apronMat = new THREE.MeshBasicMaterial({ color: "#3f4a37", transparent: true, opacity: 0.55, toneMapped: false, fog: false });
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(600, 120), apronMat);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(600, 150), apronMat);
   apron.rotation.x = -Math.PI / 2;
-  apron.position.set(0, 0.02, -60);
+  apron.position.set(0, 0.03, -73);
   scene.add(apron);
 
   // ---- clouds ------------------------------------------------------------
@@ -416,13 +780,13 @@ export function buildSky(duration: number): BuiltSkyScene {
     for (const c of layers) {
       c.mesh.position.x = c.x + t * c.speed;
     }
-    for (const b of bands) {
-      b.mesh.position.x = b.x + t * b.speed;
+    for (const s of shadows) {
+      s.mesh.position.x = s.x + t * s.speed;
     }
 
     // A faint breathing in the ground light keeps the lower band alive without
     // putting a bright object where the captions land.
-    apronMat.opacity = 0.5 + 0.05 * Math.sin(t * 0.7);
+    apronMat.opacity = 0.92 + 0.06 * Math.sin(t * 0.7);
   };
   update(0);
 
