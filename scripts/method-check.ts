@@ -30,6 +30,7 @@ import { measureLoudness, runFfmpeg } from "../src/generator/ffmpeg";
 import type { ShotSpec } from "../src/generator/spec.schema";
 import { canReassemble, reassemble } from "../src/generator/pipeline/run";
 import { demoFromArgs, stillTimesForArgs } from "./method-demo";
+import { checkVoiceWindows } from "./voice-windows";
 
 function arg(name: string, fallback?: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -282,17 +283,12 @@ async function main() {
   rows.push({ check: "music", value: mixMusic.map((m) => (m.file ? m.mood : `${m.mood} MISSING`)).join(", ") || "none", ok: mixMusic.length > 0 && mixMusicResolved === mixMusic.length });
 
   const voiceFiles = spec.audio?.voiceFiles ?? [];
-  let voiceOk = voiceFiles.length > 0;
-  const voiceRows: string[] = [];
-  for (const vf of voiceFiles) {
-    if (vf.id === "hook") continue;
-    const end = vf.at + (vf.dur ?? 0);
-    const cap = spec.captions?.find((c) => c.from <= vf.at + 0.01 && c.to + 0.01 >= end);
-    const slack = cap ? cap.to - end : NaN;
-    voiceRows.push(`${vf.id} ${vf.at.toFixed(2)}+${(vf.dur ?? 0).toFixed(2)}<${cap ? cap.to.toFixed(2) : "none"} slack ${Number.isFinite(slack) ? slack.toFixed(2) : "n/a"}`);
-    if (!cap || end > seconds + 1 / data.fps) voiceOk = false;
-  }
-  rows.push({ check: "voice windows", value: `${voiceFiles.length} line(s), hook excluded · ${voiceRows.join(" · ")}`, ok: voiceOk });
+  const voice = checkVoiceWindows(voiceFiles, spec.captions, seconds, data.fps);
+  rows.push({
+    check: "voice windows",
+    value: `${voiceFiles.length} line(s), hook excluded · ${voice.rows.join(" · ")}`,
+    ok: voice.ok,
+  });
 
   const widthCol = Math.max(...rows.map((r) => r.check.length));
   console.log("[check] ------------------------------------------------------------");

@@ -28,6 +28,7 @@ import { lemoDataFor } from "../src/methods/lemo";
 import { renderLemo, stillsLemo, probePasses } from "../src/methods/lemo/renderer";
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
 import type { ShotSpec } from "../src/generator/spec.schema";
+import { checkVoiceWindows } from "./voice-windows";
 
 function arg(name: string, fallback?: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -247,17 +248,12 @@ async function main() {
 
   // Voice lines fit inside their captions.
   const voiceFiles = spec.audio?.voiceFiles ?? [];
-  let voiceOk = voiceFiles.length > 0;
-  const voiceRows: string[] = [];
-  for (const vf of voiceFiles) {
-    if (vf.id === "hook") continue;
-    const end = vf.at + (vf.dur ?? 0);
-    const cap = spec.captions?.find((c) => c.from <= vf.at + 0.01 && c.to + 0.01 >= end);
-    const slack = cap ? cap.to - end : NaN;
-    voiceRows.push(`${vf.id} ${vf.at.toFixed(2)}+${(vf.dur ?? 0).toFixed(2)}<${cap ? cap.to.toFixed(2) : "none"} slack ${Number.isFinite(slack) ? slack.toFixed(2) : "n/a"}`);
-    if (!cap || end > seconds + 1 / data.fps) voiceOk = false;
-  }
-  rows.push({ check: "voice windows", value: `${voiceFiles.length} line(s), hook excluded · ${voiceRows.join(" · ")}`, ok: voiceOk });
+  const voice = checkVoiceWindows(voiceFiles, spec.captions, seconds, data.fps);
+  rows.push({
+    check: "voice windows",
+    value: `${voiceFiles.length} line(s), hook excluded · ${voice.rows.join(" · ")}`,
+    ok: voice.ok,
+  });
 
   report();
 }

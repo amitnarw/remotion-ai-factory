@@ -204,4 +204,14 @@ The gate proves the result per shot: `cuts N/N hard` (each cut jumps at least
 8/255 with 2.5x the drift inside a shot) and `shots K distinct` (every pair of
 shots at least 10/255 apart).
 
+### Captions arrive in chunks, and the gate has to know
+
+A line is voiced as one file but captioned as two or three chunks, because the
+caption style breaks long lines for readability. `voice windows` therefore
+walks the chunks in order and asks whether a run of consecutive chunks covers
+the spoken line with no gap: a 0.02 s gap, a line that starts before its first
+chunk, or a line that outlasts its last chunk all fail. The check used to look
+for a single chunk spanning the whole line, which passed short lines and failed
+every line long enough to be split - the R1 scripts, all of them.
+
 
