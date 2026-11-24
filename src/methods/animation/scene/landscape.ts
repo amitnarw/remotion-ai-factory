@@ -318,6 +318,12 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
     { from: new THREE.Vector3(-320, 80, -60), to: new THREE.Vector3(-286, 92, -104), aim: new THREE.Vector3(30, 200, -520) },
     // high wide from the east, the summit against the far range
     { from: new THREE.Vector3(90, 660, 250), to: new THREE.Vector3(50, 620, 200), aim: new THREE.Vector3(30, 60, -560) },
+    // low from the east valley, the face rising out of the haze
+    { from: new THREE.Vector3(330, 85, -100), to: new THREE.Vector3(300, 96, -140), aim: new THREE.Vector3(30, 190, -520) },
+    // far and high from the south, the whole ridge under the sky
+    { from: new THREE.Vector3(40, 470, 470), to: new THREE.Vector3(32, 440, 430), aim: new THREE.Vector3(25, 120, -480) },
+    // from the north-west shoulder, close enough that the summit leaves frame
+    { from: new THREE.Vector3(-170, 150, -330), to: new THREE.Vector3(-140, 158, -360), aim: new THREE.Vector3(30, 230, -520) },
   ];
 
   const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
