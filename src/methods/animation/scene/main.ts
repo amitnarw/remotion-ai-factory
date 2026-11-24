@@ -25,6 +25,7 @@ import { buildCity } from "./city";
 import { buildBars } from "./bars";
 import type { BarsBlock } from "../bars-plan";
 import { cutsInSpan, shotIndexAt, type Span } from "../cuts";
+import { createFinish, type FinishOptions } from "./finish";
 
 interface SceneData {
   title: string;
@@ -42,6 +43,8 @@ interface SceneData {
   captionLook?: Parameters<typeof mountCaptions>[1];
   captionPlateFont?: Parameters<typeof mountCaptions>[2];
   captionsEnabled?: boolean;
+  /** Photographic finish for story stages; absent keeps the flat signed-off look. */
+  finish?: Partial<FinishOptions> & { shadows?: boolean };
 }
 
 interface RendererWindow extends Window {
@@ -61,6 +64,17 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.setClearColor("#0d2634");
 document.body.appendChild(renderer.domElement);
+
+// Story stages get the lens finish (bloom, vignette, grain); the data films
+// (depth, bars) keep the flat look their sign-off was based on.
+const finish =
+  data.recipe === "depth" || data.recipe === "bars"
+    ? null
+    : createFinish(renderer, window.innerWidth, window.innerHeight, data.finish ?? {});
+if (finish && data.finish?.shadows) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+}
 
 interface BuiltStage {
   scene: THREE.Scene;
@@ -146,7 +160,8 @@ w.renderAt = (t: number) => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   }
-  renderer.render(active.built.scene, camera);
+  if (finish) finish.render(active.built.scene, camera, t);
+  else renderer.render(active.built.scene, camera);
   hud?.update(t);
   layer?.update(t);
 };

@@ -308,7 +308,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#0b0807");
   // Thin warm haze: the far wall falls away, the near floor still reads.
-  scene.fog = new THREE.FogExp2("#2a1710", 0.0019);
+  scene.fog = new THREE.FogExp2("#2a1710", 0.0012);
 
   const camera = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.5, 2400);
   camera.position.set(CAMERA.start.x, CAMERA.start.y, CAMERA.start.z);
@@ -337,8 +337,18 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   shellGeo.computeVertexNormals();
   const shell = new THREE.Mesh(
     shellGeo,
-    new THREE.MeshLambertMaterial({ map: rock, color: "#4a3a30", side: THREE.BackSide, fog: true }),
+    new THREE.MeshStandardMaterial({
+      map: rock,
+      bumpMap: rock,
+      bumpScale: 3.2,
+      color: "#6b5648",
+      roughness: 0.94,
+      metalness: 0.02,
+      side: THREE.BackSide,
+      fog: true,
+    }),
   );
+  shell.receiveShadow = true;
   scene.add(shell);
 
   // A large floor: no edge can show at the bottom of the frame.
@@ -346,11 +356,16 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   floorGeo.rotateX(-Math.PI / 2);
   // Mostly dark albedo: the near floor is lit by a distant lake, so its own
   // colour has to carry the rock texture under the captions.
-  const floorMat = new THREE.MeshLambertMaterial({
-    map: floorTexture(41),
-    color: "#a08a72",
+  const floorTex = floorTexture(41);
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: floorTex,
+    bumpMap: floorTex,
+    bumpScale: 2.2,
+    color: "#b09a80",
     emissive: "#2b1c15",
     emissiveIntensity: 1,
+    roughness: 0.88,
+    metalness: 0.02,
     fog: true,
   });
   const floorMap = floorMat.map as THREE.Texture;
@@ -358,6 +373,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   floorMap.needsUpdate = true;
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.position.y = 0;
+  floor.receiveShadow = true;
   scene.add(floor);
 
   // A ceiling closes the top, so no sky or gap shows anywhere.
@@ -374,10 +390,22 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   const dropStalactite = (x: number, z: number, h: number, w: number) => {
     const cone = new THREE.Mesh(
       new THREE.ConeGeometry(w, h, 7),
-      new THREE.MeshLambertMaterial({ map: rock, color: "#3b2d26", emissive: "#1b100c", fog: true }),
+      new THREE.MeshStandardMaterial({
+        map: rock,
+        bumpMap: rock,
+        bumpScale: 1.4,
+        color: "#4b3a30",
+        emissive: "#1b100c",
+        roughness: 0.95,
+        metalness: 0.01,
+        flatShading: true,
+        fog: true,
+      }),
     );
     cone.rotation.x = Math.PI; // apex down
     cone.position.set(x, CEILING - h / 2, z);
+    cone.castShadow = true;
+    cone.receiveShadow = true;
     stalactites.add(cone);
   };
   for (let i = 0; i < 11; i++) {
@@ -506,6 +534,8 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     b.position.set(LAKE.x + Math.cos(a) * rad, s * 0.42, LAKE.z + Math.sin(a) * rad * 0.9);
     b.rotation.set(rub() * 3, rub() * 3, rub() * 3);
     b.scale.y = 0.55 + rub() * 0.4;
+    b.castShadow = true;
+    b.receiveShadow = true;
     rubble.add(b);
   }
   for (let i = 0; i < 7; i++) {
@@ -514,6 +544,8 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     b.position.set(-170 + rub() * 340, s * 0.4, -70 + rub() * 110);
     b.rotation.set(rub() * 3, rub() * 3, rub() * 3);
     b.scale.y = 0.5 + rub() * 0.4;
+    b.castShadow = true;
+    b.receiveShadow = true;
     rubble.add(b);
   }
   scene.add(rubble);
@@ -536,6 +568,8 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5 + Math.floor(ridgeSeed() * 3)), ridgeMat);
     m.position.set(x, h / 2 - 8, z);
     m.rotation.y = ridgeSeed() * Math.PI;
+    m.castShadow = true;
+    m.receiveShadow = true;
     scene.add(m);
   }
 
@@ -544,10 +578,16 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   // the roof so the chamber is not one hue. Decay 0: three.js r155+ uses
   // physical falloff, and a candela-scale point light in a 300-unit cave
   // lights nothing inside the frame.
-  const key = new THREE.PointLight("#ff7a2a", 2.4, 1600, 0);
+  const key = new THREE.PointLight("#ff7a2a", 1.15, 900, 0);
   key.position.set(LAKE.x, 34, LAKE.z);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 4;
+  key.shadow.camera.far = 1400;
+  key.shadow.bias = -0.0015;
+  key.shadow.radius = 3;
   scene.add(key);
-  const near = new THREE.PointLight("#ff9a50", 1.05, 900, 0);
+  const near = new THREE.PointLight("#ff9a50", 0.8, 900, 0);
   near.position.set(0, 110, 130);
   scene.add(near);
   // Cool sky over warm floor: the roof reads as cold rock against the melt.
@@ -579,9 +619,9 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     new THREE.PointsMaterial({
       map: soft,
       color: "#ffb35c",
-      size: 2.8,
+      size: 1.6,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.6,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -626,7 +666,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   const sprayMat = new THREE.PointsMaterial({
     map: soft,
     color: "#ffc178",
-    size: 4.5,
+    size: 2.4,
     sizeAttenuation: true,
     transparent: true,
     opacity: 0,

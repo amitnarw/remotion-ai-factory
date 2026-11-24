@@ -61,6 +61,9 @@ export function sceneDataFor(spec: ShotSpec): SceneData {
     })),
     captionLook: resolveCaptionStyle(spec.settings?.captions),
     captionsEnabled: spec.settings?.captions?.enabled !== false,
+    // The chamber is lit from the melt, so its geometry needs real shadows.
+    // Other stages keep their signed-off lighting until they are re-reviewed.
+    finish: stage.id === "interior" ? { shadows: true } : undefined,
   };
 }
 

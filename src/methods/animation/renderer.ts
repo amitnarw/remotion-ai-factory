@@ -52,6 +52,9 @@ export interface SceneData {
   captionPlateFont?: CaptionLook["font"];
   /** Whether the spec asks for captions at all (settings.captions.enabled !== false). */
   captionsEnabled?: boolean;
+  /** Lens finish for story stages (bloom, vignette, grain) and, when asked,
+   *  shadow maps. Absent means the defaults; `depth`/`bars` ignore it. */
+  finish?: { bloom?: number; bloomRadius?: number; bloomThreshold?: number; vignette?: number; grain?: number; exposure?: number; shadows?: boolean };
 }
 
 export interface RenderOptions {
