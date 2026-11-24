@@ -18,6 +18,8 @@ export interface BuiltSpaceScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Place (and lazily create) the camera for shot N. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
 const FOV = 36;
@@ -379,7 +381,7 @@ function captionShade(): THREE.Mesh {
   return mesh;
 }
 
-export function buildSpace(duration: number): BuiltSpaceScene {
+export function buildSpace(duration: number, cuts: number[] = []): BuiltSpaceScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#02030a");
 
@@ -423,14 +425,136 @@ export function buildSpace(duration: number): BuiltSpaceScene {
   const ashen = new THREE.HemisphereLight("#6c7690", "#10131c", 0.6);
   scene.add(ashen);
 
+  // ---- one visible event per shot ----------------------------------------
+  // shot 0: meteors streak across the field of stars; shot 1: the moon drifts
+  // in and its lit rim flares; shot 2: the sun swings, and the planet's
+  // day-night line sweeps visibly across the disc. All are dark at t=0.
+  const shotAt = (t: number) => {
+    let i = 0;
+    for (const c of cuts) if (t >= c) i++;
+    return i;
+  };
+  const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
+
+  const meteorTex = starSprite();
+  const meteors: THREE.Sprite[] = [];
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: meteorTex,
+        color: "#ffffff",
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    m.scale.set(9, 0.7, 1);
+    m.material.rotation = -0.38;
+    m.visible = false;
+    scene.add(m);
+    meteors.push(m);
+  }
+
+  const moonGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: starSprite(),
+      color: "#fff2dc",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  moonGlow.scale.set(16, 16, 1);
+  moonGlow.visible = false;
+  scene.add(moonGlow);
+
+  // ---- camera ------------------------------------------------------------
+  // One framing per shot, so no two shots of a film are the same picture:
+  // shot 0 is the approved orbit, shot 1 a close pass by the moon, shot 2 from
+  // beneath the planet, shot 3 a far wide with both bodies in frame, shot 4
+  // from the sun side into the shadowed limb, shot 5 from high above the ring.
+  // A longer film reuses a framing from further out, never the same place.
+  const shotCameras: THREE.PerspectiveCamera[] = [];
+  const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
+    { from: new THREE.Vector3(8, -31, 31), to: new THREE.Vector3(6, -27, 25), aim: new THREE.Vector3(0, 4, 0) },
+    { from: new THREE.Vector3(-36, 13, 64), to: new THREE.Vector3(-31, 12, 58), aim: new THREE.Vector3(0, 1, 0) },
+    { from: new THREE.Vector3(-58, 7, 8), to: new THREE.Vector3(-50, 6.4, 7), aim: new THREE.Vector3(0, 0, 0) },
+    { from: new THREE.Vector3(4, 47, 27), to: new THREE.Vector3(3, 42, 23), aim: new THREE.Vector3(0, 0, 0) },
+  ];
+  const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
+    if (shot === 0) {
+      const rig = spaceRig(t, duration);
+      camera.position.copy(rig.camera);
+      camera.lookAt(rig.target);
+      return camera;
+    }
+    const cam = shotCameras[shot] ?? (shotCameras[shot] = new THREE.PerspectiveCamera(FOV, 9 / 16, 1, 3000));
+    if (shot === 1) {
+      // The close pass has to follow the moon; it does.
+      const rig = spaceRig(t, duration);
+      cam.position.copy(rig.moon).add(new THREE.Vector3(3.4, 2.6, 8.2));
+      cam.lookAt(rig.moon);
+      return cam;
+    }
+    const k = Math.min(1, t / Math.max(1, duration));
+    const pose = POSES[(shot - 2) % POSES.length];
+    const cycle = Math.floor((shot - 2) / POSES.length);
+    cam.position.set(
+      pose.from.x + (pose.to.x - pose.from.x) * k + 18 * cycle,
+      pose.from.y + (pose.to.y - pose.from.y) * k - 9 * cycle,
+      pose.from.z + (pose.to.z - pose.from.z) * k + 14 * cycle,
+    );
+    cam.lookAt(pose.aim.x, pose.aim.y, pose.aim.z);
+    return cam;
+  };
+
   const update = (t: number) => {
     const rig = spaceRig(t, duration);
     camera.position.copy(rig.camera);
     camera.lookAt(rig.target);
-    sun.position.copy(rig.sun).multiplyScalar(200);
+
+    // ---- the event this shot opens with ----------------------------------
+    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
+    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const grow = 1 - (1 - Math.min(1, since / 1.4)) ** 3;
+
+    let sunDir = rig.sun.clone();
+    if (kind === 2) sunDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.4 * grow);
+    sun.position.copy(sunDir).multiplyScalar(200);
     planet.rotation.y = rig.spin;
     moon.position.copy(rig.moon);
     moon.rotation.y = t * 0.06;
+
+    // 1. Meteors: three streaks cross the upper sky on their own phase, in the
+    //    opening shot's frame.
+    const meteorOn = kind === 0;
+    for (const [i, m] of meteors.entries()) {
+      m.visible = meteorOn;
+      if (!meteorOn) continue;
+      const p = (t * 0.5 + i * 0.37) % 1;
+      m.position.set(
+        camera.position.x - 16 + p * 30 + i * 2,
+        camera.position.y + 13 - p * 11,
+        camera.position.z - 24,
+      );
+      (m.material as THREE.SpriteMaterial).opacity = 0.85 * Math.sin(Math.PI * p) * Math.min(1, grow * 2);
+      m.material.rotation = -0.5;
+    }
+
+    // 2. The moon drifts closer and its lit rim flares.
+    const moonOn = kind === 1;
+    moon.scale.setScalar(moonOn ? 1 + 0.45 * grow : 1);
+    moonGlow.visible = moonOn;
+    if (moonOn) {
+      moonGlow.position.copy(rig.moon);
+      moonGlow.scale.setScalar(MOON_R * 3.1 * (1 + 0.4 * grow));
+      (moonGlow.material as THREE.SpriteMaterial).opacity = 0.55 * grow;
+    }
 
     // The stars turn slowly and breathe a little, so the field is never still.
     sky.rotation.y = t * 0.006;
@@ -440,5 +564,5 @@ export function buildSpace(duration: number): BuiltSpaceScene {
   };
   update(0);
 
-  return { scene, camera, update };
+  return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
 }
