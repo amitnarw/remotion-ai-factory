@@ -194,7 +194,8 @@ frozen between cuts: the volcano sprays, bursts and throws a surge ring; the
 mountain's summit grows 104 units and stays grown, while rock and ice break
 off its face all through the film and land with dust and a shake; the city lights come on and
 traffic surges; the sea hands a swell and a gust along the water; the sky
-draws a veil, a flock and the gust's racing shadows; the moon drifts with a rim
+draws a veil, a flock and the gust's racing shadows, and a storm front with
+lightning crosses under every shot; the moon drifts with a rim
 flare while meteors cross. A film with no cuts (one line, an archived spec)
 gets none of these: the stage returns the single camera and the events stay off.
 

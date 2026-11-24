@@ -798,6 +798,37 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
   veil.visible = false;
   scene.add(veil);
 
+  // The storm front that never clears: a broad dark bank crossing the sky on a
+  // fixed loop, with a flash inside it. Unlike the three shot events this never
+  // stops, so every second of the film has a large thing moving.
+  const storm = new THREE.Mesh(
+    new THREE.PlaneGeometry(260, 100),
+    new THREE.MeshBasicMaterial({
+      map: cloudTexture(91),
+      color: "#222b35",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  storm.position.set(-220, 92, -360);
+  scene.add(storm);
+  const flash = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(246,250,255,1)", "rgba(206,226,255,0.65)", "rgba(186,212,255,0)"),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  flash.scale.set(16, 62, 1);
+  scene.add(flash);
+
   const birdTex = birdTexture();
   const flock: THREE.Sprite[] = [];
   const flockSeed = rng(619);
@@ -932,6 +963,17 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
     for (const s of shadows) {
       s.mesh.position.x = s.x + t * s.speed * rush;
     }
+
+    // The storm crosses every shot. It fades in at the opening frame and out at
+    // the end of each pass, and the flash is a short spike inside the bank.
+    const sp = (t % 6.5) / 6.5;
+    const stormOn = cuts.length > 0 ? Math.min(1, t / 0.6) : 0;
+    storm.position.x = -220 + sp * 540;
+    (storm.material as THREE.MeshBasicMaterial).opacity =
+      0.78 * stormOn * Math.pow(Math.sin(sp * Math.PI), 0.55);
+    flash.position.set(storm.position.x + 24, 78, -355);
+    const fp = (sp * 3) % 1;
+    (flash.material as THREE.SpriteMaterial).opacity = stormOn && fp < 0.09 ? 0.9 * (1 - fp / 0.09) : 0;
 
     // A faint breathing in the ground light keeps the lower band alive without
     // putting a bright object where the captions land.
