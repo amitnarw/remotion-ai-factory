@@ -18,10 +18,14 @@ export interface BuiltCityScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Place (and lazily create) the camera for shot N. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
 interface WindowLight {
   color: THREE.Color;
+  /** World x, so a shot can sweep the skyline left to right. */
+  x: number;
   phase: number;
   speed: number;
   switches: boolean;
@@ -123,7 +127,7 @@ function roofDeckTexture(seed: number): THREE.CanvasTexture {
   return tex;
 }
 
-export function buildCity(duration: number): BuiltCityScene {
+export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 9 / 16, 0.5, 2500);
   const sky = skySphere(scene, [
@@ -241,6 +245,7 @@ export function buildCity(duration: number): BuiltCityScene {
     transforms.push(matrix.matrix.clone());
     windows.push({
       color: new THREE.Color(litColors[Math.floor(rand() * litColors.length)]!).multiplyScalar(0.55 + rand() * 0.45),
+      x: px,
       phase: rand() * Math.PI * 2,
       speed: 0.35 + rand() * 0.45,
       switches: rand() < 0.24,
@@ -643,26 +648,82 @@ export function buildCity(duration: number): BuiltCityScene {
   scene.add(camera);
 
   const color = new THREE.Color();
+
+  // ---- one visible event per shot ----------------------------------------
+  // shot 0: every window comes up, as if the whole city stopped going dark;
+  // shot 1: the traffic surges under a rooftop-level view; shot 2: a wave of
+  // light runs across the skyline from left to right.
+  const shotAt = (t: number) => {
+    let i = 0;
+    for (const c of cuts) if (t >= c) i++;
+    return i;
+  };
+  const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
+
+  // ---- camera ------------------------------------------------------------
+  // Shot 0 is the approved aerial push. Five more framings keep a six-shot
+  // film from ever repeating a picture: rooftop west, steep above, rooftop
+  // east, a wide from the far south, and a wide from behind the west end.
+  const shotCameras: THREE.PerspectiveCamera[] = [];
+  const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
+    { from: new THREE.Vector3(-80, 38, -40), to: new THREE.Vector3(-66, 40, -54), aim: new THREE.Vector3(30, 92, -330) },
+    { from: new THREE.Vector3(100, 252, 90), to: new THREE.Vector3(92, 246, 78), aim: new THREE.Vector3(-26, 14, -300) },
+    { from: new THREE.Vector3(110, 41, -92), to: new THREE.Vector3(96, 43, -104), aim: new THREE.Vector3(-60, 94, -330) },
+    { from: new THREE.Vector3(300, 160, 216), to: new THREE.Vector3(288, 154, 200), aim: new THREE.Vector3(-40, 60, -300) },
+    { from: new THREE.Vector3(-262, 214, 180), to: new THREE.Vector3(-250, 208, 166), aim: new THREE.Vector3(0, 40, -320) },
+  ];
+
+  const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
+    if (shot === 0) return camera;
+    const cam = shotCameras[shot] ?? (shotCameras[shot] = new THREE.PerspectiveCamera(40, 9 / 16, 0.5, 2500));
+    const k = Math.min(1, t / Math.max(1, duration));
+    const pose = POSES[(shot - 1) % POSES.length];
+    const cycle = Math.floor((shot - 1) / POSES.length);
+    cam.position.set(
+      pose.from.x + (pose.to.x - pose.from.x) * k + 26 * cycle,
+      pose.from.y + (pose.to.y - pose.from.y) * k - 12 * cycle,
+      pose.from.z + (pose.to.z - pose.from.z) * k + 34 * cycle,
+    );
+    cam.lookAt(pose.aim.x, pose.aim.y, pose.aim.z);
+    return cam;
+  };
+
   const update = (t: number) => {
     const p = duration > 0 ? Math.max(0, Math.min(1, t / duration)) : 0;
     // Forward aerial movement plus a separate pan of the camera's aim.
     camera.position.set(-8 + p * 12, 96 + Math.sin(p * Math.PI) * 3, 160 - p * 20);
     camera.lookAt(-12 + p * 28, 40, -300);
+
+    // ---- the event this shot opens with ----------------------------------
+    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
+    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const grow = 1 - (1 - Math.min(1, since / 1.3)) ** 3;
+    const waveX = -520 + Math.min(1, since / 3.2) * 1100;
+
     for (let i = 0; i < windows.length; i++) {
       const w = windows[i]!;
       const on = !w.switches || Math.sin(t * w.speed + w.phase) > 0;
-      color.copy(w.color).multiplyScalar(on ? 1 : 0.07);
+      let level = on ? 1 : 0.07;
+      // 1. The lights stay on: every dark window comes up over the shot.
+      if (kind === 0) level = on ? 1 : 1 - 0.93 * (1 - grow);
+      // 3. A wave of light crosses the skyline.
+      else if (kind === 2) level = w.x < waveX ? 1 : on ? 1 : 0.06;
+      color.copy(w.color).multiplyScalar(level);
       windowMesh.setColorAt(i, color);
     }
     if (windowMesh.instanceColor) windowMesh.instanceColor.needsUpdate = true;
+
+    // 2. The traffic runs harder: every car covers its lane faster.
+    const rush = kind === 1 ? 2.4 : 1;
     for (const car of traffic) {
-      const u = ((car.offset + t * car.speed / car.span) % 1 + 1) % 1;
+      const u = ((car.offset + t * (car.speed * rush) / car.span) % 1 + 1) % 1;
       car.mesh.position[car.axis] = car.start + u * car.span;
     }
     for (const b of beacons) {
-      (b.sprite.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 1.6 + b.phase));
+      const blink = kind === 1 ? Math.sin(t * 3.4 + b.phase) : Math.sin(t * 1.6 + b.phase);
+      (b.sprite.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * (0.5 + 0.5 * blink);
     }
   };
   update(0);
-  return { scene, camera, update };
+  return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
 }
