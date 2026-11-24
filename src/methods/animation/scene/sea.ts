@@ -309,6 +309,23 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   spray.position.set(-6, 0.3, -25);
   scene.add(spray);
 
+  // One short, hard burst of white water per pass. The broken foam carries the
+  // motion; this is the single large change the event-amplitude row measures.
+  const crest = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(250,255,255,1)", "rgba(228,246,250,0.8)", "rgba(210,236,244,0)"),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  crest.scale.set(14, 5, 1);
+  crest.position.set(0, 0.5, -25);
+  scene.add(crest);
+
 
   // ---- the boat ----------------------------------------------------------
   const boat = buildBoat();
@@ -458,6 +475,8 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
     spray.position.set(-6 + sp * 12, 0.3, -25);
     (spray.material as THREE.SpriteMaterial).opacity =
       cuts.length > 0 ? 0.85 * Math.min(1, t / 0.5) * Math.pow(Math.sin(sp * Math.PI), 0.7) : 0;
+    const burst = Math.max(0, 1 - Math.abs(sp - 0.5) / 0.14);
+    (crest.material as THREE.SpriteMaterial).opacity = cuts.length > 0 ? 0.95 * burst * Math.min(1, t / 0.5) : 0;
 
     // ---- the event this shot opens with ----------------------------------
     const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
