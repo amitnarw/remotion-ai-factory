@@ -418,6 +418,29 @@ export function buildSpace(duration: number, cuts: number[] = []): BuiltSpaceSce
   const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_R, 96, 64), rockMaterial(moonTex.map, moonTex.bump, 2.2));
   scene.add(moon);
 
+  // A debris belt around the world. Without it the planet and the moon are two
+  // spheres in a black frame; with it there is a place around them, and the
+  // rocks move under every shot.
+  const BELT = 240;
+  const belt = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(1, 0),
+    new THREE.MeshStandardMaterial({ color: "#8a8e96", roughness: 1, flatShading: true }),
+    BELT,
+  );
+  const beltSeed = rng(7919);
+  const rockObj = new THREE.Object3D();
+  const rocks: Array<{ radius: number; angle: number; height: number; size: number; speed: number }> = [];
+  for (let i = 0; i < BELT; i++) {
+    rocks.push({
+      radius: 12 + beltSeed() * 13,
+      angle: beltSeed() * Math.PI * 2,
+      height: (beltSeed() - 0.5) * 4.2,
+      size: 0.055 + beltSeed() * 0.19,
+      speed: 0.035 + beltSeed() * 0.05,
+    });
+  }
+  scene.add(belt);
+
   // ---- light: one hard sun, and only a trace of ashen fill ---------------
   const sun = new THREE.DirectionalLight("#fff4e4", 2.2);
   sun.target.position.set(0, 0, 0);
@@ -472,6 +495,21 @@ export function buildSpace(duration: number, cuts: number[] = []): BuiltSpaceSce
   moonGlow.scale.set(16, 16, 1);
   moonGlow.visible = false;
   scene.add(moonGlow);
+
+  const flare = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: starSprite(),
+      color: "#fff6e2",
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  flare.scale.set(30, 30, 1);
+  scene.add(flare);
 
   // ---- camera ------------------------------------------------------------
   // One framing per shot, so no two shots of a film are the same picture:
@@ -529,6 +567,25 @@ export function buildSpace(duration: number, cuts: number[] = []): BuiltSpaceSce
     planet.rotation.y = rig.spin;
     moon.position.copy(rig.moon);
     moon.rotation.y = t * 0.06;
+
+    // The belt turns on its own clock, so every shot opens on moving rock.
+    for (let i = 0; i < BELT; i++) {
+      const r = rocks[i]!;
+      const a = r.angle + t * r.speed;
+      rockObj.position.set(Math.cos(a) * r.radius, r.height, Math.sin(a) * r.radius);
+      rockObj.scale.setScalar(r.size);
+      rockObj.rotation.set(a, a * 1.3, a * 0.7);
+      rockObj.updateMatrix();
+      belt.setMatrixAt(i, rockObj.matrix);
+    }
+    belt.instanceMatrix.needsUpdate = true;
+
+    // A flare at the sun's shoulder brightens under every framing, and swells
+    // in the shot where the terminator swings.
+    flare.position.copy(sunDir).multiplyScalar(110);
+    const fp = 1 - (t % 2.8) / 2.8;
+    flare.scale.setScalar(30 + 22 * fp + (kind === 2 ? 26 * grow : 0));
+    (flare.material as THREE.SpriteMaterial).opacity = 0.28 + 0.36 * fp + (kind === 2 ? 0.3 * grow : 0);
 
     // 1. Meteors: three streaks cross the upper sky on their own phase, in the
     //    opening shot's frame.
