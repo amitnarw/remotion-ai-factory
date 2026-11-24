@@ -1,5 +1,5 @@
 /**
- * scene/landscape.ts ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the `landscape` stage: high ground, one aerial pass.
+ * scene/landscape.ts — the `landscape` stage: high ground, one aerial pass.
  *
  * Built for "how tall can a mountain grow?": a dominant snow peak behind a
  * near shoulder, two lower summits, haze in the valley, and a dark foreground
