@@ -17,6 +17,8 @@ export interface BuiltSkyScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Place (and lazily create) the camera for shot N. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
 const FOV = 38;
@@ -352,7 +354,26 @@ function tuft(h: number, mat: THREE.Material): THREE.Group {
   return group;
 }
 
-export function buildSky(duration: number): BuiltSkyScene {
+/** A bird: two short strokes, drawn dark, so a flock reads at distance. */
+function birdTexture(): THREE.CanvasTexture {
+  const s = 64;
+  const c = document.createElement("canvas");
+  c.width = c.height = s;
+  const x = c.getContext("2d")!;
+  x.strokeStyle = "rgba(32,39,33,0.92)";
+  x.lineWidth = 5;
+  x.lineCap = "round";
+  x.beginPath();
+  x.moveTo(6, 40);
+  x.quadraticCurveTo(20, 22, 32, 36);
+  x.quadraticCurveTo(44, 22, 58, 40);
+  x.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog("#cdd9c8", 130, 720);
 
@@ -751,6 +772,93 @@ export function buildSky(duration: number): BuiltSkyScene {
   };
   look(camera);
 
+  // ---- one visible event per shot ----------------------------------------
+  // shot 0: a cloud bank slides across the sun and the meadow dims; shot 1: a
+  // flock crosses the sky; shot 2: a gust drags the cloud shadows across the
+  // meadow. Nothing shows at t=0, so the approved first frame is unchanged.
+  const shotAt = (t: number) => {
+    let i = 0;
+    for (const c of cuts) if (t >= c) i++;
+    return i;
+  };
+  const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
+
+  const veil = new THREE.Mesh(
+    new THREE.PlaneGeometry(150, 60),
+    new THREE.MeshBasicMaterial({
+      map: cloudTexture(63),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  veil.position.set(10, 58, -318);
+  veil.visible = false;
+  scene.add(veil);
+
+  const birdTex = birdTexture();
+  const flock: THREE.Sprite[] = [];
+  const flockSeed = rng(619);
+  for (let i = 0; i < 11; i++) {
+    const bird = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: birdTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    bird.scale.set(2.2, 1.4, 1);
+    bird.visible = false;
+    const row = i % 4;
+    bird.position.set(-40 + flockSeed() * 30, 40 + row * 4 + flockSeed() * 3, -240 - row * 18);
+    scene.add(bird);
+    flock.push(bird);
+  }
+
+  // ---- camera ------------------------------------------------------------
+  // Shot 0 is the approved lateral drift and crane. Shot 1 looks up the meadow
+  // into the sun; shot 2 is a high view down the path to the horizon.
+  const shotCameras: THREE.PerspectiveCamera[] = [];
+  const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
+    { from: new THREE.Vector3(CAM.x, CAM.y, CAM.z), to: new THREE.Vector3(CAM.x + 1.1, CAM.y + 0.14, CAM.z), aim: new THREE.Vector3(CAM.x + 0.7, CAM.y + yawX * 90, -90) },
+    // low in the meadow, the sun in the upper frame
+    { from: new THREE.Vector3(3.2, 1.3, -5.5), to: new THREE.Vector3(4.4, 1.5, -8), aim: new THREE.Vector3(-22, 58, -330) },
+    // high on the hill, down the path to the far ridge
+    { from: new THREE.Vector3(24, 21, -6), to: new THREE.Vector3(20, 19.5, -12), aim: new THREE.Vector3(-8, 4, -260) },
+    // from behind the near copse, across the open meadow
+    { from: new THREE.Vector3(-17, 4.6, -34), to: new THREE.Vector3(-14, 4.8, -40), aim: new THREE.Vector3(22, 20, -300) },
+    // high and wide from the left, the whole meadow under the sun
+    { from: new THREE.Vector3(-38, 44, -18), to: new THREE.Vector3(-32, 40, -26), aim: new THREE.Vector3(12, 2, -290) },
+    // low on the path, looking up the rise into the light
+    { from: new THREE.Vector3(1.4, 1.0, -13), to: new THREE.Vector3(0.6, 1.1, -16), aim: new THREE.Vector3(-10, 30, -280) },
+  ];
+
+  const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
+    const cam = shotCameras[shot] ?? (shotCameras[shot] = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.1, 2000));
+    const pose = POSES[shot % POSES.length];
+    const cycle = Math.floor(shot / POSES.length);
+    if (shot === 0) {
+      const drift = keys(t, [[0, -0.9], [duration * 0.55, 0.4], [duration, 1.1]], (x) => x);
+      const crane = keys(t, [[0, 0], [duration * 0.5, 0.34], [duration, 0.14]], (x) => x);
+      cam.position.set(CAM.x + drift, CAM.y + crane, CAM.z);
+      look(cam);
+      return cam;
+    }
+    const k = Math.min(1, t / Math.max(1, duration));
+    cam.position.set(
+      pose.from.x + (pose.to.x - pose.from.x) * k + 16 * cycle,
+      pose.from.y + (pose.to.y - pose.from.y) * k + 6 * cycle,
+      pose.from.z + (pose.to.z - pose.from.z) * k + 22 * cycle,
+    );
+    cam.lookAt(pose.aim.x - 14 * cycle, pose.aim.y, pose.aim.z);
+    return cam;
+  };
+
   const update = (t: number) => {
     // Two deliberate moves: a lateral drift and a slow crane up. The horizon
     // stays fixed in frame, as in the sea stage.
@@ -777,18 +885,60 @@ export function buildSky(duration: number): BuiltSkyScene {
     halo.scale.set(haloSize, haloSize, 1);
     horizonGlow.position.x = sunX * 0.8;
 
+    // ---- the event this shot opens with ----------------------------------
+    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
+    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const grow = 1 - (1 - Math.min(1, since / 1.4)) ** 3;
+
+    // 1. A cloud bank crosses the sun: the light drops, then returns.
+    const veilOn = kind === 0;
+    veil.visible = veilOn;
+    if (veilOn) {
+      const p = Math.min(1, since / 5);
+      veil.position.x = sunX + 74 - p * 150;
+      (veil.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.min(1, grow * 2);
+      const dim = 1 - 0.5 * Math.max(0, 1 - Math.abs(veil.position.x - sunX) / 40);
+      (core.material as THREE.SpriteMaterial).opacity = dim;
+      (halo.material as THREE.SpriteMaterial).opacity = 0.55 * dim;
+      horizonGlow.material.opacity = 0.75 * dim;
+    } else {
+      (core.material as THREE.SpriteMaterial).opacity = 1;
+      (halo.material as THREE.SpriteMaterial).opacity = 1;
+      horizonGlow.material.opacity = 1;
+    }
+
+    // 2. A flock crosses the sky, rising as it goes.
+    const flockOn = kind === 1;
+    for (const [i, bird] of flock.entries()) {
+      bird.visible = flockOn;
+      if (!flockOn) continue;
+      const p = Math.min(1, since / 6);
+      bird.position.set(
+        -54 + p * 118 + (i % 4) * 2.6 + Math.sin(i * 2.1) * 2,
+        34 + p * 16 + Math.floor(i / 4) * 3.2 + Math.sin(t * 2.6 + i) * 0.5,
+        bird.position.z,
+      );
+      (bird.material as THREE.SpriteMaterial).opacity = 0.9 * Math.min(1, grow * 2) * (1 - Math.pow(p, 3));
+      bird.scale.set(2.2 + Math.sin(t * 7 + i) * 0.35, 1.4, 1);
+    }
+
+    // 3. A gust: the cloud shadows race across the meadow, and the grasses
+    //    lean with them.
+    const gust = kind === 2 ? Math.min(1, since / 1.2) : 0;
+    const rush = kind === 2 ? 5 : 1;
     for (const c of layers) {
-      c.mesh.position.x = c.x + t * c.speed;
+      c.mesh.position.x = c.x + t * c.speed * rush;
     }
     for (const s of shadows) {
-      s.mesh.position.x = s.x + t * s.speed;
+      s.mesh.position.x = s.x + t * s.speed * rush;
     }
 
     // A faint breathing in the ground light keeps the lower band alive without
     // putting a bright object where the captions land.
     apronMat.opacity = 0.92 + 0.06 * Math.sin(t * 0.7);
+    if (gust > 0) apronMat.opacity += 0.03 * gust;
   };
   update(0);
 
-  return { scene, camera, update };
+  return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
 }
