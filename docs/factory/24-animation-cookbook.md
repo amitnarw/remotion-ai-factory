@@ -572,14 +572,16 @@ The stills are the cheap loop — look at them before paying for the clip.
       `registry.test.ts:84` failure).
 - [x] The plan named the stage and the review showed it (label, summary and
       `why`) before anyone pressed Approve — `23-visual-methods.md` §15.14.
-- [ ] `METHOD_INFO.animation.available` back to `true` — held while `sky`, `city`
-      and `bars` are reworked and reviewed (`23-visual-methods.md` §15.22).
+- [x] `METHOD_INFO.animation.available` is `true` — the reworked `sky`, `city`
+      and `bars` art was signed off on 2026-11-24 (`23-visual-methods.md`
+      §15.22).
 
 The sea and depth gates were measured on 2026-11-23; on 2026-11-24 all eight
 coverage films were planned or specced and re-gated on this tree, including the
-sea, depth and bars films. The card was taken back the same day it first appeared
+sea, depth and bars films. The card was taken back once before it was ready
 (`0c6be64`): shipping the sea for an unrelated story is not a gate result, it is
-the wrong picture. See §15.
+the wrong picture. It was taken back again after the picture review, and returned
+after the three stages were rebuilt and signed off. See §15.
 
 ---
 
@@ -592,6 +594,6 @@ the wrong picture. See §15.
   Trends and maps are not built; add one only when a film asks for it.
 - Eight stages exist: `sea`, `sky`, `landscape`, `space`, `city`, `interior`
   and the data films (`depth`, `bars`). A plan with no `spec.data` and no
-  `animation.stage` is refused — the old fallback is gone. The card stays off
-  until the reworked `sky`, `city` and `bars` pictures are signed off
+  `animation.stage` is refused — the old fallback is gone. The card is on, with
+  the reworked `sky`, `city` and `bars` pictures signed off on 2026-11-24
   (`23-visual-methods.md` §15.22).
