@@ -309,18 +309,46 @@ function jetTexture(): THREE.CanvasTexture {
  */
 function surgeTexture(): THREE.CanvasTexture {
   const n = 256;
+  const mid = n / 2;
   const c = document.createElement("canvas");
   c.width = c.height = n;
   const x = c.getContext("2d")!;
-  const g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  const r = rng(881);
+  // A continuous faint band, so the crest still reads as one wave.
+  const g = x.createRadialGradient(mid, mid, 0, mid, mid, mid);
   g.addColorStop(0, "rgba(255,120,30,0)");
-  g.addColorStop(0.45, "rgba(255,130,36,0.05)");
-  g.addColorStop(0.68, "rgba(255,150,48,0.22)");
-  g.addColorStop(0.82, "rgba(255,214,150,0.8)");
-  g.addColorStop(0.93, "rgba(255,140,44,0.26)");
+  g.addColorStop(0.45, "rgba(255,130,36,0.04)");
+  g.addColorStop(0.68, "rgba(255,150,48,0.16)");
+  g.addColorStop(0.82, "rgba(255,206,140,0.46)");
+  g.addColorStop(0.93, "rgba(255,140,44,0.2)");
   g.addColorStop(1, "rgba(255,110,26,0)");
   x.fillStyle = g;
   x.fillRect(0, 0, n, n);
+  // Broken froth thrown ahead of the wave. Without it an expanding disc reads
+  // as a hoop someone drew on the melt.
+  x.lineCap = "round";
+  let ang = 0;
+  while (ang < Math.PI * 2) {
+    const span = 0.04 + r() * 0.2;
+    const rad = mid * (0.8 + r() * 0.07);
+    const w = mid * (0.006 + r() * 0.018);
+    x.strokeStyle = `rgba(255,${190 + Math.round(r() * 50)},${118 + Math.round(r() * 70)},${0.2 + r() * 0.4})`;
+    x.lineWidth = w;
+    x.beginPath();
+    x.arc(mid, mid, rad, ang, ang + span);
+    x.stroke();
+    ang += span + 0.012 + r() * 0.11;
+  }
+  // Droplets flung clear of the crest.
+  for (let i = 0; i < 90; i++) {
+    const a = r() * Math.PI * 2;
+    const rad = mid * (0.72 + r() * 0.26);
+    const s = 0.6 + r() * 2.2;
+    x.fillStyle = `rgba(255,220,170,${0.15 + r() * 0.4})`;
+    x.beginPath();
+    x.arc(mid + Math.cos(a) * rad, mid + Math.sin(a) * rad, s, 0, Math.PI * 2);
+    x.fill();
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -677,10 +705,40 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   lakeGeo.rotateX(-Math.PI / 2);
   const lake = new THREE.Mesh(
     lakeGeo,
-    new THREE.MeshBasicMaterial({ map: lava, toneMapped: false, fog: false, side: THREE.DoubleSide }),
+    // Emissive carries the melt, but it is a lit surface: a standard material
+    // with a broad specular response lets the key light lay a moving sheen
+    // across the crust. A basic material read as a glowing printed sheet.
+    new THREE.MeshStandardMaterial({
+      map: lava,
+      emissiveMap: lava,
+      emissive: "#ffffff",
+      emissiveIntensity: 1.55,
+      color: "#0a0605",
+      roughness: 0.52,
+      metalness: 0.02,
+    }),
   );
   lake.position.set(LAKE.x, 2, LAKE.z);
+  lake.receiveShadow = true;
   scene.add(lake);
+
+  // The melt's own light, added on top of the lit surface. A standard material
+  // alone is tone-mapped, which pulls the seams down to dull red; this layer
+  // keeps them hot enough for the finish pass to bloom, while the layer below
+  // still answers the lights.
+  const lakeGlow = new THREE.Mesh(
+    lakeGeo,
+    new THREE.MeshBasicMaterial({
+      map: lava,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  lakeGlow.position.set(LAKE.x, 2.5, LAKE.z);
+  scene.add(lakeGlow);
 
   // A hot shore line where the crust meets the rock.
   const rimGeo = new THREE.ShapeGeometry(
@@ -693,7 +751,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     new THREE.MeshBasicMaterial({
       color: "#ff8a2e",
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.04,
       toneMapped: false,
       side: THREE.DoubleSide,
       fog: false,
@@ -760,9 +818,12 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     b.position.set(LAKE.x + Math.cos(a) * rad, s * 0.42, LAKE.z + Math.sin(a) * rad * 0.9);
     b.rotation.set(rub() * 3, rub() * 3, rub() * 3);
     b.scale.y = 0.55 + rub() * 0.4;
-    // Nothing on the near shore: at close range a dark block there reads as a
-    // blob sitting on the lens rather than as rock for scale.
+    // Nothing near the two low lenses: at close range a dark block there reads
+    // as a black polygon sitting on the picture, not as rock for scale.
     if (b.position.z > -100) continue;
+    if (Math.hypot(b.position.x + 104, b.position.z + 54) < 84) continue;
+    if (Math.hypot(b.position.x + 110, b.position.z + 57) < 84) continue;
+    if (Math.hypot(b.position.x - 96, b.position.z + 26) < 84) continue;
     b.castShadow = true;
     b.receiveShadow = true;
     rubble.add(b);
@@ -804,9 +865,15 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   // ---- the far side ------------------------------------------------------
   // Broken basalt columns across the back of the chamber. They give the wall
   // above the water a silhouette instead of leaving it as flat dark.
-  const ridgeMat = new THREE.MeshLambertMaterial({
-    color: "#2a1e18",
-    emissive: "#1a110c",
+  const ridgeMat = new THREE.MeshStandardMaterial({
+    map: rock,
+    bumpMap: rock,
+    bumpScale: 1.8,
+    color: "#705748",
+    emissive: "#2a170e",
+    emissiveIntensity: 0.55,
+    roughness: 0.96,
+    metalness: 0.02,
     fog: true,
     flatShading: true,
   });
@@ -818,9 +885,10 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     // Further back and lower than the first pass: from a low camera a 170-unit
     // cone 160 units away filled half the frame as a flat grey wedge.
     const z = -300 + ridgeSeed() * 40;
-    const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5 + Math.floor(ridgeSeed() * 3)), ridgeMat);
-    m.position.set(x, h / 2 - 8, z);
-    m.rotation.y = ridgeSeed() * Math.PI;
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), ridgeMat);
+    m.position.set(x, h * 0.42 - 8, z);
+    m.scale.set(w, h, w * 0.85);
+    m.rotation.set(ridgeSeed() * 0.6, ridgeSeed() * 3, ridgeSeed() * 0.5);
     m.castShadow = false;
     m.receiveShadow = true;
     scene.add(m);
@@ -831,7 +899,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   // the roof so the chamber is not one hue. Decay 0: three.js r155+ uses
   // physical falloff, and a candela-scale point light in a 300-unit cave
   // lights nothing inside the frame.
-  const key = new THREE.PointLight("#ff7a2a", 1.15, 900, 0);
+  const key = new THREE.PointLight("#ff7a2a", 1.45, 900, 0);
   key.position.set(LAKE.x, 34, LAKE.z);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -843,11 +911,14 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   key.shadow.normalBias = 2.2;
   key.shadow.radius = 4;
   scene.add(key);
-  const near = new THREE.PointLight("#ff9a50", 0.8, 900, 0);
-  near.position.set(0, 110, 130);
+  const near = new THREE.PointLight("#ff9a50", 0.55, 900, 0);
+  near.position.set(0, 150, 150);
   scene.add(near);
   // Cool sky over warm floor: the roof reads as cold rock against the melt.
   scene.add(new THREE.HemisphereLight("#6a6478", "#391d10", 1.5));
+  // A little ambient keeps the far rock off pure black. Without it the walls
+  // carry only their cracks and the chamber reads as a pond in the void.
+  scene.add(new THREE.AmbientLight("#402a20", 0.55));
   const rimLight = new THREE.DirectionalLight("#8fa6c6", 1.1);
   rimLight.position.set(220, 320, 160);
   scene.add(rimLight);
@@ -1001,7 +1072,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     }),
   );
   splash.position.set(LAKE.x + 8, 26, LAKE.z + 4);
-  splash.scale.set(40, 28, 1);
+  splash.scale.set(30, 20, 1);
   scene.add(splash);
 
   // The fountain's foot: a bright ring flat on the melt, so the jet has a thing
@@ -1038,8 +1109,8 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
       fog: false,
     }),
   );
-  column.position.set(LAKE.x + 8, 114, LAKE.z + 4);
-  column.scale.set(42, 214, 1);
+  column.position.set(LAKE.x + 8, 52, LAKE.z + 4);
+  column.scale.set(26, 96, 1);
   column.visible = false;
   scene.add(column);
 
@@ -1084,13 +1155,13 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
       to: new THREE.Vector3(CAMERA.end.x, CAMERA.end.y, CAMERA.end.z),
       aim: AIM.clone(),
     },
-    // 2. from over the near shore: the melt fills the lower half, the far wall
-    //    and the heat falling down it fill the rest
-    { from: new THREE.Vector3(58, 54, 26), to: new THREE.Vector3(42, 46, -6), aim: new THREE.Vector3(-6, 12, -160) },
+    // 2. low on the right bank, the wall and the falling heat above the melt
+    { from: new THREE.Vector3(96, 24, -26), to: new THREE.Vector3(78, 21, -56), aim: new THREE.Vector3(-20, 40, -200) },
     // 3. low from the left bank, across the melt toward the falling heat
     { from: new THREE.Vector3(-128, 44, -66), to: new THREE.Vector3(-104, 38, -96), aim: new THREE.Vector3(10, 16, -176) },
-    // 4. high crane above the lake, looking down into it
-    { from: new THREE.Vector3(164, 212, -46), to: new THREE.Vector3(124, 186, -18), aim: new THREE.Vector3(0, 0, -150) },
+    // 4. down at the waterline on the left, the fountain centred and the ash
+    //    climbing out of frame
+    { from: new THREE.Vector3(-116, 22, -44), to: new THREE.Vector3(-104, 19, -70), aim: new THREE.Vector3(8, 44, -150) },
     // 5. side-on from the left wall, the lake seen edge to edge
     { from: new THREE.Vector3(-214, 54, -118), to: new THREE.Vector3(-172, 62, -172), aim: new THREE.Vector3(30, 16, -140) },
     // 6. close over the melt, the far wall behind it
@@ -1163,9 +1234,9 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     //    above alike.
     const emitters =
       kind === 0
-        ? [{ x: LAKE.x + 8, z: LAKE.z + 4, delay: 0, peak: 74, spread: 11 }]
+        ? [{ x: LAKE.x + 8, z: LAKE.z + 4, delay: 0, peak: 46, spread: 12 }]
         : kind === 1
-          ? [-46, 0, 46].map((dx, i) => ({ x: LAKE.x + dx, z: LAKE.z - 34, delay: i * 0.22, peak: 46, spread: 9 }))
+          ? [-46, 0, 46].map((dx, i) => ({ x: LAKE.x + dx, z: LAKE.z - 34, delay: i * 0.22, peak: 32, spread: 10 }))
           : [];
     spray.visible = emitters.length > 0;
     if (emitters.length > 0) {
@@ -1196,25 +1267,25 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
         // Fast at the foot and at the crest, slow at the apex: the streak is
         // longest where the melt is moving most.
         const fast = Math.abs(1 - 2 * age);
-        const len = (7 + 13 * j.height) * (0.45 + 0.9 * fast);
-        j.sprite.scale.set(3 + 2.6 * j.height, len, 1);
-        jm.opacity = (0.26 + 0.34 * fast) * grow * Math.min(1, age / 0.05);
+        const len = (16 + 30 * j.height) * (0.45 + 0.9 * fast);
+        j.sprite.scale.set(1.8 + 1.5 * j.height, len, 1);
+        jm.opacity = (0.2 + 0.3 * fast) * grow * Math.min(1, age / 0.05);
       }
       splash.visible = true;
       // The glow belongs at the jet's foot, not at the middle of the lake.
       const foot = emitters[0]!;
       splash.position.set(foot.x, 26, foot.z);
-      (splash.material as THREE.SpriteMaterial).opacity = 0.45 * grow;
+      (splash.material as THREE.SpriteMaterial).opacity = 0.3 * grow;
       // A bright ring at the jet's foot, growing as the spray spreads.
       impact.visible = true;
       impact.position.set(foot.x, 3, foot.z);
-      const is = 9 + 32 * Math.min(1, since / 0.7);
+      const is = 6 + 20 * Math.min(1, since / 0.7);
       impact.scale.set(is, is, 1);
-      (impact.material as THREE.MeshBasicMaterial).opacity = 0.32 * grow;
+      (impact.material as THREE.MeshBasicMaterial).opacity = 0.24 * grow;
       column.visible = kind === 0;
       if (column.visible) {
-        column.position.set(emitters[0]!.x, 114, emitters[0]!.z);
-        (column.material as THREE.SpriteMaterial).opacity = 0.55 * grow;
+        column.position.set(emitters[0]!.x, 52, emitters[0]!.z);
+        (column.material as THREE.SpriteMaterial).opacity = 0.34 * grow;
       }
     } else {
       splash.visible = false;

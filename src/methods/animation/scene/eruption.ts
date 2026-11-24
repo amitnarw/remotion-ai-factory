@@ -24,9 +24,11 @@ function ashPuff(seed: number): THREE.CanvasTexture {
   const x = c.getContext("2d")!;
   const r = rng(seed);
   const g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, "rgba(58,44,38,0.85)");
-  g.addColorStop(0.45, "rgba(42,32,28,0.5)");
-  g.addColorStop(1, "rgba(30,24,22,0)");
+  // Pale: the material's colour and opacity decide how dark the ash is. A dark
+  // texture multiplied by a dark colour and an opacity left nothing visible.
+  g.addColorStop(0, "rgba(236,226,216,0.9)");
+  g.addColorStop(0.45, "rgba(214,202,192,0.55)");
+  g.addColorStop(1, "rgba(190,178,170,0)");
   x.fillStyle = g;
   x.fillRect(0, 0, size, size);
   // Ragged edges: without them the puffs read as clean circles.
@@ -58,7 +60,7 @@ function ashPuff(seed: number): THREE.CanvasTexture {
  */
 export function makeAshColumn(o: { centre: { x: number; z: number }; ceiling: number }): AshColumn {
   const object = new THREE.Group();
-  const COUNT = 16;
+  const COUNT = 22;
   const seed = rng(4409);
   const tex = ashPuff(313);
   const parcels: {
@@ -71,10 +73,10 @@ export function makeAshColumn(o: { centre: { x: number; z: number }; ceiling: nu
     drift: number;
   }[] = [];
   for (let i = 0; i < COUNT; i++) {
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
         map: tex,
-        color: "#6b5546",
+        color: "#ffffff",
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -88,7 +90,7 @@ export function makeAshColumn(o: { centre: { x: number; z: number }; ceiling: nu
       speed: 0.055 + seed() * 0.03,
       angle: seed() * Math.PI * 2,
       spin: (seed() - 0.5) * 0.7,
-      size: 46 + seed() * 54,
+      size: 20 + seed() * 26,
       drift: 0.55 + seed() * 0.9,
     });
   }
@@ -101,15 +103,19 @@ export function makeAshColumn(o: { centre: { x: number; z: number }; ceiling: nu
       const spread = 0.35 + age * 1.15;
       const a = p.angle + t * 0.06 * p.spin;
       p.sprite.position.set(
-        o.centre.x + Math.cos(a) * (10 + age * 46) + age * 34 * p.drift,
+        o.centre.x + Math.cos(a) * (8 + age * 26) + age * 26 * p.drift,
         18 + rise,
-        o.centre.z + Math.sin(a) * (10 + age * 40) - age * 18 * p.drift,
+        o.centre.z + Math.sin(a) * (8 + age * 22) - age * 14 * p.drift,
       );
       const s = p.size * spread * (1 + heat * 0.22);
       p.sprite.scale.set(s, s * 0.9, 1);
+      // Lit from below by the melt, cooling as it climbs: a column of one flat
+      // grey read as a fog bank hanging in the dark.
+      const warm = Math.max(0, 1 - age / 0.32);
+      p.sprite.material.color.setRGB(0.22 + 0.44 * warm, 0.19 + 0.32 * warm, 0.17 + 0.18 * warm);
       // Fade in over the first tenth, out over the last third.
       const fade = Math.min(1, age / 0.12) * (1 - clamp01((age - 0.55) / 0.45));
-      p.sprite.material.opacity = (0.42 + heat * 0.14) * fade;
+      p.sprite.material.opacity = (0.24 + heat * 0.1) * fade;
     }
   };
   update(0);

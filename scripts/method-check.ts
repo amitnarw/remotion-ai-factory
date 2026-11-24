@@ -21,7 +21,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { sceneDataFor } from "../src/methods/animation";
 import { ffmpegBin, renderAnimation, stillsAnimation } from "../src/methods/animation/renderer";
-import { allCuts, cuesFor, shotMidpoints, spansFor } from "../src/methods/animation/cuts";
+import { allCuts, cuesFor, shotBounds, shotMidpoints, spansFor } from "../src/methods/animation/cuts";
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
 import { masterAudio, MASTER_LUFS, MASTER_TRUE_PEAK } from "../src/generator/audio-master";
 import { resolveAudio } from "../src/generator/audio-resolve";
@@ -113,6 +113,67 @@ function rasterDiff(a: number[], b: number[]): number {
   for (let i = 0; i < n; i++) sum += Math.abs(a[i] - b[i]);
   return sum / n;
 }
+
+/** The rendered clip as small grayscale frames, decoded at its own frame rate. */
+function clipRasters(file: string, fps: number, n: number): number[][] {
+  const r = spawnSync(
+    ffmpegBin(),
+    ["-v", "error", "-i", file, "-vf", `fps=${fps},scale=${n}:${n}:flags=area,format=gray`, "-f", "rawvideo", "-"],
+    { maxBuffer: 512 * 1024 * 1024 },
+  );
+  if (r.status !== 0) return [];
+  const buf = r.stdout as Buffer;
+  const size = n * n;
+  const frames: number[][] = [];
+  for (let o = 0; o + size <= buf.length; o += size) frames.push(Array.from(buf.subarray(o, o + size)));
+  return frames;
+}
+
+/** How much of the frame the picture moves between two frames, mean /255. */
+function frameStep(a: number[], b: number[]): number {
+  return rasterDiff(a, b);
+}
+
+/**
+ * Detail in the outer ring of the frame: the largest block standard deviation
+ * among the eight blocks around the centre. A subject floating in black scores
+ * near zero; a lit place with a floor, walls and something above the horizon
+ * scores in the tens.
+ */
+function outerDetail(frame: number[], n: number): number {
+  const b = Math.floor(n / 3);
+  let best = 0;
+  for (let by = 0; by < 3; by++) {
+    for (let bx = 0; bx < 3; bx++) {
+      if (bx === 1 && by === 1) continue;
+      let sum = 0;
+      let sum2 = 0;
+      let k = 0;
+      for (let y = by * b; y < (by + 1) * b; y++) {
+        for (let x = bx * b; x < (bx + 1) * b; x++) {
+          const v = frame[y * n + x]!;
+          sum += v;
+          sum2 += v * v;
+          k++;
+        }
+      }
+      const mean = sum / k;
+      const std = Math.sqrt(Math.max(0, sum2 / k - mean * mean));
+      if (std > best) best = std;
+    }
+  }
+  return best;
+}
+
+/**
+ * Picture rows that need the finished film, not stills: every shot has to move
+ * under its own power (a dolly alone never cracks a threshold), the hero event
+ * has to change a real part of the frame, and every shot has to contain a
+ * place, not a subject on black.
+ */
+const HERO_MOTION_MIN = 1.6;
+const EVENT_AMPLITUDE_MIN = 3.2;
+const WORLD_DETAIL_MIN = 7;
 
 async function main() {
   const loaded = await specForRun();
@@ -270,6 +331,49 @@ async function main() {
   rows.push({ check: "integrated", value: loud.lufs === null ? "unmeasurable" : `${loud.lufs.toFixed(1)} LUFS (target ${MASTER_LUFS})`, ok: lufsOk });
   rows.push({ check: "true peak", value: loud.truePeakDb === null ? "unmeasurable" : `${loud.truePeakDb.toFixed(1)} dBTP (ceiling ${MASTER_TRUE_PEAK})`, ok: peakOk });
   rows.push({ check: "size", value: `${sizeMb.toFixed(2)} MB`, ok: sizeMb > 0.1 });
+
+  // 8. The film itself. Stills cannot show whether anything happens inside a
+  //    shot, so decode the finished clip to small frames and measure it: motion
+  //    inside every shot, a peak the hero event has to reach, and detail in the
+  //    outer ring of every shot (a subject on black scores near zero).
+  const film = clipRasters(out, data.fps, 64);
+  if (film.length >= 2 && spans.length > 0) {
+    const shotWindows = spans
+      .slice()
+      .sort((a, b) => a.from - b.from)
+      .flatMap((s) => shotBounds(s.from, s.to, cuts.filter((c) => c > s.from && c < s.to)));
+    const peaks = shotWindows.map((w) => {
+      const i0 = Math.max(1, Math.ceil((w.from + 2 / data.fps) * data.fps));
+      const i1 = Math.min(film.length - 1, Math.floor((w.to - 2 / data.fps) * data.fps));
+      let peak = 0;
+      for (let i = i0; i <= i1; i++) peak = Math.max(peak, frameStep(film[i - 1]!, film[i]!));
+      return peak;
+    });
+    const minPeak = Math.min(...peaks);
+    const maxStep = peaks.reduce((a, b) => Math.max(a, b), 0);
+    const details = shotWindows.map((w) => {
+      const i = Math.min(film.length - 1, Math.max(0, Math.round(((w.from + w.to) / 2) * data.fps)));
+      return outerDetail(film[i]!, 64);
+    });
+    const minDetail = Math.min(...details);
+    rows.push({
+      check: "hero motion",
+      value: `${peaks.map((p) => p.toFixed(1)).join("/")} per shot (needs ${HERO_MOTION_MIN} each)`,
+      ok: minPeak >= HERO_MOTION_MIN,
+    });
+    rows.push({
+      check: "event amplitude",
+      value: `peak ${maxStep.toFixed(1)}/255 (needs ${EVENT_AMPLITUDE_MIN})`,
+      ok: maxStep >= EVENT_AMPLITUDE_MIN,
+    });
+    rows.push({
+      check: "world present",
+      value: `${details.map((d) => d.toFixed(1)).join("/")} outer detail per shot (needs ${WORLD_DETAIL_MIN} each)`,
+      ok: minDetail >= WORLD_DETAIL_MIN,
+    });
+  } else {
+    rows.push({ check: "hero motion", value: "no clip decoded", ok: false });
+  }
 
   const mixCues = (mixSpec.events ?? []).flatMap((e) => e.sfx ?? []);
   const mixCueCount = mixCues.length;
