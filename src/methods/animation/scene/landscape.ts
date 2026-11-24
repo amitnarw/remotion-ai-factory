@@ -322,8 +322,8 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
     { from: new THREE.Vector3(330, 85, -100), to: new THREE.Vector3(300, 96, -140), aim: new THREE.Vector3(30, 190, -520) },
     // far and high from the south, the whole ridge under the sky
     { from: new THREE.Vector3(40, 470, 470), to: new THREE.Vector3(32, 440, 430), aim: new THREE.Vector3(25, 120, -480) },
-    // from the north-west shoulder, close enough that the summit leaves frame
-    { from: new THREE.Vector3(-170, 150, -330), to: new THREE.Vector3(-140, 158, -360), aim: new THREE.Vector3(30, 230, -520) },
+    // from the west, level with the snow line, the ridge across the frame
+    { from: new THREE.Vector3(-620, 260, 180), to: new THREE.Vector3(-590, 255, 140), aim: new THREE.Vector3(25, 150, -470) },
   ];
 
   const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
