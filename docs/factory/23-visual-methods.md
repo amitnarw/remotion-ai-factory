@@ -11,7 +11,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 | # | Method | Look | Status |
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
-| **B** | `animation` | hand-coded 3D film (WebGL) | **available** (2026-11-24): no fallback; eight premises pass the full gate (§15.21) |
+| **B** | `animation` | hand-coded 3D film (WebGL) | **held** (2026-11-24): no fallback; all eight premises pass the gate (§15.21), but `sky`, `city` and `bars` failed the picture review and are being reworked (§15.22). The card returns when the new art is signed off. |
 | **C** | `lemo` | 99 library styles, auto-chosen per segment | **built, available** (2026-11-23) (`25-lemo.md`) |
 | **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
@@ -338,7 +338,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 - animation method (B) | **done, available** | renderer + `sea`/`sky`/`landscape`/`space`/`city`/`interior`/depth/bars stages; the plan chooses a catalog stage, the review shows it, and all eight premises passed the gate (§15.21) |
+| 3 - animation method (B) | **done, card held** | renderer + `sea`/`sky`/`landscape`/`space`/`city`/`interior`/depth/bars stages; the plan chooses a catalog stage, the review shows it, and all eight premises passed the gate (§15.21). The `sky`, `city` and `bars` art is being reworked after picture review (§15.22); the card stays off until the new art is signed off. |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
@@ -1217,11 +1217,11 @@ renders ran, so mildly contended):
 | `city` | 72 s | 135 s |
 | `interior` | 139 s | 336 s |
 
-**The card.** `METHOD_INFO.animation.available` is `true`; the "stage library is
-still being built" note is gone, so the wizard offers Animation like any other
-method, and the summary names the stages instead of a caveat. The stage rules
-from §15.14 still hold: the plan names the stage, the review banner shows it, and
-a missing or unknown stage refuses before a frame is drawn.
+**The card.** `METHOD_INFO.animation.available` was flipped to `true` at the
+coverage run — and then held again three hours later, when the picture review of
+the eight films rejected `sky`, `city` and `bars` (§15.22). The stage rules from
+§15.14 still hold: the plan names the stage, the review banner shows it, and a
+missing or unknown stage refuses before a frame is drawn.
 
 **Verification at the flip.** Full suite, re-run after the bars fix: 1228
 tests, 1226 pass, 1 skipped, and the one known pre-existing failure in
@@ -1231,6 +1231,67 @@ eslint on the touched files are clean, and `npm run ui:build` succeeds (36.0 s).
 **Known weak readings.** The lit face of the Moon is soft and reads slightly
 cloudy; the city stage's slow drift is subtle over 15 s (the stills differ, but
 the motion is gentle).
+
+### 15.22 Phase 8 — the three stages that failed review (2026-11-24)
+
+Every gate passed, and the user rejected three of the eight pictures on sight:
+
+- `sky`: "only five trees and a huge field doesn't look natural at all".
+- `city`: "buildings doesn't look natural… some kind of a plateau before these buildings".
+- `bars`: "really really bad… borders around text… the little animation is all the images really bad".
+
+A numeric gate cannot see a bad picture. The card went back to
+`available: false` with a note (`60e6895`), and the three stages were rebuilt one
+at a time, each reviewed as stills before a clip was paid for. No threshold moved:
+`probePasses` and the frozen motion gate are untouched, and the same 14 checks
+decide the re-gate.
+
+**`sky`.** The meadow was one ground plane holding five trees and a path, with an
+almost-opaque apron over the foreground. Now it has a copse at both frame edges
+(some trees cropped by the edge, undergrowth at their feet), six scattered field
+trees, a hedgerow with occasional taller trees on the far edge, a worn path
+ribbon with soft edges, and 60+ near verge clumps in two grass tones. The near
+ground repeats at about 6 world units per tile so the detail resolves at this
+grazing angle, the caption apron is a gradient at α ≤ 0.6 so the path and grass
+survive beneath the words, and the crowns are two-tone: the upper crowns catch the
+low sun at 1.16× the tree's own colour, with a separate bark tone on the trunks.
+
+**`city`.** The foreground was a lit facade grid plus one elevated road slab. The
+slab sat between the camera and the buildings — that is the "plateau" the user
+saw. The camera now stands 64 units above a tar roof deck (far edge `z −12`):
+gravel, mended patches and two roof lamps, a parapet with a moonlit cap, a water
+tank, two stair bulkheads with dim doors, a railing, vents and an antenna. The
+next block of buildings starts at `z −60` instead of `z −138`, so the strip of
+street between the parapet and the nearest block is a lit band with cross
+streets, traffic streaks, street lamps and lit shopfronts rather than bare
+ground. Flat roofs carry plant boxes, water tanks and vents, which stops the
+near rows reading as cardboard boxes. The four tower rows keep their haze bands,
+setbacks, window rhythm and blinking beacons, and a camera-space gradient scrim
+(alpha 0.62 → 0, not a slab) keeps every caption legible over the city. The
+elevated road and the vertical facade planes are gone.
+
+**`bars`.** The stage was a 3D bar chart with number plates, borders and a scan
+beam. It is now a flat editorial chart: one row per cited value — small label at
+the left, bar in the middle, the exact value printed at the bar's end — with no
+plates, borders, strokes, 3D extrusions or scan beam, one shared square-root
+scale stated on screen in plain text, and the citation at the foot of the frame.
+There is no axis rule either: a thin vertical line at the bar start read as a
+stray border around the labels at phone size.
+A row arrives on its cue, its value appears when the bar lands, and rows that
+have not started show no track or label. Every number still prints exactly from
+`spec.data`.
+
+**The re-gates.** All three films pass the same 14 checks with the same
+thresholds:
+
+| Stage | Duration | LUFS / dBTP | Size | Cues / beds | What the stills show |
+|---|---|---|---|---|---|
+| `bars` | 27.01 s | −14.1 / −1.3 | 2.09 MB | 6/6 · 2/2 | six rows, exact values, source line, no plates, no axis rule |
+| `sky` | 15.02 s | −14.1 / −1.7 | 5.06 MB | 7/7 · 5/5 | copse at both edges, path, verge grass, hedgerow |
+| `city` | 15.15 s | −14.2 / −1.3 | 7.17 MB | 5/5 · 5/5 | rooftop deck and parapet, lit street, furnished near roofs |
+
+The card stays `available: false` until the user signs off on these stills — a
+gate pass is not a picture review. The note in `METHOD_INFO` says exactly that.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

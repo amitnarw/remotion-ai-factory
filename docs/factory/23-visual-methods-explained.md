@@ -21,7 +21,7 @@ We make one video at a time, and we make it with **one of three methods**. The v
 | Method | What it is | Status |
 |---|---|---|
 | **Factory** (`factory`) | what we have today — the Remotion stage kits | **default**, untouched |
-| **Animation** (`animation`) | a hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films | **available** (2026-11-24) — eight coverage premises planned, gated and reviewed |
+| **Animation** (`animation`) | a hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films | **held** (2026-11-24) — eight coverage premises planned and gated, but the sky, city and chart pictures were rejected on review and are being reworked |
 | **Lemo** (`lemo`) | 99 ready-made styles from a public library, auto-chosen per part of the story | **built, available** (2026-11-23) |
 
 You pick the method in the wizard when you start a video. That choice decides which branch runs. The other two are never touched.
@@ -65,6 +65,8 @@ A separate renderer for hand-coded 3D. Real camera, real perspective, painted te
 Six stages exist for stories and two for data. The story stages are a shoreline (`sea`), an endless day (`sky`), high ground (`landscape`), one orbital view of the Moon (`space`), a skyline after dark (`city`) and the inside of a volcanic chamber (`interior`). The data films are *How deep is the ocean?* (`depth`) — the camera dives from the surface to the Challenger Deep while a counter climbs past real, cited comparisons: a diver's limit, the Burj Khalifa, the Titanic, Everest, the trench floor — and a number compared at scale (`bars`).
 
 A plan picks exactly one stage from that closed list (or two, when a longer film cuts to a second environment). Nothing is guessed and nothing falls back: if no stage fits, the plan is refused with the list, before a frame is drawn. The review shows the chosen stage and the one-line reason before you approve.
+
+Three of those pictures failed review on 24 November: the endless-day meadow looked like five trees in an empty field, the night city had a plateau in front of its buildings, and the chart was unreadable with a border around every number. Those three stages are being rebuilt — a meadow with a copse, a hedgerow, a path and foreground grass; a city seen from above a real rooftop, with a nearer block of buildings so no bare ground shows in front of the skyline; and a plain chart with the exact value printed beside each bar. The method is off the wizard until the new pictures are approved, because a card that produces a rejected picture is worse than no card.
 
 The depth numbers are not decoration. One small plan decides both what the counter says and where the camera is, so the figure on screen is the figure the camera is actually at, and it holds still while its caption is up. The depth axis is honest where it can be, and says so on screen where it cannot: below 1 000 m the scale is compressed, and the ruler is labelled that way.
 

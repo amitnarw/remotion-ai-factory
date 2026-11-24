@@ -281,14 +281,42 @@ the demo's caption windows. If a number appears on screen, it comes from here.
 
 ---
 
+## 9a. The `bars` stage — an editorial chart
+
+`scene/bars.ts` draws one cited number per row: a small label, a bar, and the
+exact value printed at the bar's end. It is a chart, not a 3D demo.
+
+- **No plates.** Text is a transparent plane with a soft shadow; there is no
+  fill, no border and no stroke. A bordered number plate reads as a button, and
+  the first version was rejected for exactly that.
+- **Rows, not columns.** Six rows at `ROW_PITCH 0.82`, label at `BAR_START`, bar
+  from the same x, value at `bar end + 0.12`. The eye reads one number at a time.
+- **One shared scale.** `sqrt(value) × MAX_LEN`, stated on screen as
+  `square-root scale`; a linear scale makes 40 m a sliver beside 10 935 m.
+- **No axis rule.** There is no vertical line at the bar start and no bounding
+  box anywhere. Both read as a stray border around the labels at phone size.
+- **Arrival.** A row's label fades in at `stop.from − 0.35`; its bar grows once
+  and its value appears when the bar lands. Rows that have not started have no
+  track and no label.
+- **Citation.** `block.source` prints at the foot of the frame; no other text is
+  invented.
+- **Failure modes seen:** a 3D extrusion with a scan beam (unreadable at phone
+  size); a height applied to position but not scale (every bar the same height);
+  numbers that appear before their bar.
+
+---
+
 ## 9b. The `sky` stage — one endless day
 
 `scene/sky.ts` is the first new story stage. It answers the incident story
 (*Endless Day*) and any story whose subject is daylight itself.
 
 - **Composition.** A sphere sky (no screen-space gradient), a warm horizon band,
-  a sun sprite stack that crosses only the upper frame, cloud banks on planes,
-  four ridge silhouettes, and a dark meadow for the caption band.
+  a sun sprite stack that crosses only the upper frame, cloud banks on planes and
+  four ridge silhouettes. The meadow is not one plane with five trees (the first
+  version was, and it read as an empty field): a copse at both frame edges,
+  scattered field trees in the middle distance, a hedgerow on the far edge, a
+  worn path ribbon, and 60+ verge clumps in the near field.
 - **Why the sun stays up.** The stage has no "set" state: the sun arcs from
   `x −30` to `x +28` at `y 50 ± 7`, always above the ridge. A story that needs a
   sunset is a different stage, not a parameter.
@@ -297,11 +325,18 @@ the demo's caption windows. If a number appears on screen, it comes from here.
 - **Clouds.** Five planes at `z −230 … −400`, each 76×30 units scaled, drifting
   `0.85 … 2.8` units/s. The texture is edged with a `destination-in` ellipse so
   a moving plane never shows a straight seam.
-- **Caption band.** The near meadow is `#3f4a37` at 50–55 % opacity, and no
+- **Caption band.** A gradient apron over the near meadow (alpha ≤ 0.6 at the
+  frame edge) keeps the words legible without hiding the path and the verge. No
   cloud or sun crosses the lower third. Keep it that way when editing.
+- **Trees are two-tone.** Upper crowns use a 1.16× lift of the tree's own colour
+  (`sunward`), lower crowns stay flat, and trunks have a bark tone. A single
+  tone per tree reads as a paper cut-out.
+- **Near ground detail.** The near plane repeats at ~6 world units per tile; a
+  14-unit tile stretches into a featureless wash at this grazing angle.
 - **Failure modes seen:** clouds larger than the frustum wash the whole sky
   white; a 460-unit sun bloom blows out the horizon; a cloud texture without an
-  alpha edge draws horizontal lines across the frame.
+  alpha edge draws horizontal lines across the frame; a single broad ground tile
+  plus a dark apron hides the foreground entirely.
 
 ---
 
@@ -361,22 +396,38 @@ planet, one companion, one hard sun.
 ## 9e. The `city` stage — a skyline after dark
 
 `scene/city.ts` answers the never-sleeps premise. Four tower rows, instanced
-windows, traffic on a grid.
+windows, one nearer block, and a rooftop in the foreground.
 
 - **Depth is row haze.** Facade colours lerp toward `#4b5b74` by row
   (0.05 / 0.15 / 0.25 / 0.35). Without it, four rows read as one flat cut-out.
 - **Windows are one instanced mesh.** 38 % dark; a minority switch state as a
   pure function of `t`. Never use `Math.random()` in `update` — the frame must be
   reproducible for a given time.
-- **The caption band is a wall.** A 1000×400 plane at `z −130`, top edge `y 40`,
-  below the lowest windows. One vertical gradient, `repeat.set(4, 1)`, and any
-  radial tint must be drawn at wrapped offsets — otherwise tile edges show as
-  rectangles in the band. Both mistakes were made and fixed here.
-- **Camera.** Aerial push `z 170 → 125` with a small lift and pan; aimed at the
-  skyline, not the wall.
-- **Failure modes seen:** repeated vertical texture (band seam at 2.2×);
-  unwrapped tints (a lighter rectangle with hard edges); traffic planes entering
-  the band (they start above `y 40`).
+- **The foreground is a roof, not a wall.** The camera stands 64 units above a
+  tar deck (`y 32`, far edge `z −12`): gravel, mended patches, two lamps and
+  their pools, a parapet with a moonlit cap, a water tank, two bulkheads with
+  dim doors, a railing, AC boxes and an antenna. A vertical facade at this camera
+  height reads as wallpaper; the first version did that, and it was rejected on
+  sight.
+- **The next block over is close.** The near row starts at `z −60…−150`, so the
+  band between the parapet and the nearest roofs is only a few degrees of frame
+  — a lit street with traffic, lamps and shopfronts, not a bare plateau. Remove
+  those buildings and a strip of bare ground appears above the parapet, which is
+  exactly the "plateau" the user saw in the first version.
+- **Flat roofs are furnished.** `roofKit` adds a plant box, a tank on legs or a
+  vent to most near and mid-rise roofs. Empty flat roofs are the fastest way to
+  make a skyline read as cardboard boxes.
+- **Captions use a camera-space scrim.** A 0.44×0.76 plane at camera `z −1`, a
+  three-stop gradient (alpha 0.62 → 0), `depthTest: false`. It is a gradient, not
+  a slab, so the city under it stays visible.
+- **Camera.** Aerial push `z 160 → 140` at `y 96`, with a small lift and pan;
+  aimed at the skyline, not the deck.
+- **Failure modes seen:** a lit facade grid as the foreground (wallpaper);
+  repeated vertical texture (band seam); unwrapped tints (lighter rectangles);
+  a pale straight parapet cap reading as a kerb; a bare ground strip reading as
+  a plateau; a felt-and-seam roof texture reading as bathroom tiles; a roof edge
+  with nothing beyond it reading as a cliff; a bulkhead whose body is darker than
+  the night beside it, leaving its lit door floating.
 
 ---
 
@@ -521,8 +572,8 @@ The stills are the cheap loop — look at them before paying for the clip.
       `registry.test.ts:84` failure).
 - [x] The plan named the stage and the review showed it (label, summary and
       `why`) before anyone pressed Approve — `23-visual-methods.md` §15.14.
-- [x] `METHOD_INFO.animation.available` flipped to `true` — all eight coverage
-      premises planned, gated and reviewed (`23-visual-methods.md` §15.21).
+- [ ] `METHOD_INFO.animation.available` back to `true` — held while `sky`, `city`
+      and `bars` are reworked and reviewed (`23-visual-methods.md` §15.22).
 
 The sea and depth gates were measured on 2026-11-23; on 2026-11-24 all eight
 coverage films were planned or specced and re-gated on this tree, including the
@@ -539,7 +590,8 @@ the wrong picture. See §15.
   narrow lamp pool and drifting particulates.
 - Two data shapes exist: a dive (`depth-plan.ts`) and bars (`bars-plan.ts`).
   Trends and maps are not built; add one only when a film asks for it.
-- Only two stages exist: `sea` (the reference coast) and the data films
-  (`depth`, `bars`). A plan with no `spec.data` and no `animation.stage` is
-  refused — the old fallback is gone. The method returns when the 8-story bar in
-  `23-visual-methods.md` §15.13 passes; more stages are future work.
+- Eight stages exist: `sea`, `sky`, `landscape`, `space`, `city`, `interior`
+  and the data films (`depth`, `bars`). A plan with no `spec.data` and no
+  `animation.stage` is refused — the old fallback is gone. The card stays off
+  until the reworked `sky`, `city` and `bars` pictures are signed off
+  (`23-visual-methods.md` §15.22).
