@@ -110,18 +110,28 @@ npx tsx --test src/generator/pipeline/voice-lint.test.ts
 
 ## 5. What happens when a script fails
 
-The check runs between the writer and anything that times or draws the film:
+The check runs between the writer and anything that times or draws the film. Five
+of the seven rules are **fatal** on their own: the ones that name the defect the
+review heard (`TELEGRAM`, `PARALLEL_OPENERS`, `ABSOLUTE_REPEAT`, `AI_PHRASE`,
+`DANGLING_PRONOUN`). The other two (`UNIFORM_LENGTH`, `NO_CAUSE`) are
+**advisory**: they can be true of good writing, so they are reported but never
+fail a plan.
 
-1. **Clean.** No findings: the script goes on.
-2. **One rewrite.** Findings go back to the writer as notes — rule, line id,
-   detail — and it rewrites. One pass only.
+1. **Clean.** No fatal finding: the script goes on.
+2. **One rewrite.** The fatal findings go back to the writer as notes — rule,
+   line id, detail — and it rewrites only the flagged lines. One pass only.
 3. **Still failing.** The plan fails. No render, no silent fallback to the bad
    script, no "ship it anyway". The findings are the error message.
 
 One rewrite, not a loop. A model asked to grade its own rewrite will usually agree
 with itself; two rounds cost time and hide the failure. The 12 s floor exists
-because below it there is no room for six words a line; even there, a two-word
+because below it there is no room for six words on a line; even there, a two-word
 line is refused.
+
+Long-form films (over 3 minutes, written act by act) are **not** gated yet: the
+check runs on the short-form writer. That is deliberate for now — the films under
+review are Shorts — and recorded here so a long-form pass does not look checked
+when it is not.
 
 ## 6. The cut lands on the word
 

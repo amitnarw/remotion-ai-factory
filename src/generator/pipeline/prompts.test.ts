@@ -29,6 +29,14 @@ interface Sent {
 }
 
 /** A reply that passes each call's checks, shaped from what the prompt asks for. */
+const FIXTURE_LINES = [
+  "Your wallet is heavier than it was a second ago.",
+  "Three seconds later the notes burst the zip.",
+  "Within a minute you could buy the whole street.",
+  "By lunch the banks have no room left for you.",
+  "Then prices jump to keep up.",
+];
+
 function reply(prompt: string): string {
   if (prompt.includes("First write the OUTLINE")) {
     return JSON.stringify({ title: "The Long Doubling", hook: "What if money never stopped doubling?", mood: "epic", characters: [], acts: [{ name: "One", summary: "It starts.", beats: 10 }, { name: "Two", summary: "It grows.", beats: 10 }, { name: "Three", summary: "It breaks.", beats: 10 }] });
@@ -43,7 +51,9 @@ function reply(prompt: string): string {
     return JSON.stringify({ issues: [{ beat: "b3", problem: "repeats b2", fix: "show the street" }] });
   }
   const n = Number(/EXACTLY (\d+) beats/.exec(prompt)?.[1] ?? 7);
-  const beats = Array.from({ length: n }, (_, k) => ({ say: `Beat ${k + 1} keeps escalating very fast now.`, lines: [], see: `scene ${k + 1}`, pace: "normal", stress: "Beat" }));
+  // Varied lengths and openings, so the voice gate has nothing to rewrite: the
+  // recorded prompt flow stays the flow a person's script produces.
+  const beats = Array.from({ length: n }, (_, k) => ({ say: FIXTURE_LINES[k % FIXTURE_LINES.length], lines: [], see: `scene ${k + 1}`, pace: "normal", stress: "money" }));
   if (prompt.includes("Write ACT")) return JSON.stringify({ beats });
   return JSON.stringify({ title: "Money That Won't Stop", hook: "What if your money doubled every three seconds?", mood: "upbeat", characters: [{ name: "Ana", gender: "female", age: "adult", look: "café owner" }], beats });
 }

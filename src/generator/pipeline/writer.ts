@@ -18,6 +18,7 @@ import type { VideoSettings } from "../spec.schema";
 import { channelMoods, loadChannel, writerRules, type ChannelProfile } from "../ai/channels";
 import { asArray, beatRef, callRole, fuzzyEnum, type RoleModel } from "./llm";
 import { seeRule } from "./story-look";
+import { voiceFindings, type VoiceFinding } from "./voice-lint";
 
 export const MOODS = Object.keys(MOOD_TAGS) as [string, ...string[]];
 export const PACES = ["quick", "normal", "linger"] as const;
@@ -310,13 +311,87 @@ export async function writeStory(input: {
   });
   if (!result.ok) throw new Error(result.problem ?? "writer failed");
   const v = result.value!;
-  return {
+  const story = {
     title: v.title,
     hook: v.hook,
     mood: channelMood(v.mood, p),
     characters: v.characters,
     beats: v.beats.slice(0, Math.max(want, Math.round(want * 1.4))).map((b, i) => ({ id: `b${i + 1}`, ...b })),
   };
+  return enforceVoice(story, input.settings, input.models, p);
+}
+
+/**
+ * The rules that fail the plan. A slogan line, three parallel openers, the same
+ * absolute in two lines, a stock AI phrase or a dangling "It" is the defect the
+ * 2026-11-24 review named. The two advisory rules (uniform length, no cause)
+ * are logged by the plan, never fatal: they can be true of good writing.
+ */
+const FATAL_VOICE: ReadonlySet<VoiceFinding["rule"]> = new Set([
+  "TELEGRAM",
+  "PARALLEL_OPENERS",
+  "ABSOLUTE_REPEAT",
+  "AI_PHRASE",
+  "DANGLING_PRONOUN",
+]);
+
+function spokenLines(story: WriterStory): { id: string; text: string }[] {
+  return story.beats.filter((b) => b.say.trim()).map((b) => ({ id: b.id, text: b.say }));
+}
+
+/**
+ * A script that reads like a list gets exactly one rewrite naming each finding,
+ * then the plan fails with the lines and rules: refuse, do not ship slop.
+ */
+async function enforceVoice(
+  story: WriterStory,
+  settings: VideoSettings,
+  models: Record<string, RoleModel>,
+  profile: ChannelProfile,
+): Promise<WriterStory> {
+  const lines = spokenLines(story);
+  if (lines.length < 2) return story;
+  const hard = voiceFindings(lines, settings).filter((f) => FATAL_VOICE.has(f.rule));
+  if (hard.length === 0) return story;
+  const fixed = await rewriteVoice({ story, findings: hard, models, profile });
+  const again = voiceFindings(spokenLines(fixed), settings).filter((f) => FATAL_VOICE.has(f.rule));
+  if (again.length > 0) {
+    throw new Error(
+      `the narration still reads like a list after one rewrite: ${again
+        .map((f) => `${f.rule}${f.beat ? ` ${f.beat}` : ""} - ${f.detail}`)
+        .join(" | ")}`,
+    );
+  }
+  return fixed;
+}
+
+/** Rewrite only the flagged beats, keeping the facts, the order and the length. */
+async function rewriteVoice(input: {
+  story: WriterStory;
+  findings: VoiceFinding[];
+  models: Record<string, RoleModel>;
+  profile: ChannelProfile;
+}): Promise<WriterStory> {
+  const prompt = `These narration lines read like a list of slogans, not a person talking. Rewrite the flagged lines so each one is a complete thought that follows from the line before it, in plain speech with contractions, 6 to 14 words, and keep every fact and the order.
+What is wrong:
+${input.findings.map((f) => `- ${f.beat ? `${f.beat}: ` : ""}${f.rule} - ${f.detail}`).join("\n")}
+
+Current lines:
+${input.story.beats.filter((b) => b.say).map((b) => `${b.id}: "${b.say}"`).join("\n")}
+
+Reply as { "edits": [{ "beat": "b1", "say": "..." }] } with one edit per line you change.`;
+  const result = await callRole({
+    role: "writer",
+    label: "writer-voice",
+    system: writerSystem(input.profile),
+    prompt,
+    schema: ReviseSchema,
+    models: input.models,
+    normalize: normalizeEdits,
+  });
+  if (!result.ok) throw new Error(result.problem ?? "writer voice rewrite failed");
+  const edits = new Map(result.value!.edits.map((e) => [e.beat, e.say]));
+  return { ...input.story, beats: input.story.beats.map((b) => (edits.has(b.id) ? { ...b, say: edits.get(b.id)! } : b)) };
 }
 
 /* ---------------- revise (length fit) ---------------- */
@@ -324,6 +399,16 @@ export async function writeStory(input: {
 const ReviseSchema = z.object({
   edits: z.array(z.object({ beat: z.string(), say: z.string().min(1) })),
 });
+
+/** Read a revise reply's edits, tolerating the model's alternate keys. */
+function normalizeEdits(raw: unknown): { edits: { beat: string; say: string }[] } {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    edits: asArray<Record<string, unknown>>(o.edits ?? o.beats ?? raw)
+      .map((e) => ({ beat: beatRef(e.beat ?? e.id) ?? "", say: str(e.say ?? e.text ?? e.line) }))
+      .filter((e) => e.beat && e.say),
+  };
+}
 
 /**
  * Ask the writer to shorten or lengthen named beats by about `wordDelta` words
@@ -352,14 +437,7 @@ Reply as { "edits": [{ "beat": "b3", "say": "new line" }] } with one edit per be
     prompt,
     schema: ReviseSchema,
     models: input.models,
-    normalize: (raw) => {
-      const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-      return {
-        edits: asArray<Record<string, unknown>>(o.edits ?? o.beats ?? raw)
-          .map((e) => ({ beat: beatRef(e.beat ?? e.id) ?? "", say: str(e.say ?? e.text ?? e.line) }))
-          .filter((e) => e.beat && e.say),
-      };
-    },
+    normalize: normalizeEdits,
   });
   if (!result.ok) throw new Error(result.problem ?? "writer revise failed");
   const edits = new Map(result.value!.edits.map((e) => [e.beat, e.say]));

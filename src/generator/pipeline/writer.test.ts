@@ -107,6 +107,52 @@ test("revise changes only the named beats", async () => {
   delete process.env.FACTORY_LLM_FIXTURES;
 });
 
+test("telegram narration gets one rewrite that names the findings", async () => {
+  resetFixtureCounters();
+  const bad =
+    '{"title":"Heat","hook":"What if you fell into a volcano?","mood":"epic","characters":[],"beats":[' +
+    '{"say":"Heat burns skin.","see":"lava","pace":"quick","stress":"skin"},' +
+    '{"say":"Gas chokes lungs.","see":"gas","pace":"quick","stress":"gas"},' +
+    '{"say":"Stone swallows whole.","see":"rock","pace":"quick","stress":"stone"}]}';
+  const fixed =
+    '{"edits":[' +
+    '{"beat":"b1","say":"The air is hot enough to melt lead before you reach the lava."},' +
+    '{"beat":"b2","say":"There is no oxygen down here, so the gas got there first."},' +
+    '{"beat":"b3","say":"And the rock above you weighs more than the mountain above it."}]}';
+  process.env.FACTORY_LLM_FIXTURES = fixtures({ "writer-1.txt": bad, "writer-voice-1.txt": fixed });
+  const story = await writeStory({
+    premise: "What if you fell into a volcano?",
+    settings: SettingsSchema.parse({ format: "9:16", targetDuration: 15 }),
+    voice: { narration: true, characters: false },
+    models,
+  });
+  assert.equal(story.beats.length, 3);
+  assert.match(story.beats[0].say, /^The air is hot enough/);
+  assert.match(story.beats[1].say, /^There is no oxygen/);
+  delete process.env.FACTORY_LLM_FIXTURES;
+});
+
+test("a script that is still a list after one rewrite fails the plan", async () => {
+  resetFixtureCounters();
+  const bad =
+    '{"title":"Heat","hook":"What if you fell into a volcano?","mood":"epic","characters":[],"beats":[' +
+    '{"say":"Heat burns skin.","see":"lava","pace":"quick","stress":"skin"},' +
+    '{"say":"Gas chokes lungs.","see":"gas","pace":"quick","stress":"gas"},' +
+    '{"say":"Stone swallows whole.","see":"rock","pace":"quick","stress":"stone"}]}';
+  const stillBad = '{"edits":[{"beat":"b1","say":"Skin melts fast."},{"beat":"b2","say":"Gas kills you."}]}';
+  process.env.FACTORY_LLM_FIXTURES = fixtures({ "writer-1.txt": bad, "writer-voice-1.txt": stillBad });
+  await assert.rejects(
+    writeStory({
+      premise: "What if you fell into a volcano?",
+      settings: SettingsSchema.parse({ format: "9:16", targetDuration: 15 }),
+      voice: { narration: true, characters: false },
+      models,
+    }),
+    /still reads like a list after one rewrite.*TELEGRAM/,
+  );
+  delete process.env.FACTORY_LLM_FIXTURES;
+});
+
 test("words per beat fit the time a beat gets at the voice's speed", () => {
   // 3 lines at 15 s and 5 at 30 s: long enough to be a sentence a person says.
   assert.deepEqual(wordsPerBeat(SettingsSchema.parse({ format: "9:16", targetDuration: 15 })), [6, 8]);
