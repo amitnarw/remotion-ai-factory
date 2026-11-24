@@ -46,7 +46,8 @@ export const METHOD_INFO: Record<MethodId, MethodInfo> = {
     id: "animation",
     label: "Animation",
     summary: "Hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films.",
-    available: true,
+    available: false,
+    note: "The narration and the per-scene motion are being reworked after review; the card returns when the draft reads like a person and every scene changes.",
   },
   lemo: {
     id: "lemo",

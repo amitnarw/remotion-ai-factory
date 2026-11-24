@@ -575,6 +575,10 @@ The stills are the cheap loop — look at them before paying for the clip.
 - [x] `METHOD_INFO.animation.available` is `true` — the reworked `sky`, `city`
       and `bars` art was signed off on 2026-11-24 (`23-visual-methods.md`
       §15.22).
+- [ ] **The card is held again** — review on 2026-11-24 found the narration too
+      terse and the picture static within a scene, so `available` is `false`
+      until the rework planned in `animation-voice-and-motion.md` is signed off
+      (`23-visual-methods.md` §15.23).
 
 The sea and depth gates were measured on 2026-11-23; on 2026-11-24 all eight
 coverage films were planned or specced and re-gated on this tree, including the
@@ -594,6 +598,7 @@ after the three stages were rebuilt and signed off. See §15.
   Trends and maps are not built; add one only when a film asks for it.
 - Eight stages exist: `sea`, `sky`, `landscape`, `space`, `city`, `interior`
   and the data films (`depth`, `bars`). A plan with no `spec.data` and no
-  `animation.stage` is refused — the old fallback is gone. The card is on, with
-  the reworked `sky`, `city` and `bars` pictures signed off on 2026-11-24
-  (`23-visual-methods.md` §15.22).
+  `animation.stage` is refused — the old fallback is gone. The card is held
+  again while the narration and the per-scene motion are reworked; the reworked
+  `sky`, `city` and `bars` pictures were signed off on 2026-11-24
+  (`23-visual-methods.md` §15.22, §15.23).

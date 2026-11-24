@@ -11,7 +11,7 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 | # | Method | Look | Status |
 |---|---|---|---|
 | **A** | `factory` | today's Remotion stage kits | **default**, unchanged |
-| **B** | `animation` | hand-coded 3D film (WebGL) | **available** (2026-11-24): no fallback; eight premises pass the full gate (§15.21), and the reworked `sky`, `city` and `bars` art is signed off (§15.22) |
+| **B** | `animation` | hand-coded 3D film (WebGL) | **held** (2026-11-24): no fallback; eight premises pass the full gate (§15.21) and the reworked `sky`, `city` and `bars` art is signed off (§15.22), but review found the narration too terse and the picture static within a scene, so the card is off until the rework is signed off (§15.23) |
 | **C** | `lemo` | 99 library styles, auto-chosen per segment | **built, available** (2026-11-23) (`25-lemo.md`) |
 | **D** | `cinematic` | hand-drawn 2D ink, cel shading, painted plates | **built, available** (2026-11-22) |
 
@@ -338,7 +338,7 @@ method A is re-rendered end to end in Phase 1 acceptance.
 | 0 — baseline + docs | **done** | this section; baseline video above |
 | 1 — method seam, zero behaviour change | **done** | `src/methods/**`, `npm run method:list`, 9 new tests green, tsc clean |
 | 2 — wizard controls | **done** | Method cards on the Format step; `method`/`lemoStyle*` in the payload; tsc clean |
-| 3 - animation method (B) | **done, available** | renderer + `sea`/`sky`/`landscape`/`space`/`city`/`interior`/depth/bars stages; the plan chooses a catalog stage, the review shows it, and all eight premises passed the gate (§15.21). The `sky`, `city` and `bars` art was rebuilt after picture review and signed off on 2026-11-24 (§15.22). |
+| 3 - animation method (B) | **done, card held for rework** | renderer + `sea`/`sky`/`landscape`/`space`/`city`/`interior`/depth/bars stages; the plan chooses a catalog stage, the review shows it, and all eight premises passed the gate (§15.21). The `sky`, `city` and `bars` art was rebuilt after picture review and signed off on 2026-11-24 (§15.22), then the card was held again the same day when review found the narration too terse and the picture static within a scene (§15.23). |
 | 4 — lemo packs | **done** | 99 packs, 96 usable, 3 marked unsupported; `auditPacks()` and 13 tests green |
 | 5 — lemo media + house look | **done** | 10 mediums built; 61 new styles across film-stock, painting, 3d-object, print, sketch, light-abstract (see `25-lemo.md` § Gate A) |
 | 6 — lemo router | **done, gated** | deterministic per-beat router, K and 1.2 s minimum; forced mode wired to `settings.lemoStyle`; every medium reachable by cue (tests 24/24) |
@@ -1220,7 +1220,9 @@ renders ran, so mildly contended):
 **The card.** `METHOD_INFO.animation.available` was flipped to `true` at the
 coverage run, held again three hours later when the picture review of the eight
 films rejected `sky`, `city` and `bars`, and turned back on 2026-11-24 after the
-three stages were rebuilt and the new stills were signed off (§15.22). The stage
+three stages were rebuilt and the new stills were signed off (§15.22). It was
+held again the same day when review found the narration too terse and the
+picture static within a scene (§15.23). The stage
 rules from §15.14 still hold: the plan names the stage, the review banner shows
 it, and a missing or unknown stage refuses before a frame is drawn.
 
@@ -1298,6 +1300,33 @@ read as a plinth), the near block came to `z −60` and the flat roofs were
 furnished, and the bars chart lost its axis rule (it read as a stray border
 around the labels). `METHOD_INFO.animation.available` is `true` again, and the
 tests assert both the availability and the absence of a note.
+
+### 15.23 The card is held again - two defects found on review (2026-11-24)
+
+The same day the card went back on, the user watched the `interior`
+(`output/what-happens-inside-a-volcano-f1b028`) and `landscape`
+(`output/how-tall-can-a-mountain-grow-ac9ba8`) films and rejected both, and
+rejected the narration of every film made so far. Two separate structural
+defects, not taste:
+
+1. **The picture does not change.** All six story stages build one camera and
+   play one continuous shot. The only motion is the camera dolly plus ambient
+   drift - lava scroll, embers, a breathing bloom. There is no cut and no event
+   inside a stage, so after the opening the film is a moving screensaver.
+2. **The narration is a telegram.** At 15 s the pipeline asks for 5 spoken
+   beats, which leaves 1.6 s per line and a written budget of 3 to 5 words.
+   Every line becomes a four-word declaration ("Heat burns skin.") - no
+   contraction, no cause, no specific, repeated openers. The arithmetic makes
+   human-sounding lines impossible.
+
+`METHOD_INFO.animation.available` is `false` again, with a note saying both are
+being reworked. The two tests assert the hold and the note; the rest of the
+catalogue is untouched. The rework - one narrated thought, one camera shot and
+one visible event per ~6 seconds, a voice bible plus a deterministic
+telegram-style linter, and three shots per stage for all six story stages - is
+planned in `C:\Users\Narwal\.opencode\plan\animation-voice-and-motion.md`
+(supersedes §13 of `animation-stage-library.md`). The card flips only after the
+reworked stage stills and six re-planned coverage films are signed off.
 
 ## 16. New work: editor smart re-render + sound (2026-11-21)
 

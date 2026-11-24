@@ -21,7 +21,7 @@ We make one video at a time, and we make it with **one of three methods**. The v
 | Method | What it is | Status |
 |---|---|---|
 | **Factory** (`factory`) | what we have today — the Remotion stage kits | **default**, untouched |
-| **Animation** (`animation`) | a hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films | **available** (2026-11-24) — eight coverage premises planned and gated; the sky, city and chart pictures were rebuilt after review and signed off |
+| **Animation** (`animation`) | a hand-coded 3D film with a real camera: sky, landscape, city, interior, sea and space, plus depth and chart films | **held** (2026-11-24) — eight coverage premises planned and gated and the sky, city and chart pictures signed off, but review then found the narration too terse and the picture static within a scene; the card returns after the rework is signed off |
 | **Lemo** (`lemo`) | 99 ready-made styles from a public library, auto-chosen per part of the story | **built, available** (2026-11-23) |
 
 You pick the method in the wizard when you start a video. That choice decides which branch runs. The other two are never touched.

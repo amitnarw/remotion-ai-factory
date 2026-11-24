@@ -20,10 +20,10 @@ test("a spec with settings that predate this field resolves to factory", () => {
   assert.equal(methodIdOf({}), "factory");
 });
 
-test("every method is available", () => {
+test("every method is available except animation, which is held while its voice and motion are reworked", () => {
   const byId = Object.fromEntries(listMethods().map((m) => [m.id, m]));
   assert.equal(byId.factory.available, true);
-  assert.equal(byId.animation.available, true);
+  assert.equal(byId.animation.available, false);
   assert.equal(byId.lemo.available, true);
   assert.equal(byId.cinematic.available, true);
 });
@@ -48,11 +48,11 @@ test("cinematic has a renderer and is selectable in the product", () => {
   assert.equal(m.available, true, "gate evidence: docs/factory/26-cinematic.md § Evidence");
 });
 
-test("animation has a renderer and is selectable in the product", () => {
+test("animation has a renderer but is held while the voice and motion are reworked", () => {
   const m = resolveMethod({ settings: { method: "animation" } } as never);
   assert.equal(typeof m.render, "function");
-  assert.equal(m.available, true, "signed off after the 2026-11-24 rework; see docs/factory/23-visual-methods.md § 15.22");
-  assert.equal(METHOD_INFO.animation.note, undefined);
+  assert.equal(m.available, false, "held after the 2026-11-24 review of the narration and the single-shot stages; see docs/factory/23-visual-methods.md § 15.24");
+  assert.match(METHOD_INFO.animation.note ?? "", /narration and the per-scene motion are being reworked/);
 });
 
 test("an unknown method id lists the valid methods", () => {
