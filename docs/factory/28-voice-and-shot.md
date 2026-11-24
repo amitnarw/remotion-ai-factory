@@ -218,4 +218,12 @@ chunk, or a line that outlasts its last chunk all fail. The check used to look
 for a single chunk spanning the whole line, which passed short lines and failed
 every line long enough to be split - the R1 scripts, all of them.
 
+### R2 status (2026-11-24)
+
+The interior stage was approved on the 20 s volcano film
+`output/what-if-you-fell-into-a-lake-of-fire-a75f8c/video.mp4`: four stills and
+the clip were shown, and every gate row passed, including the three film-level
+rows above. Landscape has not been shown yet, so R2 is still open. Approval is
+per stage; nothing here signs off the other four.
+
 
