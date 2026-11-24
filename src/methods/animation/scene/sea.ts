@@ -17,7 +17,7 @@
  */
 import * as THREE from "three";
 import { buildBoat } from "./boat";
-import { keys, radialGlow, skySphere } from "./kit";
+import { keys, radialGlow, rng, skySphere } from "./kit";
 
 export interface BuiltScene {
   scene: THREE.Scene;
@@ -33,23 +33,62 @@ const PITCH = -2.4; // degrees down: puts the horizon at ~44%, as approved
 const CAM = { x: 0.5, y: 2.6, z: 0 };
 const SUN = { x: -24, y: 13.1, z: -400 };
 
+/** Fine ripples on the open water; a flat gradient has no surface at all. */
+function waterTexture(): THREE.CanvasTexture {
+  const s = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = s;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#d8e2df";
+  x.fillRect(0, 0, s, s);
+  const r = rng(917);
+  for (let i = 0; i < 1400; i++) {
+    const px = r() * s;
+    const py = r() * s;
+    const len = 4 + r() * 34;
+    x.strokeStyle = r() > 0.45
+      ? `rgba(250,255,255,${0.05 + r() * 0.2})`
+      : `rgba(28,52,60,${0.05 + r() * 0.18})`;
+    x.lineWidth = 0.6 + r() * 1.4;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + len, py + (r() - 0.5) * 2);
+    x.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(28, 10);
+  return tex;
+}
+
 /** Water colour by distance from the camera: near is deep, far is hazy. */
 function waterGeometry(camZ: number): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(4000, 1400, 1, 300);
+  const geo = new THREE.PlaneGeometry(4000, 1400, 120, 300);
   const pos = geo.attributes.position;
   const near = new THREE.Color("#0d2836");
   const far = new THREE.Color("#6d9296");
   const c = new THREE.Color();
   const cols: number[] = [];
   for (let i = 0; i < pos.count; i++) {
-    // after rotation.x = -PI/2, local +y maps to world -z
+    // after rotation.x = -PI/2, local +y maps to world -z and local +z to +y
     const worldZ = -690 - pos.getY(i);
     const d = Math.max(1, camZ - worldZ);
     const t = Math.pow(1 - Math.exp(-d / 170), 0.95);
     c.copy(near).lerp(far, t);
     cols.push(c.r, c.g, c.b);
+    // Three incommensurate swells. A flat plane with a distance gradient reads
+    // as a sheet; real displacement gives the light something to catch.
+    const x = pos.getX(i);
+    const z = worldZ;
+    const wave =
+      0.34 * Math.sin(x * 0.021 + z * 0.033) +
+      0.2 * Math.sin(x * 0.058 - z * 0.041 + 1.2) +
+      0.09 * Math.sin(x * 0.13 + z * 0.11);
+    pos.setZ(i, wave);
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -84,6 +123,43 @@ function sunSprite(tex: THREE.Texture, size: number, opacity: number): THREE.Spr
   // A Sprite's default scale is 1 world unit, which at 400 m is sub-pixel.
   sprite.scale.set(size, size, 1);
   return sprite;
+}
+
+/** A broken crest of white water, soft at every edge. */
+function foamTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 128;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d")!;
+  const r = rng(651);
+  x.lineCap = "round";
+  x.shadowColor = "rgba(236,250,252,0.8)";
+  x.shadowBlur = 6;
+  for (let i = 0; i < 130; i++) {
+    const px = r() * w;
+    const py = h / 2 + (r() - 0.5) * 54;
+    const len = 5 + r() * 42;
+    x.strokeStyle = `rgba(240,252,253,${0.12 + r() * 0.5})`;
+    x.lineWidth = 0.8 + r() * 2.2;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + len, py + (r() - 0.5) * 5);
+    x.stroke();
+  }
+  x.shadowBlur = 0;
+  x.globalCompositeOperation = "destination-in";
+  const fade = x.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.42, "rgba(0,0,0,1)");
+  fade.addColorStop(0.58, "rgba(0,0,0,1)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = fade;
+  x.fillRect(0, 0, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /** The pale ring a hull leaves on still water (the approved frame has one). */
@@ -162,13 +238,56 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   }
 
   // ---- water -------------------------------------------------------------
-  const water = new THREE.Mesh(
-    waterGeometry(CAM.z),
-    new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }),
-  );
+  const waterMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    toneMapped: false,
+    fog: false,
+    map: waterTexture(),
+    side: THREE.DoubleSide,
+  });
+  const water = new THREE.Mesh(waterGeometry(CAM.z), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0, -690);
   scene.add(water);
+
+  // A far shore: the open water still has a world beyond the boat. Low rock
+  // stacks along the horizon, fogged back, break the otherwise even band and
+  // give the outer frame something to read at a glance.
+  const shoreMat = new THREE.MeshBasicMaterial({
+    color: "#2b3c45",
+    fog: false,
+    toneMapped: false,
+  });
+  const shoreSeed = rng(211);
+  for (let i = 0; i < 16; i++) {
+    const x = -820 + i * 110 + (shoreSeed() - 0.5) * 70;
+    const h = 8 + shoreSeed() * 26;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), shoreMat);
+    rock.position.set(x, h * 0.18, -760 - shoreSeed() * 90);
+    rock.scale.set(36 + shoreSeed() * 50, h, 26 + shoreSeed() * 32);
+    rock.rotation.set(shoreSeed() * 0.4, shoreSeed() * 3, shoreSeed() * 0.3);
+    scene.add(rock);
+  }
+
+  // A broken crest crossing the bay, visible under every shot: the water is
+  // doing something even when the boat is still.
+  const foam = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 52),
+    new THREE.MeshBasicMaterial({
+      map: foamTexture(),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  foam.rotation.x = -Math.PI / 2;
+  foam.position.set(-260, 0.85, -90);
+  foam.visible = false;
+  scene.add(foam);
 
 
   // ---- the boat ----------------------------------------------------------
@@ -295,6 +414,8 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
     ], (x) => x);
     camera.position.set(CAM.x, CAM.y + keys(t, [[0, 0], [duration, 0.12]], (x) => x), CAM.z + push);
     look(camera);
+    const ripple = waterMat.map as THREE.Texture;
+    ripple.offset.set(t * 0.004, t * 0.002);
 
     boat.group.position.y = 0.02 + Math.sin(t * 1.05) * 0.035 + Math.sin(t * 2.37 + 0.8) * 0.012;
     boat.group.rotation.z = Math.sin(t * 0.85) * 0.022;
@@ -303,6 +424,16 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
 
     wakeMat.opacity = 0.26 + 0.07 * (0.5 + 0.5 * Math.sin(t * 0.8));
     wake.scale.setScalar(1 + 0.012 * Math.sin(t * 0.5));
+
+    // A crest keeps crossing the bay under every framing. It fades in at the
+    // opening frame and out at the end of each pass, so nothing pops.
+    foam.visible = cuts.length > 0;
+    if (foam.visible) {
+      const p = (t % 5.5) / 5.5;
+      foam.position.set(-300 + p * 760, 0.85, -80 - 26 * Math.sin(p * Math.PI));
+      (foam.material as THREE.MeshBasicMaterial).opacity =
+        0.55 * Math.min(1, t / 0.5) * Math.pow(Math.sin(p * Math.PI), 0.8);
+    }
 
     // ---- the event this shot opens with ----------------------------------
     const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
@@ -316,7 +447,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
       const p = (since % 2.2) / 2.2;
       const s = 2.4 + p * 11;
       swell.scale.set(s, s, 1);
-      (swell.material as THREE.MeshBasicMaterial).opacity = 0.42 * (1 - p) * Math.min(1, grow * 2);
+      (swell.material as THREE.MeshBasicMaterial).opacity = 0.2 * (1 - p) * Math.min(1, grow * 2);
       boat.group.position.y += 0.16 * Math.sin(Math.PI * Math.min(1, p * 1.6)) * grow;
       boat.group.rotation.z += 0.03 * Math.sin(p * Math.PI * 2) * grow;
     }
