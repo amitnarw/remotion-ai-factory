@@ -147,3 +147,28 @@ write -> voice check -> editor -> timing -> shots -> render
 A rewrite after the shot plan is built invalidates that plan. Rebuild the timings
 and the cuts; do not nudge them by hand. The linter runs before the editor pass so
 a line that must be rewritten is rewritten before anyone pays to time and frame it.
+
+## 7. The six scripts approved at R1 (2026-11-24)
+
+Fifteen seconds each: the hook, then three beats. Every beat opens by picking up
+the one before it (*and*, *so*, *but*, *then*) so the script is one thought, not
+four facts. Everyday words, no science nouns, nothing that would not be said out
+loud. All six return no findings from `voiceFindings` at 15 s; the spoken word
+counts are 27 to 36, which is 13 to 16 seconds at the measured voice speed.
+
+| Stage | Hook | Beats |
+|---|---|---|
+| `interior` | What if you fell into a lake of fire? | Your clothes would catch fire before you land. / And the lava is thicker than honey. / So you float on top, then sink slowly. |
+| `landscape` | How tall can a mountain get before it snaps? | Rock starts to crack at nine kilometres. / But Mars pulls weaker, so its mountain grows. / And that one is wider than France. |
+| `city` | What if the lights never went out? | Shops stay open and people keep working. / And trucks keep coming at three in the morning. / So after a year, nobody can sleep. |
+| `sea` | What if you woke up and the sea was gone? | The water pulls back six metres. / So the boats fall over and the fish flap on the mud. / And then the land itself starts to rise. |
+| `sky` | What if the sun never went down? | Half the world stays bright forever. / And the other half stays cold and black. / So a giant storm never stops. |
+| `space` | What if you looked up and the Moon was gone? | The sea would hardly move at all. / And the whole Earth would start to tilt. / Then the deserts would slowly spread. |
+
+The review caught three things in order, and each change is the rule now: hooks
+must be a plain question a person would ask (not personification like "the sun
+forgot"); lines must be words you would say out loud (not "a third as high" or
+"the ice shifts and the deserts spread"); and each beat must open on a
+connection to the last, or the script reads as unrelated facts ("this is not how
+a normal human being talks").
+
