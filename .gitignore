@@ -11,6 +11,11 @@ output/
 # Runtime logs
 *.log
 ui-dev.log
+# Shell-redirect output from type checks and server restarts, not source
+tsc.err
+tsc.out
+server-restart.err
+server-restart.out
 
 # Probe / debug scratch files
 probe*.cts
