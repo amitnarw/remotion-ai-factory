@@ -172,3 +172,36 @@ forgot"); lines must be words you would say out loud (not "a third as high" or
 connection to the last, or the script reads as unrelated facts ("this is not how
 a normal human being talks").
 
+## 8. One camera per line, in every stage
+
+The cut is only half the work: a cut to a different second of the same view is
+still one picture. Every story stage therefore keeps the signed-off opening as
+shot 0 and adds five more framings, one per later line, so a six-line film
+never shows the same picture twice. A longer film reuses a framing from
+further out; it never repeats the identical camera.
+
+| Stage | Shot 0 (signed off, unchanged) | Shots 1-5 |
+|---|---|---|
+| `interior` | the wide dolly in, over the lake | low pass across the near shore; reverse from the far ledge; high crane above the lake; side-on from the left wall; close over the melt |
+| `landscape` | the aerial push on the ridge | low from the west valley; high wide from the east; low from the east valley; far and high from the south; from the north-west shoulder |
+| `city` | the aerial push down the grid | rooftop west; steep from above; rooftop east; far wide from the south; behind the west end |
+| `sea` | the low push along the water | bow quarter; high three-quarter from behind; look back from beyond the boat; surface skim with the hull cropped; far wide |
+| `sky` | the lateral drift and crane | low in the meadow; high on the hill; behind the near copse; high and wide from the left; low on the path |
+| `space` | the orbit | close pass by the moon; from beneath the planet; far wide; from the sun side into the shadowed limb; high above the ring |
+
+Each shot also changes something visible inside itself, so the picture is never
+frozen between cuts: the volcano sprays, bursts and throws a surge ring; the
+mountain's summit grows 80 units and stays grown; the city lights come on and
+traffic surges; the sea hands a swell and a gust along the water; the sky
+draws a veil, a flock and the gust's racing shadows; the moon drifts with a rim
+flare while meteors cross. A film with no cuts (one line, an archived spec)
+gets none of these: the stage returns the single camera and the events stay off.
+
+The switching is mechanical, in `src/methods/animation/cuts.ts`: a shot starts
+at each spoken line's measured `at`, the opening line keeps shot 0, and a cut
+needs at least 0.8 s of shot, a 0.45 s gap and a 0.6 s tail, six cuts at most.
+The gate proves the result per shot: `cuts N/N hard` (each cut jumps at least
+8/255 with 2.5x the drift inside a shot) and `shots K distinct` (every pair of
+shots at least 10/255 apart).
+
+
