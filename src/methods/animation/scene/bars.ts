@@ -1,15 +1,18 @@
 /**
  * src/methods/animation/scene/bars.ts — method B's `bars` stage.
  *
- * A real 3D bar chart of the spec's cited values. Written against three.js and
- * the clean-room kit (23-visual-methods.md §13); no factory, lemo or cinematic
- * code. Every pixel is a function of t: bars rise on their own cue, a scanner
- * sweeps the row, the camera drifts in, and the number above each bar is drawn
- * from the same BarsPlan the height comes from. Nothing is animated by a clock.
+ * An editorial chart, not a 3D demo. Six cited numbers, one per row: a small
+ * label, a bar on a shared square-root scale, and the exact value printed at
+ * the end of the bar. No plates, no borders, no scan beam — the frame stays
+ * quiet so the cited numbers and the caption can both be read at phone size.
+ *
+ * Every pixel is a function of t: a row arrives on its cue from barsPlan, its
+ * bar grows once, and its value appears when the bar lands. Nothing is
+ * animated by a clock.
  */
 import * as THREE from "three";
 import { barsPlan, barGrowth, isClose, type BarsBlock } from "../bars-plan";
-import { ease, gradientTexture, paintTexture, seg } from "./kit";
+import { gradientTexture, seg } from "./kit";
 
 export interface BuiltBars {
   scene: THREE.Scene;
@@ -17,177 +20,202 @@ export interface BuiltBars {
   update: (t: number) => void;
 }
 
-const FOV = 42;
-/** Smooth cubic ease-out (the kit exports only linear/inOut/out/in). */
+const FOV = 30;
+/** World height of the frame at z = 0; width follows the 9:16 aspect. */
+const FRAME_H = 10;
+const CAM_Z = FRAME_H / 2 / Math.tan((FOV * Math.PI) / 360);
+/** Half the 9:16 frame width at z = 0. */
+const HALF_W = (FRAME_H / 2) * (9 / 16);
+
+const BAR_START = -2.55;
+const MAX_LEN = 4.15;
+const BAR_H = 0.18;
+const ROW_TOP = 3.42;
+const ROW_PITCH = 0.82;
+
+const INK = "#f2ede2";
+const LABEL = "#c9dde2";
+const MUTED = "#7fa8b4";
+const ACCENT = "#f2b544";
+
 const easeOut = (v: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, v)), 3);
 
-/** A canvas number plate, re-used as a texture. Deterministic, no font load. */
-function numberPlate(text: string, accent: string): THREE.CanvasTexture {
+/**
+ * A transparent text plane. The shadow does the contrast work a plate used to
+ * do; there is no fill and no stroke, so a number never looks like a button.
+ */
+function textPlane(
+  text: string,
+  o: { height: number; color: string; weight?: number; family?: string; align?: "left" | "right" | "center" },
+): THREE.Mesh {
+  const px = 96;
+  const pad = 16;
+  const font = `${o.weight ?? 500} ${px}px ${o.family ?? "Arial, Helvetica, sans-serif"}`;
+  const measure = document.createElement("canvas").getContext("2d")!;
+  measure.font = font;
+  const width = Math.ceil(measure.measureText(text).width) + pad * 2;
+  const height = Math.ceil(px * 1.5);
+
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 128;
+  c.width = width;
+  c.height = height;
   const x = c.getContext("2d")!;
-  x.clearRect(0, 0, c.width, c.height);
-  x.fillStyle = "rgba(9,22,30,0.78)";
-  x.fillRect(0, 0, c.width, c.height);
-  x.strokeStyle = accent;
-  x.lineWidth = 6;
-  x.strokeRect(3, 3, c.width - 6, c.height - 6);
-  x.fillStyle = "#f2ede2";
-  // Fit the whole string: shrink the face instead of cutting the label off.
-  const safe = text.slice(0, 34);
-  let size = 58;
-  x.font = `bold ${size}px Arial, sans-serif`;
-  while (x.measureText(safe).width > c.width - 36 && size > 20) {
-    size -= 2;
-    x.font = `bold ${size}px Arial, sans-serif`;
-  }
-  x.textAlign = "center";
+  x.font = font;
   x.textBaseline = "middle";
-  x.fillText(safe, c.width / 2, c.height / 2 + 3);
+  x.textAlign = "left";
+  x.shadowColor = "rgba(0, 0, 0, 0.6)";
+  x.shadowBlur = 14;
+  x.shadowOffsetY = 4;
+  x.fillStyle = o.color;
+  x.fillText(text, pad, height / 2);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const h = o.height;
+  const w = (h * c.width) / c.height;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  mesh.userData.w = w;
+  if (o.align === "right") mesh.userData.anchorRight = true;
+  if (o.align === "center") mesh.userData.anchorCenter = true;
+  return mesh;
+}
+
+function placeText(mesh: THREE.Mesh, x: number, y: number, z = 0.03) {
+  const w = mesh.userData.w as number;
+  const off = mesh.userData.anchorRight ? -w / 2 : mesh.userData.anchorCenter ? 0 : w / 2;
+  mesh.position.set(x + off, y, z);
 }
 
 /** Build the whole bar stage for one spec data block. */
 export function buildBars(duration: number, block: BarsBlock): BuiltBars {
   const plan = barsPlan(block, duration);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0b2430");
-  scene.fog = new THREE.Fog("#0b2430", 26, 60);
 
   const camera = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.1, 100);
-  // The 9:16 frame is narrow: at FOV 42 the view is ~6.7 world units wide at
-  // z=15.5, too small for a six-bar row. Pull back so the whole row and the
-  // number plates fit with margin on every side.
-  camera.position.set(0, 0.9, 22);
-  camera.lookAt(0, 0.2, 0);
+  camera.position.set(0, 0, CAM_Z);
+  camera.lookAt(0, 0, 0);
 
-  // Studio rig: a cool key above, a warm rim from the side, and a soft floor.
-  scene.add(new THREE.HemisphereLight("#d8f2ff", "#12323a", 1.15));
-  const key = new THREE.DirectionalLight("#fff3d8", 2.0);
-  key.position.set(-6, 10, 8);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight("#5fd0e6", 0.75);
-  rim.position.set(7, 3, -4);
-  scene.add(rim);
-
-  // A painted backdrop, not a flat colour: the kit's own mottled texture.
+  // One clean field, a touch lighter at the top so the frame has air.
   const back = new THREE.Mesh(
-    new THREE.PlaneGeometry(44, 26),
-    new THREE.MeshBasicMaterial({ map: gradientTexture([[0, "#123a49"], [0.55, "#0e2f3c"], [1, "#081c26"]]) }),
+    new THREE.PlaneGeometry(HALF_W * 2 + 4, FRAME_H + 4),
+    new THREE.MeshBasicMaterial({
+      map: gradientTexture([
+        [0, "#123a49"],
+        [0.55, "#0d2c38"],
+        [1, "#071a23"],
+      ]),
+      toneMapped: false,
+    }),
   );
-  back.position.set(0, 2, -12);
+  back.position.set(0, 0, -2);
   scene.add(back);
 
-  // A linear chart is honest but unreadable here: 40 m and 332 m are both a
-  // sliver next to 10,935 m, so five of six bars sat in the caption band as
-  // flat tiles. Heights use the square root of the value (order preserved,
-  // exact numbers on the plates) and the title states the scale.
-  const maxH = 3.8;
-  const base = -1.3;
-  const heightOf = (stop: (typeof plan.stops)[number]) => Math.max(0.35, Math.sqrt(stop.height) * maxH);
-
-  const floorTex = paintTexture({ base: "#14313a", tints: ["#1c4550", "#0e2730", "#25535c"], seed: 91, speck: 700 });
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 44),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.94, metalness: 0.02 }),
+  // A quiet axis at the bar start, and the title block.
+  const axisTop = ROW_TOP + 0.36;
+  const axisBottom = ROW_TOP - ROW_PITCH * (plan.stops.length - 1) - 0.32;
+  const axis = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.012, axisTop - axisBottom),
+    new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.16, toneMapped: false }),
   );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, base, 8);
-  scene.add(floor);
+  axis.position.set(BAR_START - 0.07, (axisTop + axisBottom) / 2, 0.01);
+  scene.add(axis);
 
-  const n = Math.max(1, plan.stops.length);
-  const pitch = 1.18;
-  const rowW = (n - 1) * pitch;
-  const accents = ["#f2b544", "#4fc4d8", "#e06d55", "#9dd870", "#b98ce0", "#f28fae"];
-  const bars: Array<{ mesh: THREE.Mesh; plate: THREE.Sprite; stop: (typeof plan.stops)[number] }> = [];
+  const kicker = textPlane("CITED VALUES", { height: 0.14, color: MUTED, weight: 700 });
+  placeText(kicker, BAR_START, 4.56);
+  scene.add(kicker);
 
-  plan.stops.forEach((stop, i) => {
-    const x = -rowW / 2 + i * pitch;
-    const h = heightOf(stop);
-    const colour = accents[i % accents.length]!;
-    const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.55, metalness: 0.12 });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1, 0.92), mat);
-    mesh.position.set(x, base + h / 2, 0);
-    mesh.scale.y = 0.001; // grows in update()
-    scene.add(mesh);
-
-    const plate = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: numberPlate(stop.display, colour), transparent: true, depthTest: false }),
-    );
-    plate.scale.set(1.5, 0.38, 1);
-    plate.position.set(x, base + h + 0.42, 0.1);
-    plate.visible = false;
-    scene.add(plate);
-    bars.push({ mesh, plate, stop });
-  });
-
-  // A wide scan column travelling across the row: large-area motion that
-  // survives downscaling, and a visual "reading" of the bars.
-  // A narrow light bar, not a wide sheet: a broad plane read as a wall at 9:16.
-  const scan = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.55, 6.4),
-    new THREE.MeshBasicMaterial({ color: "#8ff0ff", transparent: true, opacity: 0.14, depthWrite: false }),
-  );
-  scan.position.set(-rowW / 2 - 2, -0.2, 1.2);
-  scene.add(scan);
-
-  const titleTex = numberPlate(block.title ?? "Data", "#f2b544");
-  const title = new THREE.Sprite(new THREE.SpriteMaterial({ map: titleTex, transparent: true, depthTest: false }));
-  title.scale.set(3.2, 0.8, 1);
-  title.position.set(0, 4.3, 0);
-  title.visible = false;
+  const title = textPlane(block.title ?? "A number compared", { height: 0.36, color: INK, weight: 700 });
+  placeText(title, BAR_START, 4.16);
   scene.add(title);
 
-  // The scale note, so the square-root heights are stated on screen rather than
-  // implied. Same reveal as the title.
-  const scaleTex = numberPlate("square-root scale", "#4fc4d8");
-  const scale = new THREE.Sprite(new THREE.SpriteMaterial({ map: scaleTex, transparent: true, depthTest: false }));
-  scale.scale.set(1.9, 0.48, 1);
-  scale.position.set(0, 3.55, 0);
-  scale.visible = false;
-  scene.add(scale);
+  const note = textPlane("square-root scale", { height: 0.13, color: MUTED, weight: 500 });
+  placeText(note, BAR_START, 3.86);
+  scene.add(note);
+
+  // The citation, small, at the quiet bottom-left of the frame.
+  const source = block.source
+    ? textPlane(`Source: ${block.source}`, { height: 0.115, color: MUTED, weight: 400 })
+    : null;
+  if (source) {
+    placeText(source, BAR_START, -4.45);
+    scene.add(source);
+  }
+
+  const rows: Array<{
+    stop: (typeof plan.stops)[number];
+    label: THREE.Mesh;
+    value: THREE.Mesh;
+    fill: THREE.Mesh;
+    track: THREE.Mesh;
+  }> = [];
+
+  plan.stops.forEach((stop, i) => {
+    const y = ROW_TOP - i * ROW_PITCH;
+    const len = Math.max(0.18, Math.sqrt(stop.height) * MAX_LEN);
+
+    const track = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAX_LEN, BAR_H),
+      new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false }),
+    );
+    track.position.set(BAR_START + MAX_LEN / 2, y, 0);
+    scene.add(track);
+
+    const fill = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, BAR_H),
+      new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false }),
+    );
+    fill.position.set(BAR_START, y, 0.005);
+    scene.add(fill);
+
+    const label = textPlane(stop.item.label, { height: 0.15, color: LABEL, weight: 500 });
+    placeText(label, BAR_START, y + 0.21);
+    scene.add(label);
+
+    const value = textPlane(stop.display, { height: 0.2, color: INK, weight: 700 });
+    placeText(value, BAR_START + len + 0.12, y);
+    scene.add(value);
+
+    rows.push({ stop, label, value, fill, track });
+  });
+
+  const setOpacity = (mesh: THREE.Mesh, v: number) => {
+    (mesh.material as THREE.MeshBasicMaterial).opacity = v;
+  };
 
   const update = (t: number) => {
-    // Slow camera push across the whole hold.
-    const p = Math.min(1, t / Math.max(0.5, duration));
-    camera.position.z = 22 - 1.6 * easeOut(p);
-    camera.position.x = -0.25 + 0.5 * easeOut(p);
-    camera.lookAt(0, 0.2, 0);
+    // A very slow push, so the chart is not a still image.
+    const p = duration > 0 ? Math.min(1, t / duration) : 0;
+    camera.position.z = CAM_Z - 0.35 * easeOut(p);
+    camera.position.x = 0.04 * (easeOut(p) - 0.5);
+    camera.lookAt(0, 0, 0);
 
-    for (let i = 0; i < bars.length; i++) {
-      const b = bars[i]!;
-      const g = easeOut(barGrowth(t, b.stop));
-      const h = heightOf(b.stop);
-      b.mesh.scale.y = Math.max(0.001, h * g);
-      b.mesh.visible = g > 0.001;
-      b.mesh.position.y = base + (h * g) / 2;
-      b.plate.visible = t >= b.stop.at - 0.05;
-      const pop = seg(t, b.stop.at - 0.05, b.stop.at + 0.3);
-      b.plate.position.y = base + h + 0.42 + 0.12 * (1 - easeOut(pop));
-    }
+    const titleIn = seg(t, plan.hookEnd - 0.4, plan.hookEnd + 0.2);
+    setOpacity(kicker, 0.55 * titleIn);
+    setOpacity(title, titleIn);
+    setOpacity(note, 0.75 * titleIn);
 
-    const sweep = ease.inOut(seg(t, 0.4, Math.max(1.2, duration - 0.6)));
-    scan.position.x = -rowW / 2 - 2 + sweep * (rowW + 4);
-    scan.material.opacity = 0.16 * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, p)));
+    const dim = isClose(t, plan) ? 0.55 : 1;
 
-    title.visible = t >= plan.hookEnd - 0.3;
-    const tp = seg(t, plan.hookEnd - 0.3, plan.hookEnd + 0.4);
-    title.material.opacity = 0.55 + 0.45 * ease.out(tp);
-    scale.visible = title.visible;
-    scale.material.opacity = title.material.opacity;
+    for (const row of rows) {
+      const g = easeOut(barGrowth(t, row.stop));
+      const landed = t >= row.stop.at;
+      const len = Math.max(0.18, Math.sqrt(row.stop.height) * MAX_LEN);
+      const w = Math.max(0.001, len * g);
+      row.fill.scale.x = w;
+      row.fill.position.x = BAR_START + w / 2;
 
-    // The close washes the row down and lets the captions own the frame.
-    if (isClose(t, plan)) {
-      const k = seg(t, plan.closeAt, Math.min(duration, plan.closeAt + 1.1));
-      for (const b of bars) {
-        const bm = b.mesh.material as THREE.MeshStandardMaterial;
-        bm.opacity = 1 - 0.75 * k;
-        bm.transparent = k > 0;
-        (b.plate.material as THREE.SpriteMaterial).opacity = 1 - k;
-      }
+      const labelIn = seg(t, row.stop.from - 0.35, row.stop.from + 0.1);
+      setOpacity(row.label, labelIn * dim);
+      row.label.visible = labelIn > 0.001;
+      setOpacity(row.fill, (landed ? 1 : 0.55 + 0.35 * g) * dim);
+      setOpacity(row.track, 0.07 * labelIn);
+
+      const valueIn = seg(t, row.stop.at - 0.02, row.stop.at + 0.22);
+      setOpacity(row.value, valueIn * dim);
+      row.value.visible = valueIn > 0.001;
     }
   };
 
