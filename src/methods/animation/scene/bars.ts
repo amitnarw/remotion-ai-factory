@@ -113,16 +113,8 @@ export function buildBars(duration: number, block: BarsBlock): BuiltBars {
   back.position.set(0, 0, -2);
   scene.add(back);
 
-  // A quiet axis at the bar start, and the title block.
-  const axisTop = ROW_TOP + 0.36;
-  const axisBottom = ROW_TOP - ROW_PITCH * (plan.stops.length - 1) - 0.32;
-  const axis = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.012, axisTop - axisBottom),
-    new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.16, toneMapped: false }),
-  );
-  axis.position.set(BAR_START - 0.07, (axisTop + axisBottom) / 2, 0.01);
-  scene.add(axis);
-
+  // The title block. No axis rule: a thin vertical line at the bar start reads
+  // as a stray border around the labels at phone size, and it carries nothing.
   const kicker = textPlane("CITED VALUES", { height: 0.14, color: MUTED, weight: 700 });
   placeText(kicker, BAR_START, 4.56);
   scene.add(kicker);
