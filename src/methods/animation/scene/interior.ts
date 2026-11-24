@@ -632,7 +632,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
     color: "#b09a80",
     emissiveMap: floorCracks,
     emissive: "#ff5a1a",
-    emissiveIntensity: 0.22,
+    emissiveIntensity: 0.36,
     roughness: 0.88,
     metalness: 0.02,
     fog: true,
@@ -838,7 +838,7 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
   const rimMat = new THREE.MeshStandardMaterial({
     color: "#584434",
     emissive: "#2a140c",
-    emissiveIntensity: 1.15,
+    emissiveIntensity: 1.9,
     roughness: 0.97,
     metalness: 0,
     flatShading: true,

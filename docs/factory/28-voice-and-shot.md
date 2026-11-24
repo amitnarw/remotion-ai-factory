@@ -204,9 +204,9 @@ The gate proves the result per shot: `cuts N/N hard` (each cut jumps at least
 8/255 with 2.5x the drift inside a shot) and `shots K distinct` (every pair of
 shots at least 10/255 apart). Three further rows read the finished clip rather
 than the stills, because a still cannot show that anything happens: `hero
-motion` (peak frame change inside every shot), `event amplitude` (the film's
-largest frame change) and `world present` (detail in the outer ring of the
-frame - a subject on black scores near zero).
+motion` (peak change in any 8x8 block inside every shot), `event amplitude`
+(the film's largest block change) and `world present` (detail in the outer ring
+of the frame - a subject on black scores near zero).
 
 ### Captions arrive in chunks, and the gate has to know
 

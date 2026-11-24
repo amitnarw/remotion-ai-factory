@@ -129,9 +129,24 @@ function clipRasters(file: string, fps: number, n: number): number[][] {
   return frames;
 }
 
-/** How much of the frame the picture moves between two frames, mean /255. */
-function frameStep(a: number[], b: number[]): number {
-  return rasterDiff(a, b);
+/**
+ * The largest change in any 8x8 block. A dolly moves the whole frame a little
+ * and never lifts one block far; an event does. This is the measure the hero
+ * rows want, because a mean over the frame buries a fountain in a wide shot.
+ */
+function blockStep(a: number[], b: number[], n: number, block = 8): number {
+  let best = 0;
+  for (let by = 0; by < n; by += block) {
+    for (let bx = 0; bx < n; bx += block) {
+      let s = 0;
+      for (let y = by; y < by + block; y++) {
+        for (let x = bx; x < bx + block; x++) s += Math.abs(a[y * n + x]! - b[y * n + x]!);
+      }
+      const m = s / (block * block);
+      if (m > best) best = m;
+    }
+  }
+  return best;
 }
 
 /**
@@ -169,10 +184,13 @@ function outerDetail(frame: number[], n: number): number {
  * Picture rows that need the finished film, not stills: every shot has to move
  * under its own power (a dolly alone never cracks a threshold), the hero event
  * has to change a real part of the frame, and every shot has to contain a
- * place, not a subject on black.
+ * place, not a subject on black. Calibrated on two renders of this film:
+ * a dolly-only wide shot reached 6/255 in one 8x8 block, so 12 is a floor a
+ * camera move alone cannot cross; the old, less eventful film still passed
+ * 30+, so the event row measures the event, not the art pass.
  */
-const HERO_MOTION_MIN = 1.6;
-const EVENT_AMPLITUDE_MIN = 3.2;
+const HERO_MOTION_MIN = 12;
+const EVENT_AMPLITUDE_MIN = 30;
 const WORLD_DETAIL_MIN = 7;
 
 async function main() {
@@ -346,7 +364,7 @@ async function main() {
       const i0 = Math.max(1, Math.ceil((w.from + 2 / data.fps) * data.fps));
       const i1 = Math.min(film.length - 1, Math.floor((w.to - 2 / data.fps) * data.fps));
       let peak = 0;
-      for (let i = i0; i <= i1; i++) peak = Math.max(peak, frameStep(film[i - 1]!, film[i]!));
+      for (let i = i0; i <= i1; i++) peak = Math.max(peak, blockStep(film[i - 1]!, film[i]!, 64));
       return peak;
     });
     const minPeak = Math.min(...peaks);
