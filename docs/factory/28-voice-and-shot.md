@@ -183,7 +183,7 @@ further out; it never repeats the identical camera.
 | Stage | Shot 0 (signed off, unchanged) | Shots 1-5 |
 |---|---|---|
 | `interior` | the wide dolly in, over the lake | low on the right bank; low from the left bank, across the melt; waterline on the left, the fountain centred; side-on from the left wall; close over the melt |
-| `landscape` | the aerial push on the ridge | low from the west valley; high wide from the east; low from the east valley; far and high from the south; from the north-west shoulder |
+| `landscape` | the aerial push on the ridge | three-quarter from the west; high from the east; three-quarter from the east; far and high from the south; from the north-west shoulder |
 | `city` | the aerial push down the grid | rooftop west; steep from above; rooftop east; far wide from the south; behind the west end |
 | `sea` | the low push along the water | bow quarter; high three-quarter from behind; look back from beyond the boat; surface skim with the hull cropped; far wide |
 | `sky` | the lateral drift and crane | low in the meadow; high on the hill; behind the near copse; high and wide from the left; low on the path |
@@ -191,7 +191,8 @@ further out; it never repeats the identical camera.
 
 Each shot also changes something visible inside itself, so the picture is never
 frozen between cuts: the volcano sprays, bursts and throws a surge ring; the
-mountain's summit grows 80 units and stays grown; the city lights come on and
+mountain's summit grows 104 units and stays grown, while rock and ice break
+off its face all through the film and land with dust and a shake; the city lights come on and
 traffic surges; the sea hands a swell and a gust along the water; the sky
 draws a veil, a flock and the gust's racing shadows; the moon drifts with a rim
 flare while meteors cross. A film with no cuts (one line, an archived spec)

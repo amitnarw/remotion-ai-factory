@@ -15,6 +15,7 @@
  * valley haze sits across the middle, and the near slope fills the bottom.
  */
 import * as THREE from "three";
+import { makeLandslide } from "./landslide";
 import { conifer, keys, radialGlow, rng, seamlessTexture, skySphere } from "./kit";
 
 export interface BuiltLandscapeScene {
@@ -44,6 +45,11 @@ const CONES: Cone[] = [
   { x: 66, z: -556, h: 122, sx: 32, sz: 34 },
   { x: -230, z: -640, h: 132, sx: 120, sz: 110 },
   { x: 285, z: -760, h: 120, sx: 108, sz: 98 },
+  // Spurs on the face: a single Gaussian is a dune, not a mountain. These
+  // break the silhouette and give the snow something to sit on.
+  { x: -108, z: -472, h: 152, sx: 46, sz: 58 },
+  { x: 142, z: -492, h: 168, sx: 54, sz: 64 },
+  { x: -64, z: -606, h: 116, sx: 74, sz: 70 },
   // The shoulder the camera stands on: its near face is the caption band, and
   // it is kept low enough that the valley haze stays visible behind it.
   { x: 10, z: -150, h: 66, sx: 250, sz: 120 },
@@ -59,35 +65,43 @@ function heightAt(x: number, z: number): number {
     // a peak is a peak and not a dune. The two are blended, not added.
     const quad = (dx * dx) / (2 * c.sx * c.sx) + (dz * dz) / (2 * c.sz * c.sz);
     const cone = Math.abs(dx) / c.sx + Math.abs(dz) / c.sz;
-    h += c.h * Math.exp(-(quad * 0.55 + cone * 0.45));
+    // Radial flutes make a ridgeline instead of a symmetrical cone. The angle
+    // is stable at the summit, so the flutes meet at a point rather than
+    // spinning around it.
+    const rib = Math.sin(Math.atan2(dz, dx) * 6 + c.x * 0.05) * Math.exp(-quad * 0.9);
+    h += c.h * (Math.exp(-(quad * 0.55 + cone * 0.45)) + 0.13 * rib);
   }
   // A slow wave base keeps the valley from being a flat shelf, and the crag
   // term only bites high up, so the near shoulder stays smooth.
   h += 14 * Math.sin(x * 0.006 + 1.2) + 10 * Math.sin(z * 0.008 + 0.4) + 6 * Math.sin((x - z) * 0.011);
-  const crag = 5.2 * Math.sin(x * 0.055 + 0.7) * Math.cos(z * 0.048 - 0.3)
-    + 3.1 * Math.sin(x * 0.115 - z * 0.095)
-    + 1.7 * Math.sin(x * 0.23 + z * 0.19);
-  h += crag * Math.min(1, h / 140);
+  const crag = 15 * Math.sin(x * 0.055 + 0.7) * Math.cos(z * 0.048 - 0.3)
+    + 9 * Math.sin(x * 0.115 - z * 0.095)
+    + 4.6 * Math.sin(x * 0.23 + z * 0.19);
+  h += crag * Math.min(1.5, h / 110);
   return Math.max(0, h);
 }
 
 /** Snow / rock / grass by height, with a noisy snowline and slope-aware snow. */
 function colorAt(x: number, z: number, h: number, normalY: number, seed: number): THREE.Color {
   const r = rng(seed)();
-  const grass = new THREE.Color("#2f4526");
-  const rock = new THREE.Color("#5f636b");
-  const snow = new THREE.Color("#ffffff");
+  const grass = new THREE.Color("#263a20");
+  const rock = new THREE.Color("#51565e");
+  const snow = new THREE.Color("#f4f7f8");
   const c = new THREE.Color();
   // Steep faces hold less snow: the slope term carries the snowline up a cliff.
-  const snowline = 88 + (r - 0.5) * 20 + (1 - normalY) * 26;
+  // Only the top of the massif stays white; the rest is exposed rock, which is
+  // what gives the peak scale and keeps it from reading as a white dune.
+  const snowline = 164 + (r - 0.5) * 26 + (1 - normalY) * 34;
   if (h > snowline) {
-    c.copy(rock).lerp(snow, Math.min(1, (h - snowline) / 14));
+    c.copy(rock).lerp(snow, Math.min(1, (h - snowline) / 16));
   } else if (h > 40) {
-    c.copy(grass).lerp(rock, Math.min(1, (h - 40) / 42));
+    c.copy(grass).lerp(rock, Math.min(1, (h - 40) / 56));
   } else {
     c.copy(grass).multiplyScalar(0.78 + r * 0.26);
   }
-  c.multiplyScalar(0.96 + r * 0.08);
+  // Bands of darker rock run down the face, following the flutes.
+  if (h > 40) c.multiplyScalar(0.82 + 0.18 * Math.abs(Math.sin(x * 0.045 + z * 0.012)));
+  c.multiplyScalar(0.94 + r * 0.1);
   return c;
 }
 
@@ -175,10 +189,10 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
   // flat facet. The texture is neutral: the colour still comes from the vertex
   // attribute, which is what makes snow read as snow and rock as rock.
   const grain = seamlessTexture({
-    base: "#f2f0eb",
-    tints: ["rgba(255,255,255,0.55)", "rgba(196,198,196,0.35)", "rgba(132,136,136,0.24)"],
+    base: "#deded9",
+    tints: ["rgba(250,250,248,0.5)", "rgba(150,154,154,0.35)", "rgba(84,88,90,0.26)"],
     seed: 61,
-    speck: 1500,
+    speck: 2400,
     size: 512,
   });
   grain.repeat.set(54, 54);
@@ -203,6 +217,17 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
   ];
   for (const [x, z, h] of spots) {
     const tree = conifer(h, "#1e2a20");
+    tree.position.set(x, heightAt(x, z) - 1, z);
+    trees.add(tree);
+  }
+  // A scatter down the valley gives the peak a scale: without a second stand
+  // the snow is a shape and not a place somebody could stand in.
+  const treeSeed = rng(733);
+  for (let i = 0; i < 26; i++) {
+    const x = -270 + treeSeed() * 540;
+    const z = -350 + treeSeed() * 150;
+    const h = 9 + treeSeed() * 8;
+    const tree = conifer(h, treeSeed() > 0.5 ? "#1e2a20" : "#253228");
     tree.position.set(x, heightAt(x, z) - 1, z);
     trees.add(tree);
   }
@@ -236,6 +261,30 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
     sprite.position.set(row.x, row.y, row.z);
     scene.add(sprite);
     mist.push({ sprite, x: row.x, y: row.y, speed: row.speed, base: row.opacity });
+  }
+
+  // ---- high cloud --------------------------------------------------------
+  // Mist fills the valley; these sit above the crest, so the sky is a place as
+  // well as a gradient. Soft sprites drift, never showing a rectangular edge.
+  const cloudTex = radialGlow("rgba(250,252,252,0.5)", "rgba(234,242,246,0.24)", "rgba(224,234,240,0)");
+  const cloudSeed = rng(191);
+  const clouds: Array<{ sprite: THREE.Sprite; x: number; speed: number }> = [];
+  for (let i = 0; i < 6; i++) {
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: cloudTex,
+        transparent: true,
+        opacity: 0.55 + cloudSeed() * 0.2,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    const x = -520 + i * 190 + (cloudSeed() - 0.5) * 90;
+    sprite.position.set(x, 300 + cloudSeed() * 100, -380 - cloudSeed() * 130);
+    sprite.scale.set(400 + cloudSeed() * 260, 90 + cloudSeed() * 70, 1);
+    scene.add(sprite);
+    clouds.push({ sprite, x, speed: 0.6 + cloudSeed() * 0.9 });
   }
 
   // ---- one visible event per shot ----------------------------------------
@@ -286,6 +335,22 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
     plumeRise.push(0.6 + plumeSeed() * 0.9);
   }
 
+  // A soft cloud of snow riding out on the wind, so the crest event has mass
+  // between the individual flakes.
+  const blow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(250,253,255,0.75)", "rgba(232,242,248,0.36)", "rgba(220,234,242,0)"),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  blow.position.set(80, 288, -520);
+  blow.visible = false;
+  scene.add(blow);
+
   // The mountain grows by lifting its own summit: a smooth bump added to the
   // terrain's base height, so the new rock keeps the peak's colour and the
   // opening frame is untouched (growth is 0 until the third shot).
@@ -298,11 +363,23 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
     for (let i = 0; i < pos.count; i++) {
       const dx = pos.getX(i) - 30;
       const dz = pos.getZ(i) + 520;
-      const bump = 80 * Math.exp(-((dx * dx) / (2 * 90 * 90) + (dz * dz) / (2 * 105 * 105)));
+      const bump = 104 * Math.exp(-((dx * dx) / (2 * 90 * 90) + (dz * dz) / (2 * 105 * 105)));
       pos.setY(i, baseY[i] + bump * g);
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
+  };
+
+  // Rock and ice break off the face and land in the valley throughout the
+  // film. It is a loop, so a cut never lands on a frozen mountain.
+  const slide = makeLandslide({ summit: { x: 30, y: 268, z: -520 }, ground: heightAt });
+  scene.add(slide.object);
+  const shakeCamera = (cam: THREE.PerspectiveCamera, t: number) => {
+    if (cuts.length === 0) return;
+    const s = slide.shakeAt(t);
+    if (s <= 0) return;
+    cam.position.x += Math.sin(t * 57.3) * 2.1 * s;
+    cam.position.y += Math.sin(t * 49.1 + 1.3) * 1.6 * s;
   };
 
   // ---- camera ------------------------------------------------------------
@@ -314,12 +391,12 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
   const shotCameras: THREE.PerspectiveCamera[] = [];
   const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
     { from: new THREE.Vector3(CONSTRAINT.start.x, CONSTRAINT.start.y, CONSTRAINT.start.z), to: new THREE.Vector3(CONSTRAINT.end.x, CONSTRAINT.end.y, CONSTRAINT.end.z), aim: aim.clone() },
-    // low from the west valley, looking up the whole face
-    { from: new THREE.Vector3(-320, 80, -60), to: new THREE.Vector3(-286, 92, -104), aim: new THREE.Vector3(30, 200, -520) },
-    // high wide from the east, the summit against the far range
-    { from: new THREE.Vector3(90, 660, 250), to: new THREE.Vector3(50, 620, 200), aim: new THREE.Vector3(30, 60, -560) },
-    // low from the east valley, the face rising out of the haze
-    { from: new THREE.Vector3(330, 85, -100), to: new THREE.Vector3(300, 96, -140), aim: new THREE.Vector3(30, 190, -520) },
+    // three-quarter from the west, far enough back to hold the whole ridge
+    { from: new THREE.Vector3(-560, 210, 100), to: new THREE.Vector3(-520, 206, 52), aim: new THREE.Vector3(30, 150, -520) },
+    // high from the east, the growing summit against the sky and far range
+    { from: new THREE.Vector3(250, 330, 430), to: new THREE.Vector3(210, 320, 390), aim: new THREE.Vector3(30, 180, -520) },
+    // three-quarter from the east valley, the face rising out of the haze
+    { from: new THREE.Vector3(560, 250, 160), to: new THREE.Vector3(510, 244, 108), aim: new THREE.Vector3(30, 230, -520) },
     // far and high from the south, the whole ridge under the sky
     { from: new THREE.Vector3(40, 470, 470), to: new THREE.Vector3(32, 440, 430), aim: new THREE.Vector3(25, 120, -480) },
     // from the west, level with the snow line, the ridge across the frame
@@ -336,6 +413,7 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
         keys(t, [[0, CONSTRAINT.start.z], [duration, CONSTRAINT.end.z]], (x) => x),
       );
       look(cam, aim);
+      shakeCamera(cam, t);
       void p;
       return cam;
     }
@@ -348,6 +426,7 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
       pose.from.z + (pose.to.z - pose.from.z) * k - 190 * cycle,
     );
     look(cam, new THREE.Vector3(pose.aim.x - 30 * cycle, pose.aim.y, pose.aim.z));
+    shakeCamera(cam, t);
     return cam;
   };
 
@@ -360,9 +439,11 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
       keys(t, [[0, CONSTRAINT.start.z], [duration, CONSTRAINT.end.z]], (x) => x),
     );
     look(camera, aim);
+    shakeCamera(camera, t);
 
     core.scale.setScalar(34 + Math.sin(t * 0.4) * 1.2);
     halo.scale.setScalar(150 + Math.sin(t * 0.3 + 0.8) * 8);
+    for (const cloud of clouds) cloud.sprite.position.x = cloud.x + Math.sin(t * 0.021 + cloud.speed) * 90 + t * cloud.speed * 1.5;
 
     // ---- the event this shot opens with ----------------------------------
     const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
@@ -381,6 +462,13 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
       }
       plumeGeo.attributes.position.needsUpdate = true;
       plumeMat.opacity = 0.85 * Math.min(1, grow * 1.6);
+      blow.visible = true;
+      const bs = 50 + 120 * grow;
+      blow.scale.set(bs, bs * 0.45, 1);
+      blow.position.set(80 + grow * 90, 288, -520);
+      (blow.material as THREE.SpriteMaterial).opacity = 0.45 * grow;
+    } else {
+      blow.visible = false;
     }
 
     // 2. The valley haze lifts and thins, opening the floor of the range.
@@ -394,9 +482,17 @@ export function buildLandscape(duration: number, cuts: number[] = []): BuiltLand
         m.base * (0.85 + 0.15 * Math.sin(t * 0.25 + m.speed)) * (1 - 0.45 * lift);
     }
 
-    // 3. The ridge grows: the summit rises 80 units over the first part of its
-    //    shot, and stays up for the rest of the film.
+    // 3. The ridge grows: the summit rises over the first part of its shot and
+    //    stays up for the rest of the film.
     applyGrowth(growthAt(t));
+
+    // Rockfall keeps happening under every framing, including the quiet ones.
+    if (cuts.length > 0) {
+      slide.object.visible = true;
+      slide.update(t);
+    } else {
+      slide.object.visible = false;
+    }
 
     // A slow shimmer on the whole range: the light changes, the geometry does not.
     key.intensity = 3 + Math.sin(t * 0.22) * 0.12;
