@@ -141,7 +141,7 @@ function foamTexture(): THREE.CanvasTexture {
     const px = r() * w;
     const py = h / 2 + (r() - 0.5) * 54;
     const len = 5 + r() * 42;
-    x.strokeStyle = `rgba(240,252,253,${0.12 + r() * 0.5})`;
+    x.strokeStyle = `rgba(240,252,253,${0.3 + r() * 0.6})`;
     x.lineWidth = 0.8 + r() * 2.2;
     x.beginPath();
     x.moveTo(px, py);
@@ -313,7 +313,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   // motion; this is the single large change the event-amplitude row measures.
   const crest = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: radialGlow("rgba(250,255,255,1)", "rgba(228,246,250,0.8)", "rgba(210,236,244,0)"),
+      map: foamTexture(),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -322,7 +322,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
       fog: false,
     }),
   );
-  crest.scale.set(22, 8, 1);
+  crest.scale.set(30, 12, 1);
   crest.position.set(0, 0.5, -25);
   scene.add(crest);
 
