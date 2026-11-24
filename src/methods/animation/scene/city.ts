@@ -727,6 +727,23 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
     searchlights.push({ streak, head, phase: i * 0.5, speed: 78 + i * 22 });
   }
 
+  // A wide, soft sweep of light crossing the towers. Unlike the three shot
+  // events, this never stops, so the opening shot and the quiet traffic shot
+  // still have a large bright thing moving through the frame.
+  const sweep = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(255,236,196,0.9)", "rgba(255,214,158,0.4)", "rgba(255,196,140,0)"),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  sweep.scale.set(170, 300, 1);
+  scene.add(sweep);
+
   const color = new THREE.Color();
 
   // ---- one visible event per shot ----------------------------------------
@@ -749,7 +766,7 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
     // rooftop west, set back from the near block so no window sits on the lens
     { from: new THREE.Vector3(-180, 78, 30), to: new THREE.Vector3(-160, 76, 10), aim: new THREE.Vector3(20, 90, -330) },
     { from: new THREE.Vector3(100, 252, 90), to: new THREE.Vector3(92, 246, 78), aim: new THREE.Vector3(-26, 14, -300) },
-    { from: new THREE.Vector3(170, 80, 24), to: new THREE.Vector3(150, 79, 6), aim: new THREE.Vector3(-40, 92, -330) },
+    { from: new THREE.Vector3(170, 158, 30), to: new THREE.Vector3(150, 150, 10), aim: new THREE.Vector3(-40, 70, -330) },
     { from: new THREE.Vector3(300, 160, 216), to: new THREE.Vector3(288, 154, 200), aim: new THREE.Vector3(-40, 60, -300) },
     { from: new THREE.Vector3(-262, 214, 180), to: new THREE.Vector3(-250, 208, 166), aim: new THREE.Vector3(0, 40, -320) },
   ];
@@ -816,6 +833,8 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
       (s.streak.material as THREE.SpriteMaterial).opacity = 0.32 * airFade;
       (s.head.material as THREE.SpriteMaterial).opacity = 0.62 * airFade;
     }
+    sweep.position.set(-520 + ((t * 190) % 1040), 118, -420);
+    (sweep.material as THREE.SpriteMaterial).opacity = 0.3 * airFade;
   };
   update(0);
   return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
