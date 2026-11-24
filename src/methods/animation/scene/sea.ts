@@ -23,6 +23,9 @@ export interface BuiltScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Place (and lazily create) the camera for shot N. The renderer picks the
+   *  shot from the measured line starts and hard-cuts between them. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
 const FOV = 38;
@@ -101,7 +104,7 @@ function wakeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function buildSea(duration: number): BuiltScene {
+export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog("#c9d5cf", 140, 620);
 
@@ -199,6 +202,90 @@ export function buildSea(duration: number): BuiltScene {
   };
   look(camera);
 
+  // ---- one visible event per shot ----------------------------------------
+  // Each shot opens with the water doing something over its first ~1.5 s, and
+  // nothing shows at t=0, so the signed-off opening frame is unchanged.
+  // shot 0: a swell passes under the hull; shot 1: a gust runs across the bay;
+  // shot 2: the sun throws a pillar of light down the water.
+  const shotAt = (t: number) => {
+    let i = 0;
+    for (const c of cuts) if (t >= c) i++;
+    return i;
+  };
+  const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
+
+  const swell = new THREE.Mesh(
+    new THREE.RingGeometry(0.86, 1, 64),
+    new THREE.MeshBasicMaterial({
+      color: "#dff2f2",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  swell.rotation.x = -Math.PI / 2;
+  swell.position.set(boatPose.x, 0.03, boatPose.z);
+  swell.visible = false;
+  scene.add(swell);
+
+  // The sun's path on the water: a tall soft column under the disc.
+  const pillar = new THREE.Mesh(
+    new THREE.PlaneGeometry(9, 46),
+    new THREE.MeshBasicMaterial({
+      map: radialGlow("rgba(255,246,220,0.7)", "rgba(255,238,198,0.28)", "rgba(255,238,198,0)"),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  pillar.position.set(SUN.x, 3, SUN.z + 60);
+  scene.add(pillar);
+
+  // ---- camera ------------------------------------------------------------
+  // Three framings: the approved low push along the water, a bow-level look
+  // into the sun, and a high pass from behind the hull. A seventh shot steps
+  // sideways. Shot 0 is the exact key path of the one-shot stage.
+  const shotCameras: THREE.PerspectiveCamera[] = [];
+  const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
+    { from: new THREE.Vector3(CAM.x, CAM.y, CAM.z), to: new THREE.Vector3(CAM.x, CAM.y + 0.12, -2.6), aim: new THREE.Vector3(CAM.x, CAM.y + yawX * 80, -80) },
+    // bow level, into the low sun
+    { from: new THREE.Vector3(6.4, 1.25, -14), to: new THREE.Vector3(4.8, 1.5, -20), aim: new THREE.Vector3(SUN.x, 7, SUN.z) },
+    // high behind the hull, the whole bay and the sun path ahead
+    { from: new THREE.Vector3(-16, 17, -8), to: new THREE.Vector3(-13, 15.5, -14), aim: new THREE.Vector3(-2, 0, -220) },
+    // from beyond the boat, looking back along the water
+    { from: new THREE.Vector3(-34, 5.4, -78), to: new THREE.Vector3(-30, 5.6, -70), aim: new THREE.Vector3(-2, 2.4, -26) },
+    // just above the surface, the hull close and cropped
+    { from: new THREE.Vector3(2.4, 0.62, -20), to: new THREE.Vector3(0.6, 0.7, -24), aim: new THREE.Vector3(-3.2, 2.2, -31) },
+    // far out on the water, looking back past the hull to the near shore
+    { from: new THREE.Vector3(30, 9, -150), to: new THREE.Vector3(26, 8.6, -140), aim: new THREE.Vector3(-4, 2, 4) },
+  ];
+
+  const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
+    const cam = shotCameras[shot] ?? (shotCameras[shot] = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.1, 2000));
+    const pose = POSES[shot % POSES.length];
+    const cycle = Math.floor(shot / POSES.length);
+    if (shot === 0) {
+      const push = keys(t, [[0, 0], [duration, -2.6]], (x) => x);
+      cam.position.set(CAM.x, CAM.y + keys(t, [[0, 0], [duration, 0.12]], (x) => x), CAM.z + push);
+      look(cam);
+      return cam;
+    }
+    const k = Math.min(1, t / Math.max(1, duration));
+    cam.position.set(
+      pose.from.x + (pose.to.x - pose.from.x) * k + 26 * cycle,
+      pose.from.y + (pose.to.y - pose.from.y) * k + 8 * cycle,
+      pose.from.z + (pose.to.z - pose.from.z) * k + 32 * cycle,
+    );
+    cam.lookAt(pose.aim.x + 20 * cycle, pose.aim.y, pose.aim.z);
+    return cam;
+  };
+
   const update = (t: number) => {
     const push = keys(t, [
       [0, 0],
@@ -214,8 +301,50 @@ export function buildSea(duration: number): BuiltScene {
 
     wakeMat.opacity = 0.26 + 0.07 * (0.5 + 0.5 * Math.sin(t * 0.8));
     wake.scale.setScalar(1 + 0.012 * Math.sin(t * 0.5));
+
+    // ---- the event this shot opens with ----------------------------------
+    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
+    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const grow = 1 - (1 - Math.min(1, since / 1.4)) ** 3;
+
+    // 1. A swell rolls under the hull, lifts it, and leaves a widening ring.
+    const swellOn = kind === 0;
+    swell.visible = swellOn;
+    if (swellOn) {
+      const p = (since % 2.2) / 2.2;
+      const s = 2.4 + p * 11;
+      swell.scale.set(s, s, 1);
+      (swell.material as THREE.MeshBasicMaterial).opacity = 0.42 * (1 - p) * Math.min(1, grow * 2);
+      boat.group.position.y += 0.16 * Math.sin(Math.PI * Math.min(1, p * 1.6)) * grow;
+      boat.group.rotation.z += 0.03 * Math.sin(p * Math.PI * 2) * grow;
+    }
+
+    // 2. A gust crosses the bay: the wake stretches, the sail heels, and a
+    //    second front races away downwind.
+    const gustOn = kind === 1;
+    if (gustOn) {
+      const p = (since % 1.8) / 1.8;
+      wake.scale.set(1 + 1.5 * p, 1 + 1.5 * p, 1);
+      wakeMat.opacity = 0.5 * (1 - p * 0.7);
+      boat.group.rotation.z += 0.07 * grow;
+      boat.sail.rotation.z += 0.05 * grow;
+    }
+
+    // 3. The sun drops its light down the water: the pillar rises and the
+    //    bloom opens.
+    const flareOn = kind === 2;
+    (pillar.material as THREE.MeshBasicMaterial).opacity = flareOn ? 0.55 * grow : 0;
+    if (flareOn) {
+      pillar.scale.set(1 + 0.6 * grow, 1 + 1.4 * grow, 1);
+      bloom.scale.setScalar(300 + 90 * grow);
+      core.scale.setScalar(15 + 5 * grow);
+    } else {
+      pillar.scale.set(1, 1, 1);
+      bloom.scale.setScalar(300);
+      core.scale.setScalar(15);
+    }
   };
   update(0);
 
-  return { scene, camera, update };
+  return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
 }
