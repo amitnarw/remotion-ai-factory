@@ -84,7 +84,7 @@ const WriterSchema = z.object({
         stress: z.string(),
       }),
     )
-    .min(3),
+    .min(2),
 });
 
 /** Default length when the user leaves it blank. */
@@ -92,11 +92,17 @@ export function defaultDuration(settings: VideoSettings): number {
   return settings.targetDuration ?? (settings.format === "16:9" ? 90 : 30);
 }
 
-/** How many beats to ask for: about one per 3.5 s in Shorts, one per 6 s in landscape. */
+/**
+ * How many beats to ask for: one narrated thought per ~6 s. The line has to be
+ * long enough to be a sentence a person would say (6 to 8 words at 15 s), so
+ * fewer beats, not shorter ones. Floor 2 keeps a very short film possible; 16:9
+ * keeps its long-form floor of 6.
+ */
 export function beatCountFor(settings: VideoSettings): number {
   const target = defaultDuration(settings);
-  if (settings.format === "16:9") return Math.max(6, Math.min(30, Math.round(target / 6)));
-  return Math.max(5, Math.min(26, Math.round(target / 3.5)));
+  const beats = Math.round(target / 6);
+  if (settings.format === "16:9") return Math.max(6, Math.min(30, beats));
+  return Math.max(2, Math.min(26, beats));
 }
 
 function str(v: unknown): string {
@@ -213,8 +219,8 @@ function channelMood(mood: string, p: ChannelProfile): string {
  * Words per spoken beat, from the time a beat gets and how fast the voice
  * speaks: the length after the hook and the end (~4.3 s), shared by the beats,
  * less ~0.5 s of lead-in and tail per beat. Kitten 2 measured 2.3 words/s, so
- * a 25 s Short (7 beats) gets 5 to 7 words a beat and a 60 s 16:9 (10 beats)
- * 9 to 14.
+ * a 15 s Short (3 beats) gets 6 to 8 words a beat, a 30 s (5 beats) 9 to 13 and
+ * a 60 s 16:9 (10 beats) 9 to 14.
  */
 export function wordsPerBeat(settings: VideoSettings, wps = 2.3): [number, number] {
   const speech = Math.max(1, (defaultDuration(settings) - 4.3) / beatCountFor(settings) - 0.5);

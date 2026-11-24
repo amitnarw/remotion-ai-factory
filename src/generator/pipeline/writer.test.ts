@@ -14,10 +14,15 @@ function fixtures(files: Record<string, string>): string {
   return dir;
 }
 
-test("beat count follows length and format", () => {
-  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16", targetDuration: 35 })), 10);
+test("beat count follows length and format: one thought per six seconds", () => {
+  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16", targetDuration: 15 })), 3);
+  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16", targetDuration: 20 })), 3);
+  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16", targetDuration: 35 })), 6);
+  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16", targetDuration: 60 })), 10);
   assert.equal(beatCountFor(SettingsSchema.parse({ format: "16:9", targetDuration: 120 })), 20);
-  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16" })), 9); // 30 s default
+  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16" })), 5); // 30 s default
+  // A very short film still gets a story, not one line.
+  assert.equal(beatCountFor(SettingsSchema.parse({ format: "9:16", targetDuration: 8 })), 2);
 });
 
 const messy = `<think>Let me plan...</think>
@@ -49,8 +54,8 @@ test("a messy writer reply becomes clean beats with code-assigned ids", async ()
   });
   assert.equal(story.title, "Money Doubles");
   assert.equal(story.mood, "upbeat");
-  assert.equal(story.beats.length, 5);
-  assert.deepEqual(story.beats.map((b) => b.id), ["b1", "b2", "b3", "b4", "b5"]);
+  assert.equal(story.beats.length, 4); // 18 s wants 3; a 5-beat reply keeps up to 4
+  assert.deepEqual(story.beats.map((b) => b.id), ["b1", "b2", "b3", "b4"]);
   assert.equal(story.beats[2].pace, "linger");
   assert.equal(story.beats[1].lines[0].who, "Ana");
   assert.equal(story.characters[0].gender, "female");
@@ -77,8 +82,8 @@ test("too few beats forces a re-ask", async () => {
   process.env.FACTORY_LLM_FIXTURES = fixtures({ "writer-1.txt": two, "writer-2.txt": messy });
   const story = await writeStory({
     premise: "p",
-    // 21 s -> 6 beats wanted; 3 is too few (< 4), the 5-beat reply is enough.
-    settings: SettingsSchema.parse({ format: "9:16", targetDuration: 21 }),
+    // 36 s -> 6 beats wanted; 3 is too few (< 4), the 5-beat reply is enough.
+    settings: SettingsSchema.parse({ format: "9:16", targetDuration: 36 }),
     voice: { narration: true, characters: false },
     models,
   });
@@ -103,7 +108,9 @@ test("revise changes only the named beats", async () => {
 });
 
 test("words per beat fit the time a beat gets at the voice's speed", () => {
-  assert.deepEqual(wordsPerBeat(SettingsSchema.parse({ format: "9:16", targetDuration: 25 })), [5, 7]);
+  // 3 lines at 15 s and 5 at 30 s: long enough to be a sentence a person says.
+  assert.deepEqual(wordsPerBeat(SettingsSchema.parse({ format: "9:16", targetDuration: 15 })), [6, 8]);
+  assert.deepEqual(wordsPerBeat(SettingsSchema.parse({ format: "9:16", targetDuration: 30 })), [9, 13]);
   assert.deepEqual(wordsPerBeat(SettingsSchema.parse({ format: "16:9", targetDuration: 60 })), [9, 14]);
   // A faster voice gets more words in the same time.
   const fast = wordsPerBeat(SettingsSchema.parse({ format: "9:16", targetDuration: 25 }), 3);
