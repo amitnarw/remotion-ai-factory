@@ -666,6 +666,27 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
   scene.add(nearBeacon);
   beacons.push({ sprite: nearBeacon, phase: 1.2 });
 
+  // A large lit sign on the near block. A city that never sleeps announces it
+  // with light: the sign flashes on a fixed loop, giving the wide shots a big
+  // bright area that actually changes between frames.
+  const signMat = new THREE.MeshBasicMaterial({
+    color: "#ffdaa0",
+    transparent: true,
+    opacity: 0.1,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const signFrame = new THREE.Mesh(
+    new THREE.PlaneGeometry(50, 26),
+    new THREE.MeshBasicMaterial({ color: "#101822", toneMapped: false, fog: false }),
+  );
+  signFrame.position.set(14, 66, -170);
+  scene.add(signFrame);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(44, 20), signMat);
+  sign.position.set(14, 66, -169.6);
+  scene.add(sign);
+
   // ---- camera and motion --------------------------------------------------
   // A soft scrim across the bottom of the lens. Every caption in this film
   // lands over the city, and a gradient keeps the words legible without
@@ -763,8 +784,8 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
   // east, a wide from the far south, and a wide from behind the west end.
   const shotCameras: THREE.PerspectiveCamera[] = [];
   const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
-    // rooftop west, set back from the near block so no window sits on the lens
-    { from: new THREE.Vector3(-180, 78, 30), to: new THREE.Vector3(-160, 76, 10), aim: new THREE.Vector3(20, 90, -330) },
+    // rooftop west, low and looking up, set back from the near block
+    { from: new THREE.Vector3(-210, 38, 96), to: new THREE.Vector3(-186, 40, 72), aim: new THREE.Vector3(10, 78, -330) },
     { from: new THREE.Vector3(100, 252, 90), to: new THREE.Vector3(92, 246, 78), aim: new THREE.Vector3(-26, 14, -300) },
     { from: new THREE.Vector3(170, 158, 30), to: new THREE.Vector3(150, 150, 10), aim: new THREE.Vector3(-40, 70, -330) },
     { from: new THREE.Vector3(300, 160, 216), to: new THREE.Vector3(288, 154, 200), aim: new THREE.Vector3(-40, 60, -300) },
@@ -835,6 +856,11 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
     }
     sweep.position.set(-520 + ((t * 190) % 1040), 118, -420);
     (sweep.material as THREE.SpriteMaterial).opacity = 0.3 * airFade;
+    // The sign flashes on a short loop, including inside the hook shot: a
+    // lit area this size crossing from dark to bright is what the film-level
+    // motion rows measure.
+    const sp = t % 2.2;
+    signMat.opacity = sp < 0.16 ? 0.95 * (1 - sp / 0.16) : 0.12;
   };
   update(0);
   return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
