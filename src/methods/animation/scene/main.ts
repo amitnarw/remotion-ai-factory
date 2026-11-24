@@ -24,6 +24,7 @@ import { buildSpace } from "./space";
 import { buildCity } from "./city";
 import { buildBars } from "./bars";
 import type { BarsBlock } from "../bars-plan";
+import { cutsInSpan, shotIndexAt, type Span } from "../cuts";
 
 interface SceneData {
   title: string;
@@ -33,6 +34,9 @@ interface SceneData {
   height: number;
   recipe: string;
   stages?: { stage: string; from: number; to: number }[];
+  /** Measured spoken-line starts, absolute seconds (the hook is not a cue).
+   *  Each one cuts to the next shot, so an edit in the editor moves the cut. */
+  cues?: number[];
   data?: DepthBlock;
   captions?: SceneCaption[];
   captionLook?: Parameters<typeof mountCaptions>[1];
@@ -60,11 +64,15 @@ document.body.appendChild(renderer.domElement);
 
 interface BuiltStage {
   scene: THREE.Scene;
+  /** The single rig, used as-is by a stage that has not been cut into shots. */
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Optional: place (and lazily create) the camera for shot N of this stage.
+   *  Absent means the stage stays one shot on `camera`. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
-function buildStage(recipe: string, duration: number): BuiltStage {
+function buildStage(recipe: string, duration: number, cuts: number[] = []): BuiltStage {
   if (recipe === "depth") {
     if (!data.data) throw new Error('animation: recipe "depth" needs spec.data (kind "depth") — see docs/factory/23-visual-methods.md Phase 3b');
     return buildDepth(duration, data.data);
@@ -76,7 +84,7 @@ function buildStage(recipe: string, duration: number): BuiltStage {
   if (recipe === "sea") return buildSea(duration);
   if (recipe === "sky") return buildSky(duration);
   if (recipe === "landscape") return buildLandscape(duration);
-  if (recipe === "interior") return buildInterior(duration);
+  if (recipe === "interior") return buildInterior(duration, cuts);
   if (recipe === "space") return buildSpace(duration);
   if (recipe === "city") return buildCity(duration);
   throw new Error(`animation: unknown recipe "${recipe}" (have sea, sky, landscape, interior, space, city, depth, bars)`);
@@ -84,16 +92,27 @@ function buildStage(recipe: string, duration: number): BuiltStage {
 
 /** The stage spans the plan chose. A one-stage film is one span over the whole
  *  film, exactly as before spans existed, so approved art does not move. */
-const spans = (data.stages?.length ? data.stages : [{ stage: data.recipe, from: 0, to: data.duration }])
+const spans: Span[] = (data.stages?.length ? data.stages : [{ stage: data.recipe, from: 0, to: data.duration }])
   .slice()
   .sort((a, b) => a.from - b.from);
 
+const cues = data.cues ?? [];
+
 // Each stage is one environment, built once. A multi-stage film hard-cuts
 // between them: captions and audio stay global, and no stage is blended.
-const stages = spans.map((span) => ({
-  span,
-  built: buildStage(span.stage, spans.length === 1 ? data.duration : span.to - span.from),
-}));
+// Inside a span, each measured line starts a new shot (../cuts.ts).
+const stages = spans.map((span) => {
+  const cuts = cutsInSpan(span.from, span.to, cues.map((at) => ({ at })));
+  return {
+    span,
+    cuts,
+    built: buildStage(
+      span.stage,
+      spans.length === 1 ? data.duration : span.to - span.from,
+      cuts.map((c) => c - span.from),
+    ),
+  };
+});
 for (const s of stages) {
   s.built.camera.aspect = window.innerWidth / window.innerHeight;
   s.built.camera.updateProjectionMatrix();
@@ -117,8 +136,17 @@ const hud = data.recipe === "depth" && data.data ? mountDepthHud(data.data, data
 w.renderAt = (t: number) => {
   const i = stageAt(t);
   const active = stages[i];
-  active.built.update(t - active.span.from);
-  renderer.render(active.built.scene, active.built.camera);
+  const local = t - active.span.from;
+  active.built.update(local);
+  let camera = active.built.camera;
+  if (active.built.placeShot) {
+    // The cut is a hard cut: no blend, no fade. Stage-local cuts pick the shot.
+    const shot = shotIndexAt(active.cuts.map((c) => c - active.span.from), local);
+    camera = active.built.placeShot(shot, local);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  renderer.render(active.built.scene, camera);
   hud?.update(t);
   layer?.update(t);
 };

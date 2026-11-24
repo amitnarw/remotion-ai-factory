@@ -19,6 +19,7 @@ import type { ShotSpec } from "../../generator/spec.schema";
 import { METHOD_INFO, type MethodContext, type MethodImpl, type MethodResult } from "../types";
 import { renderAnimation, type SceneData } from "./renderer";
 import { renderSegmentedFilm } from "./segments";
+import { cuesFor } from "./cuts";
 import { stageFor, stageProblem, stageSpans } from "./stages";
 
 export function sceneDataFor(spec: ShotSpec): SceneData {
@@ -38,6 +39,11 @@ export function sceneDataFor(spec: ShotSpec): SceneData {
     height: spec.height ?? 1920,
     recipe: stage.id,
     stages: stageSpans(spec),
+    // The measured start of each spoken line cuts to the next shot. The hook
+    // is not a beat, so it keeps the opening framing.
+    cues: cuesFor(spec)
+      .map((c) => c.at)
+      .sort((a, b) => a - b),
     palette: spec.palette ? [spec.palette] : undefined,
     data: spec.data,
     // Scene times are seconds (spec.schema videoSeconds), unlike events and

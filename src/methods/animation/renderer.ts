@@ -36,6 +36,9 @@ export interface SceneData {
   /** Ordered stage spans for a story film: the renderer hard-cuts at each
    *  boundary. A one-stage film is one span; absent means `recipe` throughout. */
   stages?: { stage: string; from: number; to: number }[];
+  /** Measured spoken-line starts, absolute seconds (the hook excluded). Each
+   *  one hard-cuts to the next shot inside its stage; absent means one shot. */
+  cues?: number[];
   /** Palette hints the recipe may use (spine-free: method B owns its own look). */
   palette?: string[];
   /** Human-readable beats, so a recipe can motivate its own staging. */

@@ -1,5 +1,5 @@
 /**
- * scene/interior.ts — the `interior` stage: inside a volcano's chamber.
+ * scene/interior.ts ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â the `interior` stage: inside a volcano's chamber.
  *
  * One enclosed space, no sky and no horizon: a high chamber with a jagged
  * basalt shell, a cracked lava lake low in the middle distance, soft shafts
@@ -7,7 +7,7 @@
  * textured rock and carries the caption band.
  *
  * Composition is fixed by numbers. The camera stands at y ~150 and looks down
- * at the lake's centre (y 2, z −140), so the lava sits across 44–59 % of the
+ * at the lake's centre (y 2, z ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢140), so the lava sits across 44ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ59 % of the
  * frame and the floor below it is the band. The camera dollies in and drifts
  * sideways; every moving value is a function of t, and every random placement
  * uses the seeded `rng`.
@@ -19,6 +19,9 @@ export interface BuiltInteriorScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update: (t: number) => void;
+  /** Place (and lazily create) the camera for shot N. The renderer picks the
+   *  shot from the measured line starts and hard-cuts between them. */
+  placeShot?: (shot: number, t: number) => THREE.PerspectiveCamera;
 }
 
 const FOV = 48;
@@ -29,7 +32,7 @@ const LAKE = { x: 0, z: -140, radius: 66 };
 
 /**
  * Cracked lava: a Voronoi field whose cell edges are the glowing seams between
- * dark crust plates. Cell seeds sit on a jittered 10×10 lattice and every
+ * dark crust plates. Cell seeds sit on a jittered 10ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â10 lattice and every
  * neighbour lookup wraps, so the map tiles seamlessly; `update` scrolls it and
  * the crust convects.
  */
@@ -301,7 +304,7 @@ function heatTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function buildInterior(duration: number): BuiltInteriorScene {
+export function buildInterior(duration: number, cuts: number[] = []): BuiltInteriorScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#0b0807");
   // Thin warm haze: the far wall falls away, the near floor still reads.
@@ -601,17 +604,139 @@ export function buildInterior(duration: number): BuiltInteriorScene {
   );
   scene.add(dust);
 
-  // ---- camera ------------------------------------------------------------
-  const update = (t: number) => {
-    // A slow dolly in with a lateral drift: the chamber opens up, the lake
-    // stays the subject.
-    camera.position.set(
-      keys(t, [[0, CAMERA.start.x], [duration * 0.6, CAMERA.end.x + 2], [duration, CAMERA.end.x]], (v) => v),
-      keys(t, [[0, CAMERA.start.y], [duration * 0.55, 142], [duration, CAMERA.end.y]], (v) => v),
-      keys(t, [[0, CAMERA.start.z], [duration, CAMERA.end.z]], (v) => v),
-    );
-    camera.lookAt(AIM);
+  // ---- one visible event per shot ----------------------------------------
+  // The film was rejected because only the camera moved. Each shot now opens
+  // with something happening in the world, over its first ~1.5 s, and is dark
+  // in the other shots - so the first frame, the opening the review liked, is
+  // unchanged. A stage with no measured line starts stays one shot, exactly as
+  // it rendered before.
+  const shotAt = (t: number) => {
+    let i = 0;
+    for (const c of cuts) if (t >= c) i++;
+    return i;
+  };
+  const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
 
+  // 1. A spray of melt thrown up out of the lake: droplets on their own short
+  //    arcs, so it reads as lava, not as a beam of light.
+  const SPRAY = 120;
+  const sprayGeo = new THREE.BufferGeometry();
+  const sprayPos = new Float32Array(SPRAY * 3);
+  sprayGeo.setAttribute("position", new THREE.BufferAttribute(sprayPos, 3));
+  const sprayMat = new THREE.PointsMaterial({
+    map: soft,
+    color: "#ffc178",
+    size: 4.5,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const spray = new THREE.Points(sprayGeo, sprayMat);
+  spray.frustumCulled = false;
+  spray.visible = false;
+  scene.add(spray);
+  const spraySeed = rng(97);
+  const sprayPhase: number[] = [];
+  const sprayAngle: number[] = [];
+  const spraySpeed: number[] = [];
+  for (let i = 0; i < SPRAY; i++) {
+    sprayPhase.push(spraySeed());
+    sprayAngle.push(spraySeed() * Math.PI * 2);
+    spraySpeed.push(0.7 + spraySeed() * 0.9);
+  }
+
+  // A hot glow at the base: the fountain's splash, reused as the rockfall's
+  // impact, since the two events never share a shot.
+  const splash = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: soft,
+      color: "#ffb266",
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  splash.position.set(LAKE.x + 8, 10, LAKE.z + 4);
+  splash.scale.set(64, 46, 1);
+  scene.add(splash);
+
+  // 3. The melt surges: a wave of heat crosses the lake and the key flares.
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(22, 30, 64),
+    new THREE.MeshBasicMaterial({
+      color: "#ffd08a",
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(LAKE.x, 2.8, LAKE.z);
+  ring.visible = false;
+  scene.add(ring);
+
+  // ---- camera ------------------------------------------------------------
+  // Six framings of the same chamber. Shot 1 is the approved opening dolly,
+  // unchanged. Each later framing looks at the lava from a different place and
+  // height, so a six-shot film never shows the same picture twice; a seventh
+  // shot steps sideways. The measured line starts pick the shot; the renderer
+  // hard-cuts between them.
+  const shotCameras: THREE.PerspectiveCamera[] = [];
+  const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
+    // 1. the approved wide from above, dollying in
+    {
+      from: new THREE.Vector3(CAMERA.start.x, CAMERA.start.y, CAMERA.start.z),
+      to: new THREE.Vector3(CAMERA.end.x, CAMERA.end.y, CAMERA.end.z),
+      aim: AIM.clone(),
+    },
+    // 2. low pass across the lava, nearly at its surface
+    { from: new THREE.Vector3(86, 30, -44), to: new THREE.Vector3(-10, 48, -212), aim: new THREE.Vector3(0, 6, -140) },
+    // 3. reverse from the far ledge, back across the lake to the near shore
+    { from: new THREE.Vector3(126, 104, -230), to: new THREE.Vector3(104, 96, -242), aim: new THREE.Vector3(0, 4, -120) },
+    // 4. high crane above the lake, looking down into it
+    { from: new THREE.Vector3(164, 212, -46), to: new THREE.Vector3(124, 186, -18), aim: new THREE.Vector3(0, 0, -150) },
+    // 5. side-on from the left wall, the lake seen edge to edge
+    { from: new THREE.Vector3(-214, 54, -118), to: new THREE.Vector3(-172, 62, -172), aim: new THREE.Vector3(30, 16, -140) },
+    // 6. close over the melt, the far wall behind it
+    { from: new THREE.Vector3(132, 120, 76), to: new THREE.Vector3(114, 104, 46), aim: new THREE.Vector3(-10, 18, -160) },
+  ];
+
+  const placeShot = (shot: number, t: number): THREE.PerspectiveCamera => {
+    const cam = shotCameras[shot] ?? (shotCameras[shot] = new THREE.PerspectiveCamera(FOV, 9 / 16, 0.5, 2400));
+    const pose = POSES[shot % POSES.length];
+    const cycle = Math.floor(shot / POSES.length);
+    if (shot === 0) {
+      // The signed-off opening: the exact key path of the one-shot stage.
+      cam.position.set(
+        keys(t, [[0, CAMERA.start.x], [duration * 0.6, CAMERA.end.x + 2], [duration, CAMERA.end.x]], (v) => v),
+        keys(t, [[0, CAMERA.start.y], [duration * 0.55, 142], [duration, CAMERA.end.y]], (v) => v),
+        keys(t, [[0, CAMERA.start.z], [duration, CAMERA.end.z]], (v) => v),
+      );
+      cam.lookAt(AIM);
+      return cam;
+    }
+    const k = Math.min(1, t / Math.max(1, duration));
+    cam.position.set(
+      pose.from.x + (pose.to.x - pose.from.x) * k + 34 * cycle,
+      pose.from.y + (pose.to.y - pose.from.y) * k + 18 * cycle,
+      pose.from.z + (pose.to.z - pose.from.z) * k - 44 * cycle,
+    );
+    cam.lookAt(pose.aim.x - 30 * cycle, pose.aim.y, pose.aim.z);
+    return cam;
+  };
+
+  const update = (t: number) => {
     // Lava convects: the map scrolls, the bloom breathes, the key flickers.
     lava.offset.x = (t * 0.008) % 1;
     lava.offset.y = (t * 0.004) % 1;
@@ -629,8 +754,66 @@ export function buildInterior(duration: number): BuiltInteriorScene {
     }
     attr.needsUpdate = true;
     dust.rotation.y = t * 0.005;
+
+    // ---- the event this shot opens with ----------------------------------
+    // kind cycles by shot: 0 one fountain, 1 three bursts along the melt,
+    // 2 a surge across the whole pool.
+    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
+    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const grow = 1 - (1 - Math.min(1, since / 1.4)) ** 3;
+
+    // 1. Spray: droplets rise on short parabolic arcs and fall back. Shot 0 is
+    //    one column out of the lake's middle; shot 1 is three shorter bursts in
+    //    a line along the melt, so the event reads from the low pass and from
+    //    above alike.
+    const emitters =
+      kind === 0
+        ? [{ x: LAKE.x + 8, z: LAKE.z + 4, delay: 0, peak: 96, spread: 15 }]
+        : kind === 1
+          ? [-46, 0, 46].map((dx, i) => ({ x: LAKE.x + dx, z: LAKE.z - 34, delay: i * 0.22, peak: 30, spread: 18 }))
+          : [];
+    spray.visible = emitters.length > 0;
+    if (emitters.length > 0) {
+      const LIFE = 1.15;
+      for (let i = 0; i < SPRAY; i++) {
+        const e = emitters[i % emitters.length];
+        const sinceE = Math.max(0, since - e.delay);
+        const age = ((sinceE * spraySpeed[i] + sprayPhase[i] * LIFE) % LIFE) / LIFE;
+        const h = e.peak * 4 * age * (1 - age);
+        const r = e.spread * age;
+        sprayPos[i * 3] = e.x + Math.cos(sprayAngle[i]) * r;
+        sprayPos[i * 3 + 1] = 6 + h;
+        sprayPos[i * 3 + 2] = e.z + Math.sin(sprayAngle[i]) * r;
+      }
+      sprayGeo.attributes.position.needsUpdate = true;
+      sprayMat.opacity = 0.95 * Math.min(1, grow * 1.6);
+      splash.visible = true;
+      (splash.material as THREE.SpriteMaterial).opacity = 0.7 * grow;
+    } else {
+      splash.visible = false;
+    }
+
+    // 2. The melt surges: the pool's own light swells, a wave crosses it, and
+    //    the key flares.
+    ring.visible = kind === 2;
+    const surge = kind === 2 ? grow : 0;
+    if (kind === 2) {
+      const p = (since % 1.6) / 1.6;
+      const s = 0.45 + 2.1 * p;
+      ring.scale.set(s, s, 1);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - p);
+    }
+    if (surge > 0) {
+      bloom.scale.multiplyScalar(1 + 0.28 * surge);
+      key.intensity += 1.1 * surge;
+    }
   };
   update(0);
 
-  return { scene, camera, update };
+  return {
+    scene,
+    camera,
+    update,
+    placeShot: cuts.length > 0 ? placeShot : undefined,
+  };
 }

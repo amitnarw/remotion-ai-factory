@@ -17,9 +17,11 @@
  *   npx tsx scripts/method-check.ts --demo depth --skip-clip
  */
 import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { sceneDataFor } from "../src/methods/animation";
-import { renderAnimation, stillsAnimation } from "../src/methods/animation/renderer";
+import { ffmpegBin, renderAnimation, stillsAnimation } from "../src/methods/animation/renderer";
+import { allCuts, cuesFor, shotMidpoints, spansFor } from "../src/methods/animation/cuts";
 import { muxSoundtrack } from "../src/generator/render/soundtrack";
 import { masterAudio, MASTER_LUFS, MASTER_TRUE_PEAK } from "../src/generator/audio-master";
 import { resolveAudio } from "../src/generator/audio-resolve";
@@ -41,6 +43,8 @@ const workers = Number(arg("workers", "3")) || 3;
 const timesArg = arg("at") ?? stillTimesForArgs(process.argv);
 const skipStills = process.argv.includes("--skip-stills");
 const skipClip = process.argv.includes("--skip-clip");
+/** One still per shot, taken from the measured line starts (story films only). */
+const perShot = process.argv.includes("--per-shot");
 
 const rows: { check: string; value: string; ok: boolean }[] = [];
 
@@ -89,6 +93,26 @@ function probeStream(file: string): { stream: string; dims: string; fps: string;
   };
 }
 
+/** A PNG as a small grayscale raster, read through the render's own ffmpeg. */
+function grayRaster(file: string, n: number): number[] {
+  const r = spawnSync(
+    ffmpegBin(),
+    ["-v", "error", "-i", file, "-vf", `scale=${n}:${n}:flags=area,format=gray`, "-frames:v", "1", "-f", "rawvideo", "-"],
+    { maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (r.status !== 0) throw new Error(`ffmpeg could not read ${file}: ${String(r.stderr ?? "").slice(0, 200)}`);
+  return Array.from(r.stdout as Buffer);
+}
+
+/** Mean absolute difference of two rasters, 0–255. */
+function rasterDiff(a: number[], b: number[]): number {
+  const n = Math.min(a.length, b.length);
+  if (n === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / n;
+}
+
 async function main() {
   const loaded = await specForRun();
   const spec = loaded.spec;
@@ -130,13 +154,72 @@ async function main() {
       `music ${ar.music.map((m) => (m.file ? m.mood : `${m.mood} (none found)`)).join(", ") || "none"} · cuts ${ar.transitions} · voice ${ar.voiceLines}`,
   );
 
-  // 3. Stills
+  // 3. Stills, and the two picture rows that need them: a hard cut at every
+  //    measured line start, and framings that are actually different.
+  const spans = spansFor(spec);
+  const cues = cuesFor(spec);
+  const cuts = allCuts(spans, cues);
+  const shotStillTimes = perShot && spans.length ? shotMidpoints(spans, cues) : times;
+  // For each cut, the two frames before it (the motion inside the shot) and the
+  // first frame after it (the new shot). A hard cut jumps; a camera move drifts.
+  const probeTimes = cuts.flatMap((c) => [c - 2 / data.fps, c - 1 / data.fps, c + 1 / data.fps]);
+
   if (!skipStills) {
     const started = Date.now();
-    const files = await stillsAnimation({ data, workDir: join(outDir, "stills-work"), times, scale });
+    const allTimes = [...shotStillTimes, ...probeTimes].filter((t) => Number.isFinite(t) && t >= 0 && t <= seconds + 0.001);
+    const files = await stillsAnimation({ data: { ...data, duration: seconds }, workDir: join(outDir, "stills-work"), times: allTimes, scale });
+    const fileAt = new Map<number, string>();
+    for (const [i, t] of allTimes.entries()) fileAt.set(t, files[i]!);
     console.log(`[check] stills ${files.length} in ${((Date.now() - started) / 1000).toFixed(1)} s -> ${join(outDir, "stills-work", "stills")}/`);
-    for (const [i, t] of times.entries()) {
+    for (const [i, t] of shotStillTimes.entries()) {
       rows.push({ check: `still ${t.toFixed(2)}s`, value: files[i] ? "ok" : "missing", ok: !!files[i] });
+    }
+
+    if (perShot && shotStillTimes.length >= 2) {
+      const rasters = shotStillTimes.map((t) => grayRaster(fileAt.get(t)!, 32));
+      let min = Infinity;
+      let pair = "";
+      for (let i = 0; i < rasters.length; i++) {
+        for (let j = i + 1; j < rasters.length; j++) {
+          const d = rasterDiff(rasters[i], rasters[j]);
+          if (d < min) {
+            min = d;
+            pair = `${i + 1}/${j + 1}`;
+          }
+        }
+      }
+      // Same threshold the picture review implies: two shots that differ by a
+      // few levels are the same composition.
+      const ok = min >= 10;
+      rows.push({ check: "shots", value: `${rasters.length} distinct (min ${min.toFixed(1)}/255 between shots ${pair}, needs 10)`, ok });
+    }
+
+    if (cuts.length > 0) {
+      let passed = 0;
+      const notes: string[] = [];
+      for (const c of cuts) {
+        const a = files[allTimes.indexOf(c - 2 / data.fps)];
+        const b = files[allTimes.indexOf(c - 1 / data.fps)];
+        const d = files[allTimes.indexOf(c + 1 / data.fps)];
+        if (!a || !b || !d) continue;
+        const drift = rasterDiff(grayRaster(a, 64), grayRaster(b, 64));
+        const jump = rasterDiff(grayRaster(b, 64), grayRaster(d, 64));
+        // Calibrated: a hard cut is at least 8/255 and at least 2.5x the frame
+        // step inside the shot it leaves. A dolly never reaches either.
+        const ok = jump >= 8 && jump >= Math.max(0.5, drift) * 2.5;
+        if (ok) passed++;
+        notes.push(`${c.toFixed(2)}s ${jump.toFixed(0)}/${drift.toFixed(0)}`);
+      }
+      rows.push({
+        check: "cuts",
+        value: `${passed}/${cuts.length} hard (jump/drift per cut: ${notes.join(", ")})`,
+        ok: passed === cuts.length,
+      });
+    } else if (spans.length > 0 && cues.length >= 2) {
+      // A story film with lines but no cut is the defect itself: the gate says so.
+      rows.push({ check: "cuts", value: `0 placed from ${cues.length} line starts`, ok: false });
+    } else {
+      rows.push({ check: "cuts", value: "single shot (no measured lines)", ok: true });
     }
   }
 
