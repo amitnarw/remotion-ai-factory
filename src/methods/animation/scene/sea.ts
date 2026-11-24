@@ -248,16 +248,18 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   scene.add(pillar);
 
   // ---- camera ------------------------------------------------------------
-  // Three framings: the approved low push along the water, a bow-level look
-  // into the sun, and a high pass from behind the hull. A seventh shot steps
-  // sideways. Shot 0 is the exact key path of the one-shot stage.
+  // Six framings, all of them with the boat in frame: the approved low push
+  // along the water, a bow quarter low over the bay, a high three-quarter from
+  // behind, a look back from beyond the boat, a surface skim with the hull
+  // cropped, and a far wide with the boat small on the horizon. Shot 0 is the
+  // exact key path of the one-shot stage.
   const shotCameras: THREE.PerspectiveCamera[] = [];
   const POSES: { from: THREE.Vector3; to: THREE.Vector3; aim: THREE.Vector3 }[] = [
     { from: new THREE.Vector3(CAM.x, CAM.y, CAM.z), to: new THREE.Vector3(CAM.x, CAM.y + 0.12, -2.6), aim: new THREE.Vector3(CAM.x, CAM.y + yawX * 80, -80) },
-    // bow level, into the low sun
-    { from: new THREE.Vector3(6.4, 1.25, -14), to: new THREE.Vector3(4.8, 1.5, -20), aim: new THREE.Vector3(SUN.x, 7, SUN.z) },
-    // high behind the hull, the whole bay and the sun path ahead
-    { from: new THREE.Vector3(-16, 17, -8), to: new THREE.Vector3(-13, 15.5, -14), aim: new THREE.Vector3(-2, 0, -220) },
+    // bow quarter, low over the water, the whole boat against the open bay
+    { from: new THREE.Vector3(16, 2.2, -8), to: new THREE.Vector3(13, 2.4, -13), aim: new THREE.Vector3(-2.6, 2.6, -32) },
+    // high three-quarter from behind, the whole boat and the sun path
+    { from: new THREE.Vector3(10, 9.5, 6), to: new THREE.Vector3(7, 8.5, 0), aim: new THREE.Vector3(-2.6, 2.0, -31) },
     // from beyond the boat, looking back along the water
     { from: new THREE.Vector3(-34, 5.4, -78), to: new THREE.Vector3(-30, 5.6, -70), aim: new THREE.Vector3(-2, 2.4, -26) },
     // just above the surface, the hull close and cropped
