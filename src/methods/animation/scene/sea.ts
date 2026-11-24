@@ -322,7 +322,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
       fog: false,
     }),
   );
-  crest.scale.set(14, 5, 1);
+  crest.scale.set(22, 8, 1);
   crest.position.set(0, 0.5, -25);
   scene.add(crest);
 
@@ -475,8 +475,8 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
     spray.position.set(-6 + sp * 12, 0.3, -25);
     (spray.material as THREE.SpriteMaterial).opacity =
       cuts.length > 0 ? 0.85 * Math.min(1, t / 0.5) * Math.pow(Math.sin(sp * Math.PI), 0.7) : 0;
-    const burst = Math.max(0, 1 - Math.abs(sp - 0.5) / 0.14);
-    (crest.material as THREE.SpriteMaterial).opacity = cuts.length > 0 ? 0.95 * burst * Math.min(1, t / 0.5) : 0;
+    const burst = Math.max(0, 1 - Math.abs(sp - 0.5) / 0.18);
+    (crest.material as THREE.SpriteMaterial).opacity = cuts.length > 0 ? burst * Math.min(1, t / 0.5) : 0;
 
     // ---- the event this shot opens with ----------------------------------
     const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
