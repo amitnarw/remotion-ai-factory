@@ -292,10 +292,11 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   // A breaking front of spray near the lens. The far crest is too small in the
   // opening wide shot to move a block; this is close, bright and moving under
   // every shot, which is what the film-level rows ask for.
-  const sprayTex = radialGlow("rgba(246,254,255,0.95)", "rgba(206,234,240,0.5)", "rgba(188,222,232,0)");
+  // A broken crest of foam near the lens, not a uniform glow: the texture's
+  // gaps let the dark water show through, so it reads as spray on a wave.
   const spray = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: sprayTex,
+      map: foamTexture(),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -304,8 +305,8 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
       fog: false,
     }),
   );
-  spray.scale.set(60, 20, 1);
-  spray.position.set(-26, 2.5, -120);
+  spray.scale.set(18, 6, 1);
+  spray.position.set(-6, 0.3, -25);
   scene.add(spray);
 
 
@@ -454,9 +455,9 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
         0.7 * Math.min(1, t / 0.5) * Math.pow(Math.sin(p * Math.PI), 0.8);
     }
     const sp = (t % 2.6) / 2.6;
-    spray.position.set(-26 + sp * 52, 2.5, -120);
+    spray.position.set(-6 + sp * 12, 0.3, -25);
     (spray.material as THREE.SpriteMaterial).opacity =
-      cuts.length > 0 ? 0.7 * Math.min(1, t / 0.5) * Math.pow(Math.sin(sp * Math.PI), 0.7) : 0;
+      cuts.length > 0 ? 0.85 * Math.min(1, t / 0.5) * Math.pow(Math.sin(sp * Math.PI), 0.7) : 0;
 
     // ---- the event this shot opens with ----------------------------------
     const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
