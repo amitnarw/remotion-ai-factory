@@ -1,5 +1,5 @@
 /**
- * scene/interior.ts ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â the `interior` stage: inside a volcano's chamber.
+ * scene/interior.ts — the `interior` stage: inside a volcano's chamber.
  *
  * One enclosed space, no sky and no horizon: a high chamber with a jagged
  * basalt shell, a cracked lava lake low in the middle distance, soft shafts
@@ -7,7 +7,7 @@
  * textured rock and carries the caption band.
  *
  * Composition is fixed by numbers. The camera stands at y ~150 and looks down
- * at the lake's centre (y 2, z ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢140), so the lava sits across 44ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ59 % of the
+ * at the lake's centre (y 2, z −140), so the lava sits across 44–59 % of the
  * frame and the floor below it is the band. The camera dollies in and drifts
  * sideways; every moving value is a function of t, and every random placement
  * uses the seeded `rng`.
@@ -32,7 +32,7 @@ const LAKE = { x: 0, z: -140, radius: 66 };
 
 /**
  * Cracked lava: a Voronoi field whose cell edges are the glowing seams between
- * dark crust plates. Cell seeds sit on a jittered 10ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â10 lattice and every
+ * dark crust plates. Cell seeds sit on a jittered 10×10 lattice and every
  * neighbour lookup wraps, so the map tiles seamlessly; `update` scrolls it and
  * the crust convects.
  */
@@ -700,10 +700,10 @@ export function buildInterior(duration: number, cuts: number[] = []): BuiltInter
       to: new THREE.Vector3(CAMERA.end.x, CAMERA.end.y, CAMERA.end.z),
       aim: AIM.clone(),
     },
-    // 2. low pass across the lava, nearly at its surface
-    { from: new THREE.Vector3(86, 30, -44), to: new THREE.Vector3(-10, 48, -212), aim: new THREE.Vector3(0, 6, -140) },
+    // 2. low over the near shore, the melt filling the frame, the far wall gone
+    { from: new THREE.Vector3(44, 28, -66), to: new THREE.Vector3(30, 24, -84), aim: new THREE.Vector3(0, 2, -150) },
     // 3. reverse from the far ledge, back across the lake to the near shore
-    { from: new THREE.Vector3(126, 104, -230), to: new THREE.Vector3(104, 96, -242), aim: new THREE.Vector3(0, 4, -120) },
+    { from: new THREE.Vector3(104, 88, -186), to: new THREE.Vector3(86, 80, -196), aim: new THREE.Vector3(0, 4, -110) },
     // 4. high crane above the lake, looking down into it
     { from: new THREE.Vector3(164, 212, -46), to: new THREE.Vector3(124, 186, -18), aim: new THREE.Vector3(0, 0, -150) },
     // 5. side-on from the left wall, the lake seen edge to edge
