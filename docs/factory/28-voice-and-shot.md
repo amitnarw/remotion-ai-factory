@@ -182,7 +182,7 @@ further out; it never repeats the identical camera.
 
 | Stage | Shot 0 (signed off, unchanged) | Shots 1-5 |
 |---|---|---|
-| `interior` | the wide dolly in, over the lake | low pass across the near shore; reverse from the far ledge; high crane above the lake; side-on from the left wall; close over the melt |
+| `interior` | the wide dolly in, over the lake | low on the right bank; low from the left bank, across the melt; waterline on the left, the fountain centred; side-on from the left wall; close over the melt |
 | `landscape` | the aerial push on the ridge | low from the west valley; high wide from the east; low from the east valley; far and high from the south; from the north-west shoulder |
 | `city` | the aerial push down the grid | rooftop west; steep from above; rooftop east; far wide from the south; behind the west end |
 | `sea` | the low push along the water | bow quarter; high three-quarter from behind; look back from beyond the boat; surface skim with the hull cropped; far wide |
@@ -202,7 +202,11 @@ at each spoken line's measured `at`, the opening line keeps shot 0, and a cut
 needs at least 0.8 s of shot, a 0.45 s gap and a 0.6 s tail, six cuts at most.
 The gate proves the result per shot: `cuts N/N hard` (each cut jumps at least
 8/255 with 2.5x the drift inside a shot) and `shots K distinct` (every pair of
-shots at least 10/255 apart).
+shots at least 10/255 apart). Three further rows read the finished clip rather
+than the stills, because a still cannot show that anything happens: `hero
+motion` (peak frame change inside every shot), `event amplitude` (the film's
+largest frame change) and `world present` (detail in the outer ring of the
+frame - a subject on black scores near zero).
 
 ### Captions arrive in chunks, and the gate has to know
 
