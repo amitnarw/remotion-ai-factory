@@ -19,6 +19,10 @@ Every video is made by **exactly one method**, chosen in the wizard at creation 
 - No method borrows another's picture, palette, type, assets or code.
 - The 99 styles exist **only** in method C.
 
+For how the four methods compare with the four hand-built code films the user
+shared (don-film, go-satori, noroi-iwai, the-last-page), read at source with
+measured render times, see [29-reference-films.md](29-reference-films.md).
+
 ---
 
 ## 2. Always reused from the repo (all four methods)
