@@ -94,10 +94,11 @@ function discTexture(): THREE.CanvasTexture {
   const x = c.getContext("2d")!;
   const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   g.addColorStop(0, "rgba(255,254,248,1)");
-  g.addColorStop(0.55, "rgba(255,251,235,1)");
-  g.addColorStop(0.66, "rgba(255,246,218,0.92)");
-  g.addColorStop(0.78, "rgba(255,238,198,0.4)");
-  g.addColorStop(0.9, "rgba(255,236,196,0.12)");
+  g.addColorStop(0.4, "rgba(255,252,240,1)");
+  g.addColorStop(0.52, "rgba(255,248,224,0.82)");
+  g.addColorStop(0.64, "rgba(255,242,208,0.45)");
+  g.addColorStop(0.78, "rgba(255,238,198,0.16)");
+  g.addColorStop(0.9, "rgba(255,236,196,0.05)");
   g.addColorStop(1, "rgba(255,236,196,0)");
   x.fillStyle = g;
   x.fillRect(0, 0, s, s);
@@ -354,6 +355,257 @@ function tuft(h: number, mat: THREE.Material): THREE.Group {
   return group;
 }
 
+/**
+ * A cumulonimbus tower: cauliflower puffs under a flat anvil, painted with hard
+ * edges. The silhouette is the point — a soft gradient would sink into the sky
+ * and leave the frame edges empty — so the body is solid, with one lit rim on
+ * the sunward side and a darker base to keep it from reading as a paper shape.
+ */
+function stormTexture(o: { seed: number; rim: string; body: string; shade: string }): THREE.CanvasTexture {
+  const w = 512;
+  const h = 512;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d")!;
+  const r = rng(o.seed);
+
+  // The silhouette is a curve, not a pile of circles. Forty stacked discs read
+  // as a bubble tower with notches punched through it. The skyline is instead a
+  // union of broad, rounded lobes — cumulus tops — sampled as one continuous
+  // edge, so the bank reads as a single mass with soft shoulders.
+  const humps: Array<[number, number, number]> = [];
+  for (let i = 0; i < 11; i++) {
+    const c0 = 0.03 + (i / 10) * 0.94 + (r() - 0.5) * 0.04;
+    const s = 0.07 + r() * 0.09;
+    const a = 0.55 + r() * 0.45;
+    humps.push([c0, s, a]);
+  }
+  const N = 260;
+  let peak = 0;
+  const raw: number[] = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    let s = 0;
+    // The top of the bank is the envelope of its lobes, not their sum: summing
+    // makes cusps and spikes, which read as a mountain ridge. The envelope keeps
+    // every lobe round.
+    for (const [c0, wdt, a] of humps) s = Math.max(s, a * Math.exp(-(((u - c0) / wdt) ** 2)));
+    raw.push(s);
+    peak = Math.max(peak, s);
+  }
+  // Flatten the peaks and smooth the joins until the skyline is a broad, lumpy
+  // shoulder line rather than a row of cones.
+  let shape = raw.map((v) => (v / peak) ** 0.5);
+  for (let pass = 0; pass < 5; pass++) {
+    const out = shape.slice();
+    for (let i = 0; i <= N; i++) {
+      let s = 0;
+      let n = 0;
+      for (let k = -6; k <= 6; k++) {
+        s += shape[Math.min(N, Math.max(0, i + k))]!;
+        n++;
+      }
+      out[i] = s / n;
+    }
+    shape = out;
+  }
+  // Taper to nothing at the plane's edges, so the rectangle never shows, and
+  // normalise the peak so the bank always reaches the top of its own frame.
+  const top = (i: number) => {
+    const u = i / N;
+    const win = Math.sin(Math.PI * u) ** 0.5;
+    const fine = 0.008 * Math.sin(u * Math.PI * 29 + 1.1);
+    return (1 - (shape[i]! * 0.72 + fine) * win) * h;
+  };
+
+  const outline = () => {
+    x.beginPath();
+    x.moveTo(-8, h + 8);
+    x.lineTo(-8, top(0));
+    for (let i = 1; i <= N; i++) x.lineTo((i / N) * w, top(i));
+    x.lineTo(w + 8, h + 8);
+    x.closePath();
+  };
+
+  outline();
+  const mass = x.createLinearGradient(0, h * 0.06, 0, h);
+  mass.addColorStop(0, o.rim);
+  mass.addColorStop(0.22, o.body);
+  mass.addColorStop(1, o.shade);
+  x.fillStyle = mass;
+  x.fill();
+
+  // Everything below is clipped to the silhouette, so no light leaks onto sky.
+  x.globalCompositeOperation = "source-atop";
+
+  // Lit crown: the sun is behind the bank, so the top edge carries the light and
+  // the body falls away into storm grey.
+  const crown = x.createLinearGradient(0, h * 0.06, 0, h * 0.5);
+  crown.addColorStop(0, "rgba(198, 212, 232, 0.34)");
+  crown.addColorStop(1, "rgba(198, 212, 232, 0)");
+  x.fillStyle = crown;
+  x.fillRect(0, 0, w, h * 0.5);
+
+  // Soft troughs: broad, low-contrast pockets that give the mass volume.
+  for (let i = 0; i < 8; i++) {
+    const px = (0.16 + r() * 0.68) * w;
+    const py = (0.26 + r() * 0.5) * h;
+    const pr = (0.11 + r() * 0.13) * w;
+    const g = x.createRadialGradient(px, py, 0, px, py, pr);
+    g.addColorStop(0, "rgba(10, 15, 22, 0.26)");
+    g.addColorStop(1, "rgba(10, 15, 22, 0)");
+    x.fillStyle = g;
+    x.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+  }
+
+  // A thin rim of light along the very top of the edge, clipped in half by the
+  // silhouette so it lines the cloud instead of outlining it.
+  outline();
+  x.clip();
+  x.globalCompositeOperation = "source-atop";
+  x.strokeStyle = "rgba(206, 220, 238, 0.34)";
+  x.lineWidth = 7;
+  x.beginPath();
+  for (let i = 0; i <= N; i++) {
+    if (i === 0) x.moveTo(0, top(0));
+    else x.lineTo((i / N) * w, top(i));
+  }
+  x.stroke();
+  x.strokeStyle = "rgba(206, 220, 238, 0.12)";
+  x.lineWidth = 22;
+  x.stroke();
+
+  const base = x.createLinearGradient(0, h * 0.64, 0, h);
+  base.addColorStop(0, "rgba(8, 12, 18, 0)");
+  base.addColorStop(1, "rgba(8, 12, 18, 0.6)");
+  x.fillStyle = base;
+  x.fillRect(0, h * 0.64, w, h * 0.36);
+  x.globalCompositeOperation = "source-over";
+
+  // The cloud base dissolves into the haze instead of ending on the plane's
+  // straight bottom edge, which otherwise draws a dark bar across the meadow.
+  x.globalCompositeOperation = "destination-in";
+  const foot = x.createLinearGradient(0, 0, 0, h);
+  foot.addColorStop(0, "rgba(0,0,0,1)");
+  foot.addColorStop(0.84, "rgba(0,0,0,1)");
+  foot.addColorStop(0.95, "rgba(0,0,0,0)");
+  x.fillStyle = foot;
+  x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = "source-over";
+
+  // A hard cut-out edge is what made the bank read as a mountain. Clouds have a
+  // soft, slightly translucent rim, so the finished texture gets one small blur:
+  // enough to feather the silhouette, not enough to lose the modelling.
+  const soft = document.createElement("canvas");
+  soft.width = w;
+  soft.height = h;
+  const sx = soft.getContext("2d")!;
+  sx.filter = "blur(4px)";
+  sx.drawImage(c, 0, 0);
+
+  const tex = new THREE.CanvasTexture(soft);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A jagged strike: a bright trunk with a fork, glowing at the edges. */
+function boltTexture(seed: number): THREE.CanvasTexture {
+  const w = 192;
+  const h = 512;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d")!;
+  const r = rng(seed);
+  const pts: [number, number][] = [[w * 0.5, -4]];
+  let px = w * 0.5;
+  for (let i = 1; i <= 11; i++) {
+    px += (r() - 0.5) * 44;
+    pts.push([Math.max(12, Math.min(w - 12, px)), (i / 11) * (h + 8)]);
+  }
+  x.lineCap = "round";
+  x.lineJoin = "round";
+  const trunk = (lw: number, col: string, blur: number) => {
+    x.strokeStyle = col;
+    x.lineWidth = lw;
+    x.shadowColor = col;
+    x.shadowBlur = blur;
+    x.beginPath();
+    x.moveTo(pts[0]![0], pts[0]![1]);
+    for (const [bx, by] of pts.slice(1)) x.lineTo(bx, by);
+    x.stroke();
+  };
+  trunk(22, "rgba(132, 170, 244, 0.3)", 26);
+  trunk(9, "rgba(208, 228, 255, 0.65)", 14);
+  trunk(4, "rgba(255, 255, 255, 1)", 4);
+  const [bx, by] = pts[4]!;
+  x.strokeStyle = "rgba(228, 240, 255, 0.8)";
+  x.lineWidth = 4;
+  x.shadowBlur = 8;
+  x.shadowColor = "rgba(200, 222, 255, 0.9)";
+  x.beginPath();
+  x.moveTo(bx, by);
+  x.lineTo(bx - 46, by + 42);
+  x.lineTo(bx - 64, by + 96);
+  x.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A rain curtain: soft vertical bands with fine falling streaks, base faded. */
+function rainTexture(seed: number): THREE.CanvasTexture {
+  const w = 256;
+  const h = 256;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d")!;
+  const r = rng(seed);
+  for (let i = 0; i < 5; i++) {
+    const bx = (i + 0.5) * (w / 5) + (r() - 0.5) * 18;
+    const bw = 14 + r() * 26;
+    const g = x.createLinearGradient(bx - bw, 0, bx + bw, 0);
+    g.addColorStop(0, "rgba(48, 62, 80, 0)");
+    g.addColorStop(0.5, `rgba(48, 62, 80, ${0.4 + r() * 0.28})`);
+    g.addColorStop(1, "rgba(48, 62, 80, 0)");
+    x.fillStyle = g;
+    x.fillRect(bx - bw, 0, bw * 2, h);
+  }
+  x.strokeStyle = "rgba(88, 104, 124, 0.34)";
+  x.lineWidth = 1.5;
+  for (let i = 0; i < 170; i++) {
+    const sx = r() * w;
+    const sy = r() * h;
+    const len = 8 + r() * 26;
+    x.beginPath();
+    x.moveTo(sx, sy);
+    x.lineTo(sx + (r() - 0.5) * 3, sy + len);
+    x.stroke();
+  }
+  x.globalCompositeOperation = "destination-in";
+  const fade = x.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.2, "rgba(0,0,0,0.85)");
+  fade.addColorStop(0.72, "rgba(0,0,0,0.7)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = fade;
+  x.fillRect(0, 0, w, h);
+  // And across, so the curtain has no vertical seam where the plane ends.
+  const side = x.createLinearGradient(0, 0, w, 0);
+  side.addColorStop(0, "rgba(0,0,0,0)");
+  side.addColorStop(0.2, "rgba(0,0,0,1)");
+  side.addColorStop(0.8, "rgba(0,0,0,1)");
+  side.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = side;
+  x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = "source-over";
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** A bird: two short strokes, drawn dark, so a flock reads at distance. */
 function birdTexture(): THREE.CanvasTexture {
   const s = 64;
@@ -413,27 +665,30 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
       fog: false,
     }),
   );
-  core.scale.set(26, 26, 1);
+  core.scale.set(22, 22, 1);
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: radialGlow("rgba(255,249,228,0.85)", "rgba(255,242,204,0.42)", "rgba(255,236,190,0)"),
+      map: radialGlow("rgba(255,249,228,0.6)", "rgba(255,242,204,0.26)", "rgba(255,236,190,0)"),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
       fog: false,
     }),
   );
-  halo.scale.set(62, 62, 1);
+  halo.scale.set(44, 44, 1);
+  // The outer bloom used to be 150 units wide at 330 — two thirds of the frame
+  // height — and it wrapped the whole upper picture in an off-white wash. Kept
+  // broad enough to hold the light, dim enough that the sky still has a value.
   const bloom = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: radialGlow("rgba(255,238,200,0.4)", "rgba(255,234,196,0.2)", "rgba(255,236,196,0)"),
+      map: radialGlow("rgba(255,240,208,0.2)", "rgba(255,234,196,0.08)", "rgba(255,236,196,0)"),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
       fog: false,
     }),
   );
-  bloom.scale.set(150, 150, 1);
+  bloom.scale.set(104, 104, 1);
   sun.add(bloom, halo, core);
   sun.position.set(-34, 56, -330);
   scene.add(sun);
@@ -442,14 +697,14 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
   // ridges, so it brightens the haze without painting a band over the hills.
   const horizonGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: radialGlow("rgba(255,238,196,0.55)", "rgba(255,232,188,0.24)", "rgba(255,236,196,0)"),
+      map: radialGlow("rgba(255,238,196,0.42)", "rgba(255,232,188,0.16)", "rgba(255,236,196,0)"),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
       fog: false,
     }),
   );
-  horizonGlow.scale.set(520, 190, 1);
+  horizonGlow.scale.set(470, 160, 1);
   horizonGlow.position.set(-24, 10, -700);
   scene.add(horizonGlow);
 
@@ -735,17 +990,19 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
   scene.add(apron);
 
   // ---- clouds ------------------------------------------------------------
-  // Every bank sits beyond the sun (z −410 … −540), so the sun always draws in
-  // front of the cloud it is nearest to. Earlier the sun sat inside the bank and
-  // vanished behind it.
+  // Every bank sits beyond the sun and beyond the storm wall, so both always
+  // draw in front of the cloud nearest to them, never inside it.
   const layers: Array<{ mesh: THREE.Mesh; x: number; speed: number }> = [];
   const bank = cloudTexture(41);
+  // The bright banks stay on the sun's side, and behind the wall: a half-alpha
+  // white plane drifting in front of a dark tower turns its edge into a pale
+  // pancake, and the meadow's gust event slides these banks a long way.
   const cloudRows = [
-    { x: -46, y: 74, z: -430, scale: 1.15, opacity: 0.45, speed: 1.2 },
-    { x: 48, y: 54, z: -470, scale: 0.9, opacity: 0.5, speed: 2.1 },
-    { x: 8, y: 96, z: -520, scale: 1.5, opacity: 0.3, speed: 0.85 },
-    { x: -22, y: 42, z: -410, scale: 0.6, opacity: 0.55, speed: 2.7 },
-    { x: 70, y: 66, z: -450, scale: 0.95, opacity: 0.4, speed: 1.6 },
+    { x: -58, y: 84, z: -620, scale: 1.25, opacity: 0.42, speed: 1.2 },
+    { x: -168, y: 58, z: -650, scale: 1.05, opacity: 0.45, speed: 2.1 },
+    { x: -16, y: 112, z: -690, scale: 1.5, opacity: 0.28, speed: 0.85 },
+    { x: -112, y: 42, z: -600, scale: 0.8, opacity: 0.5, speed: 2.7 },
+    { x: -232, y: 78, z: -640, scale: 1.0, opacity: 0.34, speed: 1.6 },
   ];
   for (const row of cloudRows) {
     const mesh = new THREE.Mesh(
@@ -784,9 +1041,10 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
   const shotStart = (shot: number) => (shot > 0 ? cuts[shot - 1] : 0);
 
   const veil = new THREE.Mesh(
-    new THREE.PlaneGeometry(150, 60),
+    new THREE.PlaneGeometry(132, 52),
     new THREE.MeshBasicMaterial({
       map: cloudTexture(63),
+      color: "#c2c8c2",
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -798,26 +1056,73 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
   veil.visible = false;
   scene.add(veil);
 
-  // The storm front that never clears: a broad dark bank crossing the sky on a
-  // fixed loop, with a flash inside it. Unlike the three shot events this never
-  // stops, so every second of the film has a large thing moving.
-  const storm = new THREE.Mesh(
-    new THREE.PlaneGeometry(260, 100),
-    new THREE.MeshBasicMaterial({
-      map: cloudTexture(91),
-      color: "#222b35",
+  // ---- the storm that never clears ----------------------------------------
+  // A wall of cumulonimbus towers on the sunward side of the sky: dark, crisp
+  // silhouettes, so the frame has a world at its edges instead of a gradient.
+  // The wall is a group, so a shot can push it closer without redrawing it, and
+  // the last beat ("a giant storm never stops") simply stands nearer to it.
+  const stormWall = new THREE.Group();
+  scene.add(stormWall);
+  const stone = { rim: "#4a5563", body: "#2b3441", shade: "#161c24" };
+  const towers: Array<[number, number, number, number, number]> = [
+    // x, z, width, height, seed — wide and low: a shelf on the horizon, not a
+    // row of peaks, so the bank reads as weather rather than as mountains.
+    [96, -520, 168, 92, 901],
+    [252, -548, 196, 118, 907],
+    [396, -532, 168, 86, 911],
+    [520, -562, 180, 104, 917],
+    [-190, -570, 150, 56, 923],
+    [-320, -592, 158, 48, 929],
+  ];
+  const towerMats: THREE.Material[] = [];
+  for (const [x, z, w, h, seed] of towers) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: stormTexture({ seed, ...stone }),
       transparent: true,
       opacity: 0,
       depthWrite: false,
       toneMapped: false,
       fog: false,
-    }),
-  );
-  storm.position.set(-220, 92, -360);
-  scene.add(storm);
-  const flash = new THREE.Sprite(
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.set(x, h * 0.34, z);
+    stormWall.add(mesh);
+    towerMats.push(mat);
+  }
+
+  // Rain hanging out of the wall: soft curtains, drawn in front of the towers so
+  // the storm has weather under it rather than a clean cut-out edge.
+  const rainTex = rainTexture(57);
+  const rainRows: Array<{ x: number; z: number; w: number; h: number; phase: number }> = [
+    { x: 86, z: -488, w: 78, h: 76, phase: 0.0 },
+    { x: 214, z: -502, w: 104, h: 100, phase: 1.7 },
+    { x: 342, z: -486, w: 86, h: 82, phase: 3.1 },
+    { x: 462, z: -510, w: 104, h: 96, phase: 4.6 },
+    { x: -186, z: -546, w: 72, h: 56, phase: 2.3 },
+  ];
+  const rain: Array<{ mesh: THREE.Mesh; phase: number; x: number; baseY: number }> = [];
+  for (const row of rainRows) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: rainTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(row.w, row.h), mat);
+    mesh.position.set(row.x, row.h * 0.5 - 30, row.z);
+    stormWall.add(mesh);
+    rain.push({ mesh, phase: row.phase, x: row.x, baseY: row.h * 0.5 - 30 });
+  }
+
+  // Lightning: a bolt and a fork, plus a soft wash that lights the whole frame.
+  // The wash is placed in front of the lens every frame, because a strike that
+  // lands off-screen still has to light the picture.
+  const boltTex = boltTexture(211);
+  const bolt = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: radialGlow("rgba(246,250,255,1)", "rgba(206,226,255,0.65)", "rgba(186,212,255,0)"),
+      map: boltTex,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -826,8 +1131,81 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
       fog: false,
     }),
   );
-  flash.scale.set(16, 62, 1);
-  scene.add(flash);
+  bolt.scale.set(46, 250, 1);
+  bolt.position.set(70, 40, 6);
+  stormWall.add(bolt);
+  const fork = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: boltTex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  fork.scale.set(24, 132, 1);
+  stormWall.add(fork);
+  const wash = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(232,242,255,0.95)", "rgba(186,210,248,0.5)", "rgba(150,180,230,0)"),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  wash.scale.set(150, 150, 1);
+  wash.renderOrder = 30;
+  scene.add(wash);
+  // A small internal flicker, so the bank is alive between the big strikes.
+  const ember = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(216,232,255,0.9)", "rgba(170,198,240,0.45)", "rgba(140,170,220,0)"),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  ember.scale.set(96, 96, 1);
+  ember.position.set(150, 86, 4);
+  stormWall.add(ember);
+
+  // One strike inside every shot, plus a second in the last. Hard on, stepped
+  // off: a hard on/off change in a large bright element is what the film needs,
+  // and a smooth fade would neither read as lightning nor register as an event.
+  const STRIKES: Array<{ at: number; x: number; y: number }> = [
+    { at: 1.32, x: 70, y: 44 },
+    { at: 4.24, x: 58, y: 62 },
+    { at: 7.86, x: 54, y: 42 },
+    { at: 11.48, x: 104, y: 52 },
+    { at: 13.52, x: 148, y: 36 },
+  ];
+
+  // A cold cast over the storm shots: the dark half of the story is a colour
+  // fact, not just a line of narration. It faces the lens, below the captions.
+  const cold = new THREE.Mesh(
+    new THREE.PlaneGeometry(420, 420),
+    new THREE.MeshBasicMaterial({
+      color: "#12202c",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  cold.renderOrder = 25;
+  cold.visible = false;
+  scene.add(cold);
 
   const birdTex = birdTexture();
   const flock: THREE.Sprite[] = [];
@@ -861,8 +1239,9 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
     { from: new THREE.Vector3(3.2, 1.3, -5.5), to: new THREE.Vector3(4.4, 1.5, -8), aim: new THREE.Vector3(-22, 58, -330) },
     // high on the hill, down the path to the far ridge
     { from: new THREE.Vector3(24, 21, -6), to: new THREE.Vector3(20, 19.5, -12), aim: new THREE.Vector3(-8, 4, -260) },
-    // from behind the near copse, across the open meadow
-    { from: new THREE.Vector3(-17, 4.6, -34), to: new THREE.Vector3(-14, 4.8, -40), aim: new THREE.Vector3(22, 20, -300) },
+    // from behind the near copse, pulled back so the copse frames the meadow
+    // instead of filling the lens with a wall of cones
+    { from: new THREE.Vector3(-27, 11.5, -58), to: new THREE.Vector3(-23, 11.0, -66), aim: new THREE.Vector3(14, 26, -330) },
     // high and wide from the left, the whole meadow under the sun
     { from: new THREE.Vector3(-38, 44, -18), to: new THREE.Vector3(-32, 40, -26), aim: new THREE.Vector3(12, 2, -290) },
     // low on the path, looking up the rise into the light
@@ -890,6 +1269,12 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
     return cam;
   };
 
+  const WORLD_UP = new THREE.Vector3(0, 1, 0);
+  const vFwd = new THREE.Vector3();
+  const vRight = new THREE.Vector3();
+  const vUp = new THREE.Vector3();
+  const vStrike = new THREE.Vector3();
+
   const update = (t: number) => {
     // Two deliberate moves: a lateral drift and a slow crane up. The horizon
     // stays fixed in frame, as in the sea stage.
@@ -910,24 +1295,27 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
     const progress = duration > 0 ? t / duration : 0;
     const sunX = -30 + progress * 58;
     sun.position.set(sunX, 50 + Math.sin(progress * Math.PI) * 7, -330);
-    const coreSize = 26 + Math.sin(t * 0.55) * 0.8;
+    const coreSize = 22 + Math.sin(t * 0.55) * 0.7;
     core.scale.set(coreSize, coreSize, 1);
-    const haloSize = 62 + Math.sin(t * 0.4 + 0.6) * 4;
+    const haloSize = 44 + Math.sin(t * 0.4 + 0.6) * 3;
     halo.scale.set(haloSize, haloSize, 1);
     horizonGlow.position.x = sunX * 0.8;
 
     // ---- the event this shot opens with ----------------------------------
-    const kind = cuts.length > 0 ? shotAt(t) % 3 : -1;
-    const since = Math.max(0, t - shotStart(shotAt(t)));
+    const shot = shotAt(t);
+    const kind = cuts.length > 0 ? shot % 3 : -1;
+    const since = Math.max(0, t - shotStart(shot));
     const grow = 1 - (1 - Math.min(1, since / 1.4)) ** 3;
 
-    // 1. A cloud bank crosses the sun: the light drops, then returns.
-    const veilOn = kind === 0;
+    // 1. A cloud bank crosses the sun in the opening shot: the light drops, then
+    //    returns. Later shots borrow the same rig index, but the veil in front of
+    //    the storm would wash the whole dark half out, so it stays in shot 0.
+    const veilOn = kind === 0 && shot === 0;
     veil.visible = veilOn;
     if (veilOn) {
       const p = Math.min(1, since / 5);
       veil.position.x = sunX + 74 - p * 150;
-      (veil.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.min(1, grow * 2);
+      (veil.material as THREE.MeshBasicMaterial).opacity = 0.7 * Math.min(1, grow * 2);
       const dim = 1 - 0.5 * Math.max(0, 1 - Math.abs(veil.position.x - sunX) / 40);
       (core.material as THREE.SpriteMaterial).opacity = dim;
       (halo.material as THREE.SpriteMaterial).opacity = 0.55 * dim;
@@ -936,6 +1324,17 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
       (core.material as THREE.SpriteMaterial).opacity = 1;
       (halo.material as THREE.SpriteMaterial).opacity = 1;
       horizonGlow.material.opacity = 1;
+    }
+
+    // In the last shot the sun sits inside the storm. Left at full strength its
+    // halo paints a hard white hole in the cloud; dimmed, it is light behind
+    // the bank, which is the read the line wants.
+    if (shot === 3) {
+      (core.material as THREE.SpriteMaterial).opacity *= 0.45;
+      (halo.material as THREE.SpriteMaterial).opacity *= 0.4;
+      (bloom.material as THREE.SpriteMaterial).opacity = 0.55;
+    } else {
+      (bloom.material as THREE.SpriteMaterial).opacity = 1;
     }
 
     // 2. A flock crosses the sky, rising as it goes.
@@ -964,16 +1363,82 @@ export function buildSky(duration: number, cuts: number[] = []): BuiltSkyScene {
       s.mesh.position.x = s.x + t * s.speed * rush;
     }
 
-    // The storm crosses every shot. It fades in at the opening frame and out at
-    // the end of each pass, and the flash is a short spike inside the bank.
-    const sp = (t % 6.5) / 6.5;
-    const stormOn = cuts.length > 0 ? Math.min(1, t / 0.6) : 0;
-    storm.position.x = -220 + sp * 540;
-    (storm.material as THREE.MeshBasicMaterial).opacity =
-      0.78 * stormOn * Math.pow(Math.sin(sp * Math.PI), 0.55);
-    flash.position.set(storm.position.x + 24, 78, -355);
-    const fp = (sp * 3) % 1;
-    (flash.material as THREE.SpriteMaterial).opacity = stormOn && fp < 0.09 ? 0.9 * (1 - fp / 0.09) : 0;
+    // ---- the storm that never clears --------------------------------------
+    // The wall sits on the sunward side of the sky and each shot pushes it a
+    // little closer, so the cold half has a dark mass over it and the last beat
+    // stands under the storm. It fades in at the opening frame, so the approved
+    // first frame is untouched.
+    stormWall.position.set(
+      shot === 2 ? -40 : shot === 3 ? -55 : 0,
+      0,
+      shot === 2 ? 95 : shot === 3 ? 130 : 0,
+    );
+    const wallOn = Math.min(1, t / 0.9);
+    for (const mat of towerMats) (mat as THREE.MeshBasicMaterial).opacity = 0.94 * wallOn;
+    for (const r of rain) {
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity =
+        0.5 * wallOn * (0.78 + 0.22 * Math.sin(t * 0.9 + r.phase));
+      r.mesh.position.x = r.x + Math.sin(t * 0.22 + r.phase) * 6;
+      r.mesh.position.y = r.baseY + Math.sin(t * 0.35 + r.phase) * 0.8;
+    }
+
+    // The lens the flash and the cold cast are placed against this frame. The
+    // update runs before main.ts picks the shot camera, so ask for it here.
+    const cam = cuts.length > 0 ? placeShot(shot, t) : camera;
+
+    // Lightning: one strike inside every shot. Hard on, stepped off — a bolt is
+    // a hard change, and a ramp would read as a lamp, not as weather.
+    let strike: { at: number; x: number; y: number } | null = null;
+    let step = 0;
+    for (const s of STRIKES) {
+      const d = t - s.at;
+      if (d < 0 || d >= 0.117) continue;
+      const k = d < 0.05 ? 1 : d < 0.084 ? 0.4 : 0.15;
+      if (k >= step) {
+        strike = s;
+        step = k;
+      }
+    }
+    (bolt.material as THREE.SpriteMaterial).opacity = strike ? step : 0;
+    (fork.material as THREE.SpriteMaterial).opacity = strike ? step * 0.5 : 0;
+    (wash.material as THREE.SpriteMaterial).opacity = strike ? step * 0.34 : 0;
+    if (strike) {
+      bolt.position.set(strike.x, strike.y, 6);
+      fork.position.set(strike.x - 30, strike.y + 10, 4);
+      // The wash has to light the whole lens, not just the corner the bolt is in.
+      // Pushed all the way to the strike it slid off the frame and the flash
+      // barely registered, so it is held near centre with only a small bias
+      // toward the bolt — the eye still lands where the light is coming from.
+      bolt.getWorldPosition(vStrike);
+      cam.getWorldDirection(vFwd);
+      vRight.crossVectors(vFwd, WORLD_UP);
+      if (vRight.lengthSq() < 1e-6) vRight.set(1, 0, 0);
+      vRight.normalize();
+      vUp.crossVectors(vRight, vFwd).normalize();
+      vStrike.sub(cam.position);
+      const along = Math.max(20, vStrike.dot(vFwd));
+      const halfH = along * Math.tan((FOV / 2) * (Math.PI / 180));
+      const nx = Math.max(-0.55, Math.min(0.55, vStrike.dot(vRight) / (halfH * (cam.aspect || 9 / 16))));
+      const ny = Math.max(-0.55, Math.min(0.55, vStrike.dot(vUp) / halfH));
+      wash.position
+        .copy(cam.position)
+        .addScaledVector(vFwd, 90)
+        .addScaledVector(vRight, nx * halfH * 0.5)
+        .addScaledVector(vUp, ny * halfH * 0.5);
+    }
+
+    // The cold cast: a cool wash over the two storm shots, flat across the lens.
+    cam.getWorldDirection(vFwd);
+    const coldOn = shot === 2 ? 0.16 : shot === 3 ? 0.08 : 0;
+    cold.visible = coldOn > 0;
+    (cold.material as THREE.MeshBasicMaterial).opacity = coldOn;
+    cold.position.copy(cam.position).addScaledVector(vFwd, 70);
+    cold.quaternion.copy(cam.quaternion);
+
+    // A small flicker inside the bank between the big strikes: the storm never
+    // stops, and no shot is ever a still frame.
+    const spark = t % 2.35;
+    (ember.material as THREE.SpriteMaterial).opacity = wallOn > 0.6 && spark > 1.36 && spark < 1.4 ? 0.22 : 0;
 
     // A faint breathing in the ground light keeps the lower band alive without
     // putting a bright object where the captions land.
