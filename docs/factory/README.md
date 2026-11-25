@@ -46,6 +46,8 @@ This folder holds everything about rebuilding the factory: the analysis, the res
 | [24-animation-cookbook.md](24-animation-cookbook.md) | Method B's toolbox: every constant that cost a render, the one-command gate (`npm run method:check`), and the symptom → fix table |
 | [26-cinematic.md](26-cinematic.md) | Method D: the hand-drawn kit, the any-size framing contract, the direction path, and the deep-film gate evidence |
 | [27-sound.md](27-sound.md) | Phase S: music/SFX sources and licences, the score spec and stems, the depth-aware bed — the plan and what is wired today |
+| [28-voice-and-shot.md](28-voice-and-shot.md) | Method B's words and cameras: the voice bible, the R1 scripts, one camera per line, the event rows, and the R2/R3 sign-offs |
+| [29-reference-films.md](29-reference-films.md) | Four hand-built code films (don-film, go-satori, noroi-iwai, the-last-page), read at source: how they make picture, score and sync, the measured comparison with our methods, and what we borrow |
 | [wip/](wip/) | Patches of unfinished changes (see HANDOFF §2); delete each once its work is committed |
 | [quality-refs/](quality-refs/README.md) | Phase 7: the 8 reference frames that set the quality bar, and both comparisons with them |
 

@@ -14,8 +14,10 @@
 | [ClawVid](https://medium.com/composiohq/i-built-a-faceless-ai-video-pipeline-using-openclaw-composio-remotion-clawvid-heres-05618dc79705), [claude-faceless-shorts-creator](https://github.com/topics/faceless-video), [Nova-Motion](https://github.com/topics/remotion-video) | Remotion plus fal.ai or ElevenLabs faceless pipelines | Paid APIs, 2D, and small or uneven maintenance |
 | [Animato](https://github.com/otdnnc/Animato) | An AI writes Blender scripts that animate an existing rigged model | Blender only; could help with custom character animation later |
 | [threejs-animation skill](https://www.typingmind.com/skills/calesthio-threejs-animation) (AGPL) | A Markdown skill teaching LLMs to write three.js animation | Knowledge only, AGPL |
+| [don-film](https://github.com/amitnarw/don-film), [go-satori](https://github.com/amitnarw/go-satori), [noroi-iwai](https://github.com/amitnarw/noroi-iwai), [the-last-page](https://github.com/amitnarw/the-last-page) | Four hand-built code films (65-118 s): Python picture, composed scores, synthesised singing, event-driven SFX | Authored films, not generators: a new topic means new shot modules. Read at source, with the measured comparison, in [29-reference-films.md](29-reference-films.md) |
 
 ## Ideas we borrow (already in [05-plan.md](05-plan.md))
 - **From Cutscene Agent:** split the AI into a director with cinematographer, animation and sound sub-agents. Also the **photographer** vision role, which reviews one draft still per shot and sends failing shots back to the director (Phase 3, step 6).
 - **From FilmAgent:** the Critique-Correct-Verify loop (our critic role) and a library of predefined shot templates (our camera vocabulary).
 - **From ClawVid:** TTS-first timing, so scene timing comes from the real voice length (Phase 2).
+- **From the four hand-built code films** ([29-reference-films.md](29-reference-films.md)): a composed bed on a tempo grid, SFX emitted by picture events, a per-section loudness plan, and (for the cinematic method) a contract per shot with 1:1 audits and cached plates.

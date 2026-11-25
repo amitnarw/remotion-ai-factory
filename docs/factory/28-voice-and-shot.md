@@ -187,7 +187,7 @@ further out; it never repeats the identical camera.
 | `city` | the aerial push down the grid | rooftop west, set back from the near block; steep from above; rooftop east, set back; far wide from the south; behind the west end |
 | `sea` | the low push along the water | bow quarter; high three-quarter from behind; look back from beyond the boat; surface skim with the hull cropped; far wide |
 | `sky` | the lateral drift and crane | low in the meadow; high on the hill; behind the near copse; high and wide from the left; low on the path |
-| `space` | the orbit | close pass by the moon; from beneath the planet; far wide; from the sun side into the shadowed limb; high above the ring |
+| `space` | the orbit | half-orbit over the day-side sea; three-quarter from above; from the far side; out of the shadowed limb; far and high over the dust lane |
 
 Each shot also changes something visible inside itself, so the picture is never
 frozen between cuts: the volcano sprays, bursts and throws a surge ring; the
@@ -195,8 +195,8 @@ mountain's summit grows 104 units and stays grown, while rock and ice break
 off its face all through the film and land with dust and a shake; the city lights come on and
 traffic surges; the sea hands a swell and a gust along the water; the sky
 draws a veil, a flock and the gust's racing shadows, and a storm front with
-lightning crosses under every shot; the moon drifts with a rim
-flare while meteors cross. A film with no cuts (one line, an archived spec)
+lightning crosses under every shot; the Earth turns under a limb flare while
+meteors cross. A film with no cuts (one line, an archived spec)
 gets none of these: the stage returns the single camera and the events stay off.
 
 The switching is mechanical, in `src/methods/animation/cuts.ts`: a shot starts
@@ -215,7 +215,7 @@ The four rebuilds behind those rows, all measured on the finished clips: the cit
 lights a flashing sign on the near block and sweeps a searchlight across the
 towers; the sea runs a foam crest and a short burst of white water across the
 bay; the sky carries a storm bank with lightning through the whole film; the
-moon's orbit gains a 240-rock debris belt and a flare that swells and dims at the
+Earth's orbit gains a 240-rock debris lane and a flare that swells and dims at the
 sun's shoulder. In every case the event is a visible change inside the shot, not
 a faster camera move.
 
@@ -237,5 +237,40 @@ the 15.15 s mountain film at
 `output/how-tall-can-a-mountain-grow-ac9ba8/video.mp4` (landscape). Four stills
 and each clip were shown, and every gate row passed, including the three
 film-level rows above. R2 is closed; the other four stages are reviewed at R3.
+
+### R3 evidence (2026-11-25)
+
+The four remaining stages were re-gated on the current tree after the R2 fixes,
+and four stills per clip were inspected. The numbers below are the gate's own;
+the verdict is the user's, so this section records evidence, not approval.
+
+| Stage / run | Length | `shots` | `hero motion` | `event` | `world` | LUFS / dBTP |
+|---|---|---|---|---|---|---|
+| city `what-if-a-city-never-slept-d06b2a` | 15.02 s | 12.3 | 66.8/23.5/60.1/52.0 | 66.8 | 35.9/27.1/21.7/48.2 | -14.3 / -1.3 |
+| sea `what-if-the-tide-stopped-coming-in-79c730` | 15.02 s | 28.5 | 59.3/52.6/43.9/34.8 | 59.3 | 52.5/47.7/29.1/71.1 | -14.1 / -1.4 |
+| sky `what-if-the-sun-never-set-15a05c` | 15.02 s | 16.2 | 97.0/56.7/78.7/100.6 | 100.6 | 58.6/61.5/52.0/59.7 | -14.2 / -1.0 |
+| space `what-if-the-moon-disappeared-82155d` | 15.02 s | 14.6 | 31.9/42.7/34.5/54.0 | 54.0 | 33.2/34.8/33.9/32.6 | -14.1 / -1.4 |
+
+Every film also passed `stills`, `cuts` (3/3 hard in all four), `duration`,
+`picture`, `codec`, `size`, `sfx cues`, `beds`, `music` and `voice windows`.
+
+What changed between the rejection and these numbers:
+
+- **city:** the blank beige panel was a sign nobody had lit. It is now a warm
+  additive lightbox with a rim and a spill glow (`19df88e`), so the far shot
+  reads a lit sign instead of a card.
+- **sea:** white foam pills became foam lace with torn spray and near-water
+  sparkle (`021b3b2`), after the crest glint was made hard-on (`d8d3038`) so the
+  burst is measurable; the swell and gust rigs are in `d56fd05`, `1656a99`,
+  `fdefb45`, `9567dee`.
+- **sky:** a storm bank with rain curtains and five stepped strikes (`d2b5d9d`),
+  a colder cast, a softened sun disc, and the copse shot pulled back so it no
+  longer fills the frame with black cones.
+- **space:** Earth repainted (`1c91aaa`) - ocean and land no longer share a
+  value, a narrow shelf rings each coast, deserts sit in the horse latitudes,
+  and the weather is painted into the ground map instead of a separate unlit
+  shell (which read as grey smoke). The limb is a radial halo that hugs the
+  silhouette, not a drawn hoop, and the sun sprite is smaller and hotter. The
+  debris lane and limb flare are `db9489a`.
 
 
