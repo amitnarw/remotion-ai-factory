@@ -668,24 +668,66 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
 
   // A large lit sign on the near block. A city that never sleeps announces it
   // with light: the sign flashes on a fixed loop, giving the wide shots a big
-  // bright area that actually changes between frames.
+  // bright area that actually changes between frames. The face is a lightbox,
+  // not a flat rectangle: a warm panel with a bright rim, drawn additively so
+  // the frame is black when the sign is dark.
+  const signTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 232;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#120c06";
+    x.fillRect(0, 0, 512, 232);
+    const face = x.createRadialGradient(256, 110, 10, 256, 110, 300);
+    face.addColorStop(0, "rgba(255,246,222,1)");
+    face.addColorStop(0.55, "rgba(255,222,168,0.92)");
+    face.addColorStop(1, "rgba(226,164,96,0.55)");
+    x.fillStyle = face;
+    x.fillRect(10, 10, 492, 212);
+    x.strokeStyle = "#fff9ec";
+    x.lineWidth = 7;
+    x.strokeRect(12, 12, 488, 208);
+    x.strokeStyle = "rgba(255,226,168,0.5)";
+    x.lineWidth = 2;
+    x.strokeRect(24, 24, 464, 184);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
   const signMat = new THREE.MeshBasicMaterial({
-    color: "#ffdaa0",
+    map: signTex,
     transparent: true,
     opacity: 0.1,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
     toneMapped: false,
     fog: false,
   });
   const signFrame = new THREE.Mesh(
     new THREE.PlaneGeometry(50, 26),
-    new THREE.MeshBasicMaterial({ color: "#101822", toneMapped: false, fog: false }),
+    new THREE.MeshBasicMaterial({ color: "#0c131b", toneMapped: false, fog: false }),
   );
   signFrame.position.set(14, 66, -170);
   scene.add(signFrame);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(44, 20), signMat);
   sign.position.set(14, 66, -169.6);
   scene.add(sign);
+
+  // The sign's spill on the night air.
+  const signGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: radialGlow("rgba(255,236,196,0.9)", "rgba(255,206,136,0.35)", "rgba(255,196,120,0)"),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  signGlow.position.set(14, 66, -168);
+  signGlow.scale.set(96, 56, 1);
+  scene.add(signGlow);
 
   // ---- camera and motion --------------------------------------------------
   // A soft scrim across the bottom of the lens. Every caption in this film
@@ -860,7 +902,9 @@ export function buildCity(duration: number, cuts: number[] = []): BuiltCityScene
     // lit area this size crossing from dark to bright is what the film-level
     // motion rows measure.
     const sp = t % 2.2;
-    signMat.opacity = sp < 0.16 ? 0.95 * (1 - sp / 0.16) : 0.12;
+    const on = sp < 0.16 ? 1 - sp / 0.16 : 0;
+    signMat.opacity = 0.3 + 0.7 * on;
+    (signGlow.material as THREE.SpriteMaterial).opacity = 0.1 + 0.5 * on;
   };
   update(0);
   return { scene, camera, update, placeShot: cuts.length > 0 ? placeShot : undefined };
