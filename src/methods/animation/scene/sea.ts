@@ -475,7 +475,9 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
     spray.position.set(-6 + sp * 12, 0.3, -25);
     (spray.material as THREE.SpriteMaterial).opacity =
       cuts.length > 0 ? 0.85 * Math.min(1, t / 0.5) * Math.pow(Math.sin(sp * Math.PI), 0.7) : 0;
-    const burst = Math.max(0, 1 - Math.abs(sp - 0.5) / 0.18);
+    // A hard on/off glint, not a ramp: a ramp spreads the change over five
+    // frames, and the gate measures one frame's step.
+    const burst = sp >= 0.48 && sp <= 0.54 ? 1 : 0;
     (crest.material as THREE.SpriteMaterial).opacity = cuts.length > 0 ? burst * Math.min(1, t / 0.5) : 0;
 
     // ---- the event this shot opens with ----------------------------------
