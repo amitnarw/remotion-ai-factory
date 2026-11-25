@@ -206,9 +206,9 @@ The gate proves the result per shot: `cuts N/N hard` (each cut jumps at least
 8/255 with 2.5x the drift inside a shot) and `shots K distinct` (every pair of
 shots at least 10/255 apart). Three further rows read the finished clip rather
 than the stills, because a still cannot show that anything happens: `hero
-motion` (mean block change over each shot, so a shot is never a locked-off
-plate), `event amplitude` (the film's single largest frame-to-frame block
-change) and `world present` (detail in the outer ring
+motion` (the peak block change inside each shot, so a shot is never a locked-off
+plate), `event amplitude` (the largest of those peaks across the film) and
+`world present` (detail in the outer ring
 of the frame - a subject on black scores near zero).
 
 The four rebuilds behind those rows, all measured on the finished clips: the city
