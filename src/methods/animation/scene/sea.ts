@@ -127,33 +127,102 @@ function sunSprite(tex: THREE.Texture, size: number, opacity: number): THREE.Spr
 
 /** A broken crest of white water, soft at every edge. */
 function foamTexture(): THREE.CanvasTexture {
-  const w = 512;
-  const h = 128;
+  const w = 1024;
+  const h = 256;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   const x = c.getContext("2d")!;
   const r = rng(651);
   x.lineCap = "round";
-  x.shadowColor = "rgba(236,250,252,0.8)";
-  x.shadowBlur = 6;
-  for (let i = 0; i < 130; i++) {
+  // A soft wash first, then speckle on top. Isolated dots on flat water read as
+  // confetti; a faint wash underneath makes them read as foam on a crest.
+  x.shadowColor = "rgba(236,250,252,0.5)";
+  x.shadowBlur = 9;
+  const lanes: number[] = [];
+  for (let i = 0; i < 34; i++) {
     const px = r() * w;
-    const py = h / 2 + (r() - 0.5) * 54;
-    const len = 5 + r() * 42;
-    x.strokeStyle = `rgba(240,252,253,${0.3 + r() * 0.6})`;
-    x.lineWidth = 0.8 + r() * 2.2;
+    const py = h / 2 + (r() - 0.5) * h * 0.34;
+    lanes.push(py);
+    const len = 40 + r() * 170;
+    x.strokeStyle = `rgba(238,252,253,${0.06 + r() * 0.12})`;
+    x.lineWidth = 3 + r() * 7;
     x.beginPath();
     x.moveTo(px, py);
-    x.lineTo(px + len, py + (r() - 0.5) * 5);
+    x.lineTo(px + len, py + (r() - 0.5) * 6);
     x.stroke();
+  }
+  x.shadowBlur = 2;
+  // Short, thin, feathered strokes. On a 200-unit plane a long bright stroke
+  // reads as a white pill; lace at this size reads as water texture.
+  for (let i = 0; i < 1500; i++) {
+    const px = r() * w;
+    const py = lanes[Math.floor(r() * lanes.length)] + (r() - 0.5) * 22;
+    const len = 3 + r() * 13;
+    x.strokeStyle = `rgba(240,252,253,${0.1 + r() * 0.5})`;
+    x.lineWidth = 0.5 + r() * 1.1;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + len, py + (r() - 0.5) * 3);
+    x.stroke();
+  }
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = `rgba(246,254,255,${0.1 + r() * 0.45})`;
+    x.beginPath();
+    x.arc(r() * w, lanes[Math.floor(r() * lanes.length)] + (r() - 0.5) * 26, 0.5 + r() * 1.4, 0, Math.PI * 2);
+    x.fill();
   }
   x.shadowBlur = 0;
   x.globalCompositeOperation = "destination-in";
   const fade = x.createLinearGradient(0, 0, 0, h);
   fade.addColorStop(0, "rgba(0,0,0,0)");
-  fade.addColorStop(0.42, "rgba(0,0,0,1)");
-  fade.addColorStop(0.58, "rgba(0,0,0,1)");
+  fade.addColorStop(0.18, "rgba(0,0,0,0.55)");
+  fade.addColorStop(0.36, "rgba(0,0,0,1)");
+  fade.addColorStop(0.64, "rgba(0,0,0,1)");
+  fade.addColorStop(0.82, "rgba(0,0,0,0.55)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = fade;
+  x.fillRect(0, 0, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Torn, aerated foam for the close spray and the burst: clumped edges with
+ *  holes, so a 30-unit sprite reads as breaking water rather than a glow. */
+function sprayTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 256;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d")!;
+  const r = rng(413);
+  for (let i = 0; i < 760; i++) {
+    const cx = w * (0.04 + r() * 0.92);
+    const cy = h * (0.34 + r() * 0.34);
+    const rad = 1 + r() * 3.4;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, `rgba(252,255,255,${0.55 + r() * 0.4})`);
+    g.addColorStop(0.7, `rgba(232,248,250,${0.2 + r() * 0.3})`);
+    g.addColorStop(1, "rgba(220,242,246,0)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.ellipse(cx, cy, rad * 1.8, rad, 0, 0, Math.PI * 2);
+    x.fill();
+  }
+  for (let i = 0; i < 1600; i++) {
+    x.fillStyle = `rgba(250,255,255,${0.2 + r() * 0.6})`;
+    x.beginPath();
+    x.arc(r() * w, h * (0.24 + r() * 0.52), 0.4 + r() * 1, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.globalCompositeOperation = "destination-in";
+  const fade = x.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.28, "rgba(0,0,0,1)");
+  fade.addColorStop(0.72, "rgba(0,0,0,1)");
   fade.addColorStop(1, "rgba(0,0,0,0)");
   x.fillStyle = fade;
   x.fillRect(0, 0, w, h);
@@ -250,6 +319,26 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   water.position.set(0, 0, -690);
   scene.add(water);
 
+  // Fine sun sparkle on the near water. The grazing-angle ripple map is nearly
+  // flat in the bottom third of a portrait frame; this puts a little life there
+  // without a hard texture repeat that would read as tiles.
+  const glintTex = foamTexture();
+  glintTex.repeat.set(5, 3);
+  const glintMat = new THREE.MeshBasicMaterial({
+    map: glintTex,
+    transparent: true,
+    opacity: 0.08,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    fog: false,
+    side: THREE.DoubleSide,
+  });
+  const glint = new THREE.Mesh(new THREE.PlaneGeometry(280, 90), glintMat);
+  glint.rotation.x = -Math.PI / 2;
+  glint.position.set(0, 0.06, -95);
+  scene.add(glint);
+
   // A far shore: the open water still has a world beyond the boat. Low rock
   // stacks along the horizon, fogged back, break the otherwise even band and
   // give the outer frame something to read at a glance.
@@ -271,10 +360,12 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
 
   // A broken crest crossing the bay, visible under every shot: the water is
   // doing something even when the boat is still.
+  const foamTex = foamTexture();
+  foamTex.repeat.set(2, 1);
   const foam = new THREE.Mesh(
     new THREE.PlaneGeometry(200, 52),
     new THREE.MeshBasicMaterial({
-      map: foamTexture(),
+      map: foamTex,
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -296,7 +387,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
   // gaps let the dark water show through, so it reads as spray on a wave.
   const spray = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: foamTexture(),
+      map: sprayTexture(),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -305,15 +396,17 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
       fog: false,
     }),
   );
-  spray.scale.set(18, 6, 1);
-  spray.position.set(-6, 0.3, -25);
+  spray.scale.set(9, 3, 1);
+  spray.position.set(-4, 0.3, -22);
   scene.add(spray);
 
   // One short, hard burst of white water per pass. The broken foam carries the
   // motion; this is the single large change the event-amplitude row measures.
+  const crestTex = foamTexture();
+  crestTex.repeat.set(3, 1);
   const crest = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: foamTexture(),
+      map: crestTex,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -322,7 +415,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
       fog: false,
     }),
   );
-  crest.scale.set(30, 12, 1);
+  crest.scale.set(32, 9, 1);
   crest.position.set(0, 0.5, -25);
   scene.add(crest);
 
@@ -472,7 +565,7 @@ export function buildSea(duration: number, cuts: number[] = []): BuiltScene {
         0.7 * Math.min(1, t / 0.5) * Math.pow(Math.sin(p * Math.PI), 0.8);
     }
     const sp = (t % 2.6) / 2.6;
-    spray.position.set(-6 + sp * 12, 0.3, -25);
+    spray.position.set(-4 + sp * 8, 0.3, -22);
     (spray.material as THREE.SpriteMaterial).opacity =
       cuts.length > 0 ? 0.85 * Math.min(1, t / 0.5) * Math.pow(Math.sin(sp * Math.PI), 0.7) : 0;
     // A hard on/off glint, not a ramp: a ramp spreads the change over five
